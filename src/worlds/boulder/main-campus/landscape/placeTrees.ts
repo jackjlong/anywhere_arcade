@@ -4,7 +4,7 @@ const DEFAULT_SEED = 20261216
 
 interface RingPoly {
   outer: number[][]
-  holes: number[][]
+  holes: number[][][]
   spacing: number
   conifer: number
   minX: number

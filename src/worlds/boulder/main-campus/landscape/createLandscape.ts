@@ -20,8 +20,18 @@ import type { GreenCollection, TreeInstance } from "./types.ts"
 
 const GRASS = ["#6f9f4c", "#5d9140", "#4e8236", "#7eae58", "#3f722f", "#688f3e"]
 const BARK = ["#6b4e37", "#5a4030", "#7a5a42"]
-const BROAD = ["#2f6b34", "#3d7c3c", "#4a8a40", "#275e30"]
-const NEEDLE = ["#1c4632", "#234e38", "#1a3c2e"]
+const BROAD_LOW = ["#1b4526", "#234e2e", "#1a3e24", "#2a5630"]
+const BROAD_MID = ["#2f6b34", "#3a7a3c", "#347244", "#2c6238", "#3e8044"]
+const BROAD_TOP = ["#5a9a4e", "#6aaa58", "#4e8c46", "#78b464"]
+const NEEDLE_LOW = ["#163628", "#1c4030", "#143226"]
+const NEEDLE_TOP = ["#2c5c40", "#346848", "#3a7050"]
+
+export interface CanopyTier {
+  mesh: InstancedMesh
+  accepts: (tree: TreeInstance) => boolean
+  place: (tree: TreeInstance, matrix: Matrix4, groundY: number) => void
+  tint: (tree: TreeInstance) => string
+}
 
 export interface LandscapeBuildOptions {
   greens: GreenCollection
@@ -130,23 +140,15 @@ function lawnGeometry(tris: number[], elevationAt?: (x: number, z: number) => nu
   return geom
 }
 
-function paintInstances(mesh: InstancedMesh, trees: TreeInstance[], palette: string[], salt: number, place: (tree: TreeInstance, matrix: Matrix4) => void) {
-  const matrix = new Matrix4()
-  const color = new Color()
-  trees.forEach((tree, index) => {
-    place(tree, matrix)
-    mesh.setMatrixAt(index, matrix)
-    color.setStyle(pick(palette, tree.x, tree.z, salt))
-    mesh.setColorAt(index, color)
-  })
-  mesh.instanceMatrix.needsUpdate = true
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+function sway(x: number, z: number, salt: number): number {
+  const n = Math.imul(Math.round(x * 4) | 0, 0x9e3779b1) ^ Math.imul(Math.round(z * 4) | 0, 0x85ebca6b) ^ salt
+  return mix(n) - 0.5
 }
 
 /**
- * Lawn mesh plus instanced trunks and crowns.
- * Broadleaf crowns are spheres. Conifers are cones. That is the same massing
- * a full-campus view uses when there are thousands of trees.
+ * Lawn plus instanced trunks and multi-tier crowns.
+ * Batches are allocated for every tree and left empty. src/campus.ts compacts
+ * them to the trees within about 190 m of the walker.
  */
 export function createMainCampusLandscape(options: LandscapeBuildOptions): Group {
   const group = new Group()
@@ -157,6 +159,9 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
     roughness: 0.94,
     metalness: 0,
     side: DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   })
   const lawn = new Mesh(lawnGeometry(lawnTriangles(options.greens), options.elevationAt), lawnMat)
   lawn.name = "main-campus-lawns"
@@ -165,65 +170,116 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
 
   const broad = options.trees.filter((tree) => tree.form === "broadleaf")
   const needle = options.trees.filter((tree) => tree.form === "conifer")
-  const yAt = (tree: TreeInstance) => (options.elevationAt ? options.elevationAt(tree.x, tree.z) : 0) + 0.03
-
-  const trunkGeo = new CylinderGeometry(1, 1.12, 1, 6, 1, false)
-  trunkGeo.translate(0, 0.5, 0)
-  const leafGeo = new SphereGeometry(1, 8, 6)
-  const coneGeo = new ConeGeometry(1, 1, 7)
-  coneGeo.translate(0, 0.5, 0)
-
-  const barkMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0 })
-  const leafMat = new MeshStandardMaterial({ roughness: 0.72, metalness: 0 })
-  const trunks = new InstancedMesh(trunkGeo, barkMat, options.trees.length)
-  trunks.name = "main-campus-trunks"
-  trunks.castShadow = true
-  trunks.receiveShadow = true
   const pos = new Vector3()
   const quat = new Quaternion()
   const scale = new Vector3()
-  paintInstances(trunks, options.trees, BARK, 0x13, (tree, matrix) => {
-    const trunkH = tree.form === "conifer" ? tree.height * 0.22 : tree.height * 0.4
-    pos.set(tree.x, yAt(tree), tree.z)
-    scale.set(tree.trunk, trunkH, tree.trunk)
+
+  const trunkGeo = new CylinderGeometry(1, 1.15, 1, 6, 1, false)
+  trunkGeo.translate(0, 0.5, 0)
+  const leafGeo = new SphereGeometry(1, 7, 5)
+  const coneGeo = new ConeGeometry(1, 1, 7)
+  coneGeo.translate(0, 0.5, 0)
+  const barkMat = new MeshStandardMaterial({ roughness: 0.94, metalness: 0 })
+  const leafMat = new MeshStandardMaterial({ roughness: 0.82, metalness: 0 })
+
+  const tiers: CanopyTier[] = []
+  const addTier = (
+    name: string,
+    geometry: SphereGeometry | ConeGeometry | CylinderGeometry,
+    material: MeshStandardMaterial,
+    capacity: number,
+    accepts: (tree: TreeInstance) => boolean,
+    place: (tree: TreeInstance, matrix: Matrix4, groundY: number) => void,
+    tint: (tree: TreeInstance) => string,
+  ) => {
+    if (capacity < 1) return
+    const mesh = new InstancedMesh(geometry, material, capacity)
+    mesh.name = name
+    mesh.count = 0
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    group.add(mesh)
+    tiers.push({ mesh, accepts, place, tint })
+  }
+
+  addTier(
+    "main-campus-trunks",
+    trunkGeo,
+    barkMat,
+    Math.max(options.trees.length, 1),
+    () => true,
+    (tree, matrix, groundY) => {
+      const trunkH = tree.form === "conifer" ? tree.height * 0.16 : tree.height * 0.36
+      pos.set(tree.x, groundY, tree.z)
+      scale.set(tree.trunk, trunkH, tree.trunk)
+      matrix.compose(pos, quat, scale)
+    },
+    (tree) => pick(BARK, tree.x, tree.z, 0x13),
+  )
+
+  const broadPlace = (tier: 0 | 1 | 2) => (tree: TreeInstance, matrix: Matrix4, groundY: number) => {
+    const trunkH = tree.height * 0.36
+    const jx = sway(tree.x, tree.z, 0x51 + tier) * tree.crown * 0.32
+    const jz = sway(tree.x, tree.z, 0x77 + tier) * tree.crown * 0.32
+    if (tier === 0) {
+      pos.set(tree.x + jx * 0.2, groundY + trunkH + tree.height * 0.08, tree.z + jz * 0.2)
+      scale.set(tree.crown * 1.08, tree.height * 0.22, tree.crown * 1.0)
+    } else if (tier === 1) {
+      pos.set(tree.x + jx, groundY + trunkH + tree.height * 0.26, tree.z + jz)
+      scale.set(tree.crown * 0.84, tree.height * 0.2, tree.crown * 0.84)
+    } else {
+      pos.set(tree.x + jx * 0.45, groundY + trunkH + tree.height * 0.46, tree.z + jz * 0.45)
+      scale.set(tree.crown * 0.5, tree.height * 0.16, tree.crown * 0.5)
+    }
     matrix.compose(pos, quat, scale)
-  })
-  group.add(trunks)
+  }
 
   if (broad.length) {
-    const crowns = new InstancedMesh(leafGeo, leafMat, broad.length)
-    crowns.name = "main-campus-broadleaf"
-    crowns.castShadow = true
-    crowns.receiveShadow = true
-    paintInstances(crowns, broad, BROAD, 0x2a, (tree, matrix) => {
-      const trunkH = tree.height * 0.4
-      const vertical = Math.max(tree.crown * 0.85, tree.height * 0.34)
-      pos.set(tree.x, yAt(tree) + trunkH + vertical * 0.35, tree.z)
-      scale.set(tree.crown, vertical, tree.crown)
-      matrix.compose(pos, quat, scale)
-    })
-    group.add(crowns)
+    addTier("main-campus-broadleaf-low", leafGeo, leafMat, broad.length, (tree) => tree.form === "broadleaf", broadPlace(0), (tree) => pick(BROAD_LOW, tree.x, tree.z, 0x21))
+    addTier("main-campus-broadleaf-mid", leafGeo, leafMat, broad.length, (tree) => tree.form === "broadleaf", broadPlace(1), (tree) => pick(BROAD_MID, tree.x, tree.z, 0x2a))
+    addTier("main-campus-broadleaf-top", leafGeo, leafMat, broad.length, (tree) => tree.form === "broadleaf", broadPlace(2), (tree) => pick(BROAD_TOP, tree.x, tree.z, 0x33))
   }
 
   if (needle.length) {
-    const crowns = new InstancedMesh(coneGeo, leafMat.clone(), needle.length)
-    crowns.name = "main-campus-conifer"
-    crowns.castShadow = true
-    crowns.receiveShadow = true
-    paintInstances(crowns, needle, NEEDLE, 0x44, (tree, matrix) => {
-      const trunkH = tree.height * 0.18
-      const coneH = tree.height * 0.86
-      pos.set(tree.x, yAt(tree) + trunkH, tree.z)
-      scale.set(tree.crown, coneH, tree.crown)
-      matrix.compose(pos, quat, scale)
-    })
-    group.add(crowns)
+    const needleMat = leafMat.clone()
+    addTier(
+      "main-campus-conifer-low",
+      coneGeo,
+      needleMat,
+      needle.length,
+      (tree) => tree.form === "conifer",
+      (tree, matrix, groundY) => {
+        const trunkH = tree.height * 0.14
+        pos.set(tree.x, groundY + trunkH * 0.35, tree.z)
+        scale.set(tree.crown * 1.12, tree.height * 0.62, tree.crown * 1.12)
+        matrix.compose(pos, quat, scale)
+      },
+      (tree) => pick(NEEDLE_LOW, tree.x, tree.z, 0x44),
+    )
+    addTier(
+      "main-campus-conifer-top",
+      coneGeo,
+      needleMat,
+      needle.length,
+      (tree) => tree.form === "conifer",
+      (tree, matrix, groundY) => {
+        const trunkH = tree.height * 0.14
+        pos.set(tree.x, groundY + trunkH + tree.height * 0.28, tree.z)
+        scale.set(tree.crown * 0.62, tree.height * 0.46, tree.crown * 0.62)
+        matrix.compose(pos, quat, scale)
+      },
+      (tree) => pick(NEEDLE_TOP, tree.x, tree.z, 0x4c),
+    )
   }
 
   group.userData = {
     area: "main-campus-landscape",
     treeCount: options.trees.length,
     mappedTrees: options.trees.filter((tree) => tree.mapped).length,
+    trees: options.trees,
+    elevationAt: options.elevationAt,
+    tiers,
   }
   return group
 }

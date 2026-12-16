@@ -21,10 +21,10 @@ The shared origin falls inside the OpenStreetMap footprint of Norlin Library, ab
 
 ## How the trees are planted
 
-Surveyed OpenStreetMap trees stay on their mapped points (458 of them). The rest are planted in code on the real green polygons, the same way a full-campus view instances thousands of trunks and crowns. Open quads are about 12 m apart in the middle and about 5.4 m apart around the edge. Groves are about 4.4 m, gardens 5 m, and ordinary lawns 5.6 m. The result is about 9,000 trees. Broadleaf crowns are spheres. Conifers are cones.
+Surveyed OpenStreetMap trees stay on their mapped points (458 of them). The rest are planted in code on the real green polygons, the same way a full-campus view instances thousands of trunks and crowns. Open quads are about 12 m apart in the middle and about 5.4 m apart around the edge. Groves are about 4.4 m, gardens 5 m, and ordinary lawns 5.6 m. The result is about 9,000 trees. Broadleaf crowns are three overlapping clusters in varied greens. Conifers are two stacked cones. Trunks stand on the ground.
 
 ## Use
 
-`createCampusLandscape()` returns a Three.js group named `main-campus-landscape`: one lawn mesh, instanced trunks, broadleaf crowns, and conifer cones. Pass `elevationAt(x, z)` when the shared terrain grid exists; the lawn sits 3 cm above that height. Peer dependency: `three`.
+`createCampusLandscape()` returns a Three.js group named `main-campus-landscape`: one lawn mesh, instanced trunks, and multi-tier crowns (three broadleaf clusters, two conifer cones). The batches start empty. The walk compacts them to trees within about 190 m. Pass `elevationAt(x, z)` when the shared terrain grid exists; the lawn and the trunk bases sit 3 cm above that height. Peer dependency: `three`.
 
 Data and the OpenStreetMap attribution live in `data/processed/boulder/main-campus/landscape/`.
