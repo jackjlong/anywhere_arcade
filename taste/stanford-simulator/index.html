@@ -147,39 +147,57 @@ source.png is the reference: not committed, remove it before sharing
       radial-gradient(1px 1px at 63% 32%, rgb(246 238 242 / .55) 50%, transparent 60%),
       radial-gradient(1px 1px at 78% 18%, #f6eef2 50%, transparent 60%),
       radial-gradient(1px 1px at 88% 44%, rgb(246 238 242 / .6) 50%, transparent 60%); }
-    .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(#1a2748, #10182f 40%, #0c1224); }
-    .path { position: absolute; left: 8%; right: 18%; bottom: 8%; height: 18px; background: #96876d; transform: rotate(-8deg); border-radius: 8px; opacity: .85; }
-    .path.b { left: 40%; right: -6%; bottom: 18%; height: 14px; transform: rotate(6deg); opacity: .55; }
-    .tree { position: absolute; width: 70px; height: 86px; border-radius: 40px 40px 16px 16px; background: #121a38; bottom: 16%; }
-    .tree i { position: absolute; left: 31px; bottom: -18px; width: 8px; height: 22px; background: #1a140f; }
-    .hall { position: absolute; bottom: 22%; width: 150px; height: 72px; background: #3a3336; }
-    .hall b { position: absolute; top: 14px; width: 10px; height: 16px; background: #9f8468; }
-    .tower { position: absolute; left: 50%; bottom: 6%; width: 86px; margin-left: -43px; }
-    .dome { height: 34px; border-radius: 43px 43px 4px 4px; background: radial-gradient(circle at 62% 28%, #bcb4bc, #3a3038 26%, #20162c 68%); }
-    .shaft { height: 132px; background: linear-gradient(90deg, #3a3336, #6a5c60 22%, #4e4244 70%, #2c2628); position: relative; }
-    .shaft s { position: absolute; top: 18px; bottom: 18px; width: 7px; background: #2a1c22; }
-    .base { height: 28px; background: #5a4e50; margin: 0 -10px; }
-    .mid { position: absolute; inset: 0; display: grid; align-content: start; justify-items: center; gap: 40px; padding-top: 78px; text-align: center; }
+    .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(#1a2748, #152246 28%, #10182f); }
+    .path { position: absolute; background: #96876d; border-radius: 8px; opacity: .8; }
+    .tree { position: absolute; width: 64px; height: 78px; border-radius: 36px 36px 12px 12px; background: #121a38; }
+    .tree i { position: absolute; left: 28px; bottom: -16px; width: 7px; height: 20px; background: #1a140f; }
+    .hall { position: absolute; background: #323647; }
+    .hall b { position: absolute; width: 9px; height: 14px; background: #9f8468; box-shadow: 0 0 8px rgb(159 132 104 / .45); }
+    .tower { position: absolute; left: 50%; top: 52px; width: 54px; margin-left: -27px; z-index: 1; }
+    .needle { width: 3px; height: 18px; margin: 0 auto; background: #bcb4bc; }
+    .dome { height: 40px; border-radius: 27px 27px 2px 2px; background: radial-gradient(circle at 62% 20%, #bcb4bc 0 5%, #6a3038 24%, #20162c 70%); }
+    .cornice { height: 7px; margin: 0 -3px; background: #c4b2a8; }
+    .belfry { height: 34px; background: linear-gradient(90deg, #6a5854, #c4b2a8 32%, #8a7870 78%, #4e444b); display: flex; justify-content: space-evenly; align-items: end; padding: 6px 6px 0; }
+    .belfry span { width: 8px; height: 20px; border-radius: 5px 5px 0 0; background: #2a1c22; }
+    .shaft { height: 250px; background: linear-gradient(90deg, #5a4a48, #c4b2a8 28%, #8a7870 70%, #4e444b); position: relative; }
+    .shaft s { position: absolute; top: 14px; width: 6px; height: 26px; background: #2a1c22; box-shadow: 0 42px 0 #2a1c22, 0 84px 0 #2a1c22, 0 126px 0 #2a1c22, 0 168px 0 #2a1c22; }
+    .base { height: 18px; margin: 0 -14px; background: #a89890; }
+    .mid { position: absolute; inset: 0; z-index: 2; display: grid; align-content: start; justify-items: center; gap: 36px; padding-top: 64px; text-align: center; }
     h2 { margin: 0; display: flex; gap: .1em 1em; justify-content: center; font: 300 46px/1.25 var(--taste-sans); letter-spacing: .52em; text-indent: .52em; text-transform: uppercase; text-shadow: 0 2px 28px rgb(4 5 14 / .5); }
-    .solid { width: 300px; min-height: 50px; padding: 0 22px; border-radius: var(--taste-radius); border: 1px solid #f6eef257; background: #f6eef224; color: var(--taste-ink); font: 300 12px/1 var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; cursor: pointer; transition: background .2s, border-color .2s, transform .2s var(--taste-ease); }
-    .solid:hover, .solid:focus-visible { background: #f6eef23d; border-color: #f6eef266; outline: none; }
-    .solid:active { transform: scale(.97); }
-    @media (prefers-reduced-motion: reduce) { .solid { transition: none; } }
+    .menu { display: grid; gap: 10px; width: 300px; }
+    .menu button { width: 100%; min-height: 50px; padding: 0 22px; border-radius: var(--taste-radius); border: 1px solid var(--taste-line); background: none; color: var(--taste-ink); font: 300 12px/1 var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; cursor: pointer; transition: background .2s, border-color .2s, transform .2s var(--taste-ease); }
+    .menu .solid { border-color: #f6eef257; background: #f6eef224; }
+    .menu button:hover, .menu button:focus-visible { background: #f6eef21a; border-color: #f6eef266; outline: none; }
+    .menu .solid:hover, .menu .solid:focus-visible { background: #f6eef23d; }
+    .menu button:active { transform: scale(.97); }
+    @media (prefers-reduced-motion: reduce) { .menu button { transition: none; } }
   </style>
   <div class="sky"></div>
   <div class="stars"></div>
   <div class="ground"></div>
-  <div class="path"></div>
-  <div class="path b"></div>
-  <div class="tree" style="left:10%"><i></i></div>
-  <div class="tree" style="left:24%; bottom:22%; transform:scale(.8)"><i></i></div>
-  <div class="tree" style="right:12%; bottom:14%"><i></i></div>
-  <div class="hall" style="left:6%"><b style="left:18px"></b><b style="left:40px"></b><b style="left:62px"></b><b style="left:96px"></b></div>
-  <div class="hall" style="right:8%; width:190px; height:64px; bottom:20%"><b style="left:16px"></b><b style="left:36px"></b><b style="left:70px"></b><b style="left:110px"></b><b style="left:150px"></b></div>
-  <div class="tower"><div class="dome"></div><div class="shaft"><s style="left:16px"></s><s style="left:39px"></s><s style="left:62px"></s></div><div class="base"></div></div>
+  <div class="path" style="left:6%; width:38%; bottom:11%; height:16px; transform:rotate(-7deg)"></div>
+  <div class="path" style="left:42%; width:52%; bottom:20%; height:12px; transform:rotate(5deg); opacity:.55"></div>
+  <div class="tree" style="left:8%; bottom:16%"><i></i></div>
+  <div class="tree" style="left:18%; bottom:24%; transform:scale(.75)"><i></i></div>
+  <div class="tree" style="right:16%; bottom:18%"><i></i></div>
+  <div class="tree" style="right:6%; bottom:12%; transform:scale(.85)"><i></i></div>
+  <div class="hall" style="left:4%; bottom:24%; width:210px; height:58px"><b style="left:16px;top:14px"></b><b style="left:36px;top:14px"></b><b style="left:64px;top:14px"></b><b style="left:96px;top:28px"></b><b style="left:128px;top:14px"></b><b style="left:160px;top:28px"></b></div>
+  <div class="hall" style="right:3%; bottom:20%; width:250px; height:72px"><b style="left:14px;top:16px"></b><b style="left:34px;top:16px"></b><b style="left:62px;top:34px"></b><b style="left:90px;top:16px"></b><b style="left:118px;top:16px"></b><b style="left:154px;top:34px"></b><b style="left:186px;top:16px"></b><b style="left:214px;top:34px"></b></div>
+  <div class="tower">
+    <div class="needle"></div>
+    <div class="dome"></div>
+    <div class="cornice"></div>
+    <div class="belfry"><span></span><span></span><span></span></div>
+    <div class="shaft"><s style="left:14px"></s><s style="left:35px"></s><s style="left:56px"></s></div>
+    <div class="base"></div>
+  </div>
   <div class="mid">
     <h2><span>Quiet</span><span>Hour</span></h2>
-    <button class="solid" type="button">Step in</button>
+    <div class="menu">
+      <button class="solid" type="button">Step in</button>
+      <button type="button">Wander</button>
+      <button type="button">Look around</button>
+    </div>
   </div>
 </template>
 

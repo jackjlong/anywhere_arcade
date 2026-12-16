@@ -154,12 +154,20 @@ source.png is the reference: not committed, remove it before sharing
   <style>
     :host { display: block; position: relative; height: 640px; overflow: hidden; background: var(--taste-sky); color: #fff; font-family: var(--taste-sans); }
     .sky { position: absolute; inset: 0; background: linear-gradient(#664256 0%, #4a3548 38%, #2a242c 70%, #1c1b22 100%); }
-    .lawn { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(#232622, #141816 70%); }
-    .path { position: absolute; height: 16px; background: #3a3a3a; border-radius: 8px; opacity: .7; }
-    .block { position: absolute; background: #1c1b22; }
-    .win { position: absolute; width: 8px; height: 11px; background: #f2bd6c; }
-    .tower { position: absolute; right: 18%; bottom: 28%; width: 54px; height: 150px; background: #17171d; }
-    .tower i { position: absolute; top: -28px; left: 4px; right: 4px; height: 32px; background: #121216; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .lawn { position: absolute; left: 0; right: 0; bottom: 0; height: 52%; background: linear-gradient(#2a2824 0%, #1c1b22 42%, #141816 100%); }
+    .path { position: absolute; height: 14px; background: #3a3834; border-radius: 8px; opacity: .75; }
+    .college { position: absolute; right: 2%; bottom: 16%; width: 560px; height: 280px; }
+    .wing { position: absolute; bottom: 0; background: #1c1b22; }
+    .roof { position: absolute; left: 0; right: 0; height: 28px; background: #121216; }
+    .roof.peak { clip-path: polygon(8% 100%, 50% 0, 92% 100%); height: 48px; }
+    .cren { position: absolute; top: -10px; left: 0; right: 0; height: 10px; background: repeating-linear-gradient(90deg, #17171d 0 10px, transparent 10px 18px); }
+    .win { position: absolute; width: 7px; height: 10px; background: #f2bd6c; box-shadow: 0 0 6px rgb(242 189 108 / .45); }
+    .tower { position: absolute; left: 210px; bottom: 92px; width: 64px; height: 168px; background: #17171d; }
+    .tower .spire { position: absolute; top: -46px; left: 8px; right: 8px; height: 46px; background: #121216; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .tree { position: absolute; width: 3px; background: #0d0c11; }
+    .tree::before, .tree::after { content: ""; position: absolute; top: 8px; width: 28px; height: 2px; background: #0d0c11; }
+    .tree::before { left: -26px; transform: rotate(28deg); }
+    .tree::after { left: 2px; transform: rotate(-24deg); }
     .lamp { position: absolute; width: 3px; height: 28px; background: #56646a; }
     .lamp::after { content: ""; position: absolute; left: -4px; top: -6px; width: 11px; height: 8px; border-radius: 4px; background: #f2bd6c; box-shadow: 0 0 12px #f2bd6c; }
     .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 180px; background: linear-gradient(transparent, rgb(20 36 47 / .8) 58%, rgb(20 36 47 / .9)); }
@@ -177,6 +185,8 @@ source.png is the reference: not committed, remove it before sharing
     .main { min-width: 300px; min-height: 62px; background: var(--taste-accent); color: #fff; font-size: 30px; }
     .main:hover, .main:focus-visible { background: var(--taste-accent-deep); }
     .note { margin: 8px 0 0; max-width: 336px; color: #fff; font: 400 13px/1.35 var(--taste-sans); text-shadow: 0 1px 3px var(--taste-ink); }
+    .online { margin: 0; font: 600 16px/1.4 var(--taste-sans); }
+    .online::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #62d39a; }
     @media (prefers-reduced-motion: reduce) {
       .blade { transition: none; }
       .blade:hover, .blade:focus-visible { translate: none; }
@@ -184,16 +194,30 @@ source.png is the reference: not committed, remove it before sharing
   </style>
   <div class="sky"></div>
   <div class="lawn"></div>
-  <div class="path" style="left:38%; right:8%; bottom:22%; transform:rotate(18deg)"></div>
-  <div class="path" style="left:46%; width:30%; bottom:12%; transform:rotate(-12deg)"></div>
-  <div class="block" style="left:28%; bottom:30%; width:180px; height:70px"></div>
-  <div class="block" style="right:4%; bottom:26%; width:240px; height:110px">
-    <i class="win" style="left:18px;top:22px"></i><i class="win" style="left:36px;top:22px"></i><i class="win" style="left:70px;top:22px"></i>
-    <i class="win" style="left:100px;top:48px"></i><i class="win" style="left:130px;top:48px"></i><i class="win" style="left:168px;top:22px"></i><i class="win" style="left:196px;top:48px"></i>
+  <div class="path" style="left:36%; width:28%; bottom:24%; transform:rotate(16deg)"></div>
+  <div class="path" style="left:48%; width:24%; bottom:14%; transform:rotate(-14deg)"></div>
+  <div class="tree" style="left:34%; bottom:22%; height:90px"></div>
+  <div class="tree" style="left:46%; bottom:28%; height:120px"></div>
+  <div class="tree" style="right:8%; bottom:20%; height:100px"></div>
+  <div class="college">
+    <div class="wing" style="left:0; width:200px; height:110px"><div class="roof" style="top:-28px"></div>
+      <i class="win" style="left:18px;top:22px"></i><i class="win" style="left:36px;top:22px"></i><i class="win" style="left:54px;top:22px"></i>
+      <i class="win" style="left:18px;top:44px"></i><i class="win" style="left:54px;top:44px"></i><i class="win" style="left:84px;top:28px"></i>
+      <i class="win" style="left:112px;top:44px"></i><i class="win" style="left:140px;top:22px"></i><i class="win" style="left:168px;top:44px"></i>
+    </div>
+    <div class="tower"><div class="spire"></div><div class="cren"></div>
+      <i class="win" style="left:14px;top:36px"></i><i class="win" style="left:30px;top:36px"></i><i class="win" style="left:46px;top:36px"></i>
+      <i class="win" style="left:14px;top:64px"></i><i class="win" style="left:46px;top:64px"></i>
+      <i class="win" style="left:22px;top:96px"></i><i class="win" style="left:40px;top:96px"></i>
+    </div>
+    <div class="wing" style="right:0; width:270px; height:118px"><div class="roof" style="top:-22px"></div>
+      <i class="win" style="left:16px;top:20px"></i><i class="win" style="left:36px;top:20px"></i><i class="win" style="left:56px;top:36px"></i>
+      <i class="win" style="left:84px;top:20px"></i><i class="win" style="left:108px;top:36px"></i><i class="win" style="left:132px;top:20px"></i>
+      <i class="win" style="left:160px;top:36px"></i><i class="win" style="left:188px;top:20px"></i><i class="win" style="left:216px;top:36px"></i><i class="win" style="left:240px;top:20px"></i>
+    </div>
   </div>
-  <div class="tower"><i></i><i class="win" style="left:16px;top:40px"></i><i class="win" style="left:30px;top:40px"></i><i class="win" style="left:16px;top:70px"></i></div>
-  <div class="lamp" style="left:58%;bottom:24%"></div>
-  <div class="lamp" style="left:72%;bottom:16%"></div>
+  <div class="lamp" style="left:58%;bottom:22%"></div>
+  <div class="lamp" style="left:74%;bottom:16%"></div>
   <div class="fade"></div>
   <div class="post"></div>
   <div class="finial"></div>
@@ -204,6 +228,8 @@ source.png is the reference: not committed, remove it before sharing
     </div>
     <button class="blade main" type="button">Enter</button>
     <button class="blade" type="button">Set your look</button>
+    <button class="blade" type="button">Your name</button>
+    <p class="online">4 still out</p>
     <p class="note">A fan-made walk, not an official map.</p>
   </div>
 </template>
