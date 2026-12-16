@@ -58,9 +58,9 @@ function frame() {
     shadowZ = feet.z;
   }
   if (shot === "old-main") {
-    const y = world.elevationAt(-170, -85);
-    camera.position.set(-170, y + 4.2, -85);
-    camera.lookAt(-210, y + 11, -58);
+    const y = world.elevationAt(-207, -22);
+    camera.position.set(-207, y + 4.4, -22);
+    camera.lookAt(-213, y + 9, -50);
   } else if (shot === "macky") {
     const y = world.elevationAt(-168, -78);
     camera.position.set(-168, y + 5, -78);

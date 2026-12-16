@@ -191,6 +191,7 @@ function blocksFacade(tree: TreeInstance): boolean {
   if (tree.x > -125 && tree.x < -62 && tree.z > -16 && tree.z < 10) return true;
   if (tree.x > -208 && tree.x < -170 && tree.z > -80 && tree.z < -44) return true;
   if (tree.x > -188 && tree.x < -150 && tree.z > -98 && tree.z < -55) return true;
+  if (tree.x > -222 && tree.x < -194 && tree.z > -48 && tree.z < -16) return true;
   if (tree.x > -205 && tree.x < -120 && tree.z > -128 && tree.z < -98) return true;
   if (tree.x > -192 && tree.x < -138 && tree.z > -102 && tree.z < -70) return true;
   return false;
