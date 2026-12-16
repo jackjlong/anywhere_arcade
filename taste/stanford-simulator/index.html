@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · night flyover</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;1,300&display=swap">
+<style>
+  :root {
+    --canvas: #141414;
+    --canvas-ink: #8a8a8a;
+    --canvas-ink-strong: #ededed;
+    --canvas-panel: rgba(28,28,28,.92);
+    --canvas-line: rgba(255,255,255,.1);
+  }
+  :root {
+    --taste-ground: #0b0d1c;
+    --taste-ink: #f6eef2;
+    --taste-ink-soft: rgb(246 238 242 / .62);
+    --taste-line: rgb(246 238 242 / .16);
+    --taste-glass: rgb(6 8 20 / .42);
+    --taste-sky: #0d1a3e;
+    --taste-accent: #9f8468;
+    --taste-sans: Inter, sans-serif;
+    --taste-radius: 999px;
+    --taste-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · NIGHT FLYOVER
+Source:   https://stanfordsimulator.com/ · first desktop screen · 16 Dec 2026
+Feels:    a night flyover under stretched cream type; glass pills, almost no colour
+Eyed:     scene colours marked ≈ were picked from the capture; the chrome numbers are computed CSS
+Rules:    - Ink #f6eef2, dimmed to 62% and 50% for asides, on #0b0d1c; the chrome has no second hue
+          - Display is 300 at 46px/1.25, tracking and indent 0.52em, uppercase, centred
+          - Pills are 12px in a 50px pill, tracking and indent 0.28em, radius 999; solid fill is ink at 14%
+          - The menu is one centred column ≈ 21% of the width, with 10px between pills
+          - Hover in 200ms: solid fill to 24%, ghost fill to 10%, border to 40%; press scales to 0.97
+Swaps:    none
+Avoid:    weight above 300, a saturated accent in the chrome, square controls, drop shadows on the pills
+source.png is the reference: not committed, remove it before sharing
+-->
+
+<template id="source" data-name="Source · first desktop screen" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 300 13px/1.5 var(--taste-sans); }
+    figure { margin: 0; }
+    img { display: block; width: 100%; height: auto; }
+    figcaption { padding: 14px 22px 18px; color: var(--taste-ink-soft); letter-spacing: .04em; }
+  </style>
+  <figure>
+    <img src="source.png" alt="First desktop screen of the night campus flyover, kept for comparison">
+    <figcaption>1440×900 desktop capture, shown at half size. stanfordsimulator.com · 16 Dec 2026</figcaption>
+  </figure>
+</template>
+
+<template id="palette" data-name="Palette · night sky, stone, cream ink" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 300 13px/1.4 var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 112px; border-radius: 14px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 14px; margin-top: 20px; }
+    .keys i { display: block; width: 18px; height: 18px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); font-size: 12px; line-height: 1.35; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:57;background:#0d1a3e"></div>
+      <div style="flex:28;background:#17224b"></div>
+      <div style="flex:8;background:#323647"></div>
+      <div style="flex:5;background:#4e4244"></div>
+      <div style="flex:2;background:#20162c"></div>
+      <div style="flex:2;background:#96876d"></div>
+      <div style="flex:2;background:#9f8468"></div>
+      <div style="flex:2;background:#f6eef2"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#0d1a3e"></i>#0d1a3e ≈<div class="role">sky · 57% of the capture</div></div>
+      <div><i style="background:#17224b"></i>#17224b ≈<div class="role">deeper sky · 28%</div></div>
+      <div><i style="background:#323647"></i>#323647 ≈<div class="role">distant mass · 8%</div></div>
+      <div><i style="background:#4e4244"></i>#4e4244 ≈<div class="role">tower stone</div></div>
+      <div><i style="background:#20162c"></i>#20162c ≈<div class="role">dome at night</div></div>
+      <div><i style="background:#96876d"></i>#96876d ≈<div class="role">paths</div></div>
+      <div><i style="background:#9f8468"></i>#9f8468 ≈<div class="role">window lamps</div></div>
+      <div><i style="background:#f6eef2"></i>#f6eef2<div class="role">ink · type and pills</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Inter, one weight" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; }
+    .card { padding: 28px 28px 22px; }
+    .aa { font-size: 120px; line-height: .8; letter-spacing: -0.04em; font-weight: 300; }
+    .row { display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: end; }
+    .set { font-size: 15px; line-height: 22px; color: var(--taste-ink-soft); }
+    .weights { margin-top: 22px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--taste-line); font-size: 22px; font-weight: 300; }
+    .weights span { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    .name { margin-top: 14px; font-size: 13px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="row">
+      <div class="aa">Aa</div>
+      <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789</div>
+    </div>
+    <div class="weights">
+      <div style="font-weight:300">Night walk <span>300 · display, pills, captions</span></div>
+    </div>
+    <div class="name">Inter · the page loads only 300, roman. Italic 300 is requested and unused on this screen.</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · display to credit" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; }
+    .row { display: grid; grid-template-columns: 1fr 210px; align-items: baseline; gap: 20px; padding: 16px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); }
+    .display { font: 300 46px/1.25 var(--taste-sans); letter-spacing: .52em; text-indent: .52em; text-transform: uppercase; }
+    .pill { font: 300 12px/normal var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; }
+    .place { font: 300 11px/1 var(--taste-sans); letter-spacing: .26em; text-transform: uppercase; opacity: .78; }
+    .note { font: 300 13px/1.5 var(--taste-sans); opacity: .8; }
+    .credit { font: 300 11px/1 var(--taste-sans); opacity: .5; }
+  </style>
+  <div class="row"><span class="display">Dusk</span><span class="label">display · 300 · 46/1.25 · 0.52em</span></div>
+  <div class="row"><span class="note">The paths are still settling.</span><span class="label">note · 300 · 13/1.5 · 0</span></div>
+  <div class="row"><span class="pill">Enter</span><span class="label">pill · 300 · 12/normal · 0.28em</span></div>
+  <div class="row"><span class="place">Stone tower · 1903</span><span class="label">place · 300 · 11/1 · 0.26em</span></div>
+  <div class="row"><span class="credit">A night drawing · not an official map</span><span class="label">credit · 300 · 11/1 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · night tower under a wide title" data-w="960">
+  <style>
+    :host { display: block; position: relative; height: 540px; overflow: hidden; background: var(--taste-sky); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; }
+    .sky { position: absolute; inset: 0; background:
+      radial-gradient(ellipse at 50% 46%, rgb(4 5 14 / .5), rgb(4 5 14 / .12) 62%, rgb(4 5 14 / .42)),
+      linear-gradient(#0d1a3f 0%, #17224b 58%, #12162c 100%); }
+    .stars { position: absolute; inset: 0 0 46% 0; background-image:
+      radial-gradient(1px 1px at 12% 22%, #f6eef2 50%, transparent 60%),
+      radial-gradient(1px 1px at 28% 40%, rgb(246 238 242 / .7) 50%, transparent 60%),
+      radial-gradient(1.5px 1.5px at 46% 14%, #f6eef2 50%, transparent 60%),
+      radial-gradient(1px 1px at 63% 32%, rgb(246 238 242 / .55) 50%, transparent 60%),
+      radial-gradient(1px 1px at 78% 18%, #f6eef2 50%, transparent 60%),
+      radial-gradient(1px 1px at 88% 44%, rgb(246 238 242 / .6) 50%, transparent 60%); }
+    .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(#1a2748, #152246 28%, #10182f); }
+    .path { position: absolute; background: #96876d; border-radius: 8px; opacity: .8; }
+    .tree { position: absolute; width: 64px; height: 78px; border-radius: 36px 36px 12px 12px; background: #121a38; }
+    .tree i { position: absolute; left: 28px; bottom: -16px; width: 7px; height: 20px; background: #1a140f; }
+    .hall { position: absolute; background: #323647; }
+    .hall b { position: absolute; width: 9px; height: 14px; background: #9f8468; box-shadow: 0 0 8px rgb(159 132 104 / .45); }
+    .tower { position: absolute; left: 50%; top: 52px; width: 54px; margin-left: -27px; z-index: 1; }
+    .needle { width: 3px; height: 18px; margin: 0 auto; background: #bcb4bc; }
+    .dome { height: 40px; border-radius: 27px 27px 2px 2px; background: radial-gradient(circle at 62% 20%, #bcb4bc 0 5%, #6a3038 24%, #20162c 70%); }
+    .cornice { height: 7px; margin: 0 -3px; background: #c4b2a8; }
+    .belfry { height: 34px; background: linear-gradient(90deg, #6a5854, #c4b2a8 32%, #8a7870 78%, #4e444b); display: flex; justify-content: space-evenly; align-items: end; padding: 6px 6px 0; }
+    .belfry span { width: 8px; height: 20px; border-radius: 5px 5px 0 0; background: #2a1c22; }
+    .shaft { height: 250px; background: linear-gradient(90deg, #5a4a48, #c4b2a8 28%, #8a7870 70%, #4e444b); position: relative; }
+    .shaft s { position: absolute; top: 14px; width: 6px; height: 26px; background: #2a1c22; box-shadow: 0 42px 0 #2a1c22, 0 84px 0 #2a1c22, 0 126px 0 #2a1c22, 0 168px 0 #2a1c22; }
+    .base { height: 18px; margin: 0 -14px; background: #a89890; }
+    .mid { position: absolute; inset: 0; z-index: 2; display: grid; align-content: start; justify-items: center; gap: 36px; padding-top: 64px; text-align: center; }
+    h2 { margin: 0; display: flex; gap: .1em 1em; justify-content: center; font: 300 46px/1.25 var(--taste-sans); letter-spacing: .52em; text-indent: .52em; text-transform: uppercase; text-shadow: 0 2px 28px rgb(4 5 14 / .5); }
+    .menu { display: grid; gap: 10px; width: 300px; }
+    .menu button { width: 100%; min-height: 50px; padding: 0 22px; border-radius: var(--taste-radius); border: 1px solid var(--taste-line); background: none; color: var(--taste-ink); font: 300 12px/1 var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; cursor: pointer; transition: background .2s, border-color .2s, transform .2s var(--taste-ease); }
+    .menu .solid { border-color: #f6eef257; background: #f6eef224; }
+    .menu button:hover, .menu button:focus-visible { background: #f6eef21a; border-color: #f6eef266; outline: none; }
+    .menu .solid:hover, .menu .solid:focus-visible { background: #f6eef23d; }
+    .menu button:active { transform: scale(.97); }
+    @media (prefers-reduced-motion: reduce) { .menu button { transition: none; } }
+  </style>
+  <div class="sky"></div>
+  <div class="stars"></div>
+  <div class="ground"></div>
+  <div class="path" style="left:6%; width:38%; bottom:11%; height:16px; transform:rotate(-7deg)"></div>
+  <div class="path" style="left:42%; width:52%; bottom:20%; height:12px; transform:rotate(5deg); opacity:.55"></div>
+  <div class="tree" style="left:8%; bottom:16%"><i></i></div>
+  <div class="tree" style="left:18%; bottom:24%; transform:scale(.75)"><i></i></div>
+  <div class="tree" style="right:16%; bottom:18%"><i></i></div>
+  <div class="tree" style="right:6%; bottom:12%; transform:scale(.85)"><i></i></div>
+  <div class="hall" style="left:4%; bottom:24%; width:210px; height:58px"><b style="left:16px;top:14px"></b><b style="left:36px;top:14px"></b><b style="left:64px;top:14px"></b><b style="left:96px;top:28px"></b><b style="left:128px;top:14px"></b><b style="left:160px;top:28px"></b></div>
+  <div class="hall" style="right:3%; bottom:20%; width:250px; height:72px"><b style="left:14px;top:16px"></b><b style="left:34px;top:16px"></b><b style="left:62px;top:34px"></b><b style="left:90px;top:16px"></b><b style="left:118px;top:16px"></b><b style="left:154px;top:34px"></b><b style="left:186px;top:16px"></b><b style="left:214px;top:34px"></b></div>
+  <div class="tower">
+    <div class="needle"></div>
+    <div class="dome"></div>
+    <div class="cornice"></div>
+    <div class="belfry"><span></span><span></span><span></span></div>
+    <div class="shaft"><s style="left:14px"></s><s style="left:35px"></s><s style="left:56px"></s></div>
+    <div class="base"></div>
+  </div>
+  <div class="mid">
+    <h2><span>Quiet</span><span>Hour</span></h2>
+    <div class="menu">
+      <button class="solid" type="button">Step in</button>
+      <button type="button">Wander</button>
+      <button type="button">Look around</button>
+    </div>
+  </div>
+</template>
+
+<template id="buttons" data-name="Button · solid and ghost, every state" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; }
+    .grid { display: grid; grid-template-columns: 92px 1fr; gap: 12px 18px; align-items: center; padding: 28px; }
+    .label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    button { width: 100%; max-width: 300px; min-height: 50px; padding: 0 22px; border-radius: var(--taste-radius); border: 1px solid var(--taste-line); background: none; color: var(--taste-ink); font: 300 12px/1 var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; cursor: pointer; transition: background .2s, border-color .2s, opacity .2s, transform .2s var(--taste-ease); }
+    .solid { background: #f6eef224; border-color: #f6eef257; }
+    button:hover, button:focus-visible, button.is-hover, button.is-focus { background: #f6eef21a; border-color: #f6eef266; outline: none; }
+    .solid:hover, .solid:focus-visible, .solid.is-hover, .solid.is-focus { background: #f6eef23d; }
+    button:active, button.is-press { transform: scale(.97); }
+    button:disabled, button.is-disabled { opacity: .4; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span class="label">Rest</span><button class="solid" type="button">Enter</button>
+    <span class="label">Hover</span><button class="solid is-hover" type="button">Enter</button>
+    <span class="label">Press</span><button class="solid is-press" type="button">Enter</button>
+    <span class="label">Focus</span><button class="solid is-focus" type="button">Enter</button>
+    <span class="label">Ghost</span><button type="button">Wander</button>
+    <span class="label">Ghost on</span><button class="is-hover" type="button">Wander</button>
+    <span class="label">Off</span><button class="is-disabled" type="button" disabled>Wait</button>
+  </div>
+</template>
+
+<template id="footer" data-name="Footer · place line and credit" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-sky); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; }
+    .bar { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding: 36px 22px 26px; font-size: 11px; letter-spacing: .26em; text-transform: uppercase; opacity: .78; text-shadow: 0 1px 10px rgb(4 5 14 / .6); }
+    .bar i { font-style: normal; opacity: .6; }
+    .credit { letter-spacing: 0; text-transform: none; opacity: .5; text-shadow: none; font-size: 11px; line-height: 1; }
+  </style>
+  <div class="bar">
+    <span>Clock court <i>· 120 feet, 1891</i></span>
+    <span class="credit">A night drawing · not an official map</span>
+  </div>
+</template>
+
+<template id="menu-rise" data-name="Motion · menu rises into the title" data-w="420">
+  <style>
+    :host { display: block; position: relative; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; min-height: 240px; }
+    .menu { display: grid; gap: 10px; width: min(300px, 78%); margin: 48px auto 56px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .7s ease .15s, transform .8s var(--taste-ease) .15s; }
+    .on { opacity: 1; transform: none; pointer-events: auto; }
+    button.pill { min-height: 50px; border-radius: var(--taste-radius); border: 1px solid var(--taste-line); background: none; color: var(--taste-ink); font: 300 12px/1 var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; }
+    button.pill:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 3px; }
+    button.pill.solid { background: #f6eef224; border-color: #f6eef257; }
+    .pause { position: absolute; right: 12px; bottom: 12px; border: 0; background: none; color: var(--taste-ink-soft); font: 300 12px/1 var(--taste-sans); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+    .pause:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      .menu { transition: none; opacity: 1; transform: none; }
+    }
+  </style>
+  <div class="menu">
+    <button class="pill solid" type="button">Step in</button>
+    <button class="pill" type="button">Wander</button>
+    <button class="pill" type="button">Look around</button>
+  </div>
+  <button class="pause" type="button">Pause</button>
+</template>
+<script>
+  taste.setup('menu-rise', (root) => {
+    const menu = root.querySelector('.menu')
+    const btn = root.querySelector('.pause')
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { menu.classList.add('on'); btn.hidden = true; return }
+    let on = false, paused = false
+    const tick = () => { if (paused) return; on = !on; menu.classList.toggle('on', on) }
+    tick()
+    const id = setInterval(tick, 2200)
+    btn.addEventListener('click', () => { paused = !paused; btn.textContent = paused ? 'Resume' : 'Pause' })
+    return () => clearInterval(id)
+  })
+</script>
+
+<template id="application" data-name="Application · evening session card" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); font-weight: 300; }
+    .card { margin: 28px; padding: 22px 22px 18px; border: 1px solid var(--taste-line); border-radius: 14px; background: var(--taste-glass); }
+    .kicker { margin: 0 0 8px; font-size: 11px; letter-spacing: .26em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    h3 { margin: 0 0 6px; font: 300 22px/1.25 var(--taste-sans); letter-spacing: .12em; text-indent: .12em; text-transform: uppercase; }
+    p { margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: var(--taste-ink-soft); }
+    .row { display: grid; gap: 10px; }
+    button { min-height: 44px; border-radius: var(--taste-radius); border: 1px solid var(--taste-line); background: none; color: var(--taste-ink); font: 300 12px/1 var(--taste-sans); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; cursor: pointer; transition: background .2s, border-color .2s, transform .2s var(--taste-ease); }
+    button.solid { background: #f6eef224; border-color: #f6eef257; }
+    button:hover, button:focus-visible { background: #f6eef21a; border-color: #f6eef266; outline: none; }
+    button.solid:hover, button.solid:focus-visible { background: #f6eef23d; }
+    button:active { transform: scale(.97); }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="card">
+    <p class="kicker">Session</p>
+    <h3>Stay out</h3>
+    <p>Keep the lamps on until the paths empty.</p>
+    <div class="row">
+      <button class="solid" type="button">Until dawn</button>
+      <button type="button">One hour</button>
+    </div>
+  </div>
+</template>
+</body>
+</html>
