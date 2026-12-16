@@ -1,6 +1,6 @@
 # Main campus grounds
 
-Walks, roads, plazas, and the named quads of CU Boulder main campus. Exteriors only. No buildings.
+Walks, roads, plazas, and the lawns and quads of CU Boulder main campus. Exteriors only. No buildings.
 
 The network is the OpenStreetMap highways inside the campus boundary, the same kind of complete centerline set Stanford Simulator and UofT Simulator draw, clipped to this campus and left in real meters. Nothing was added to look fuller.
 
@@ -28,7 +28,7 @@ Processed data is in `data/processed/boulder/main-campus/grounds/`.
 | --- | --- |
 | `roads.geojson` | 1,247 centerlines, 58.76 km. `class` is `path`, `street`, `cycle`, or `arterial`. |
 | `plazas.geojson` | 11 pedestrian areas (`highway=pedestrian`, `area=yes`). |
-| `greens.geojson` | Six named quads and fields. Other grass is not modeled. |
+| `greens.geojson` | 191 lawns, gardens, fields, and quads, 20.26 ha. Every OSM grass, garden, park, and recreation ground inside the boundary above 40 m². |
 | `landmarks.json` | Name, x, z, and a one-line exterior note. The point lies on the geometry. |
 | `extent.geojson` | Campus boundary in the same frame. |
 | `sources.json` | Retrieval date, counts, and the projection. |
@@ -37,9 +37,11 @@ On 16 December 2026 the centerlines were 37.53 km of paths (footways, sidewalks,
 
 `width_m` is the OSM `width` tag when it exists (`width_source: "osm"`). Otherwise it comes from `lanes` or a class default (`"lanes"` or `"default"`). Defaults are ribbon widths for a mesh, not a survey. Missing surfaces default to concrete on walks and asphalt on streets, which is what the tagged majority of this campus is.
 
+Athletic pitches and courts, including the Folsom Field turf, are not quads and are not in `greens.geojson`. The walks and streets around them are. Mesh builders lift walks a few centimeters above the lawns so the paths read; the GeoJSON elevation is unchanged.
+
 ## What a student should recognize
 
-Norlin Quadrangle, the lawn west of sandstone Norlin. Hawthorne Lawn south of the library. Sewall Field to the north. The pedestrian block of Pleasant Street. Farrand Field among the sandstone residence halls. Engebretson Quad by the engineering center. Euclid, Colorado, and Regent as the asphalt streets between those places. The walks are the dense footway grid between the buildings, not a few paths drawn across a quad.
+Norlin Quadrangle, the lawn west of sandstone Norlin, and the smaller lawns and gardens packed between the buildings. Hawthorne Lawn south of the library. Sewall Field to the north. The pedestrian block of Pleasant Street. Farrand Field among the sandstone residence halls. Engebretson Quad by the engineering center. Euclid, Colorado, and Regent as the asphalt streets between those places. The walks are the full footway grid, 37.53 km, not a few paths drawn across a quad.
 
 ## Rebuild and check
 

@@ -286,6 +286,153 @@ def clip_polyline(pts, poly):
     return pieces
 
 
+def polygon_area(pts) -> float:
+    area = 0.0
+    n = len(pts)
+    for i in range(n):
+        x0, z0 = pts[i][0], pts[i][1]
+        x1, z1 = pts[(i + 1) % n][0], pts[(i + 1) % n][1]
+        area += x0 * z1 - x1 * z0
+    return area / 2
+
+
+def _open_ring(pts):
+    ring = [(p[0], p[1]) for p in pts]
+    if len(ring) > 1 and dist(ring[0], ring[-1]) < 1e-8:
+        ring = ring[:-1]
+    return ring
+
+
+class _ClipNode:
+    def __init__(self, x, z, inter=False, entry=False):
+        self.x = x
+        self.z = z
+        self.inter = inter
+        self.entry = entry
+        self.next = None
+        self.neighbor = None
+        self.visited = False
+
+
+def _link_ring(pts):
+    nodes = [_ClipNode(p[0], p[1]) for p in pts]
+    for i, node in enumerate(nodes):
+        node.next = nodes[(i + 1) % len(nodes)]
+    return nodes
+
+
+def _seg_tu(a, b, c, d, eps=1e-9):
+    rx, rz = b[0] - a[0], b[1] - a[1]
+    sx, sz = d[0] - c[0], d[1] - c[1]
+    denom = rx * sz - rz * sx
+    qpx, qpz = c[0] - a[0], c[1] - a[1]
+    if abs(denom) < eps:
+        return None
+    t = (qpx * sz - qpz * sx) / denom
+    u = (qpx * rz - qpz * rx) / denom
+    if eps < t < 1 - eps and eps < u < 1 - eps:
+        return t, u
+    return None
+
+
+def clip_polygon(subject, clip):
+    """Intersect a lawn ring with the campus ring. Both may be concave.
+
+    Returns open rings that lie inside the clip. A lawn fully inside is
+    returned unchanged. A lawn that contains the clip returns the clip.
+    """
+    subject = _open_ring(subject)
+    clip = _open_ring(clip)
+    if len(subject) < 3 or len(clip) < 3:
+        return []
+    if polygon_area(subject) < 0:
+        subject = list(reversed(subject))
+    if polygon_area(clip) < 0:
+        clip = list(reversed(clip))
+    subject_nodes = _link_ring(subject)
+    clip_nodes = _link_ring(clip)
+    pairs = []
+    for i, start in enumerate(subject_nodes):
+        end = subject_nodes[(i + 1) % len(subject_nodes)]
+        for j, c0 in enumerate(clip_nodes):
+            c1 = clip_nodes[(j + 1) % len(clip_nodes)]
+            hit = _seg_tu((start.x, start.z), (end.x, end.z), (c0.x, c0.z), (c1.x, c1.z))
+            if hit is None:
+                continue
+            t, u = hit
+            x = start.x + (end.x - start.x) * t
+            z = start.z + (end.z - start.z) * t
+            tm = max(0.0, t - 1e-4)
+            px = start.x + (end.x - start.x) * tm
+            pz = start.z + (end.z - start.z) * tm
+            entry = not pip(px, pz, clip)
+            left = _ClipNode(x, z, True, entry)
+            right = _ClipNode(x, z, True, not entry)
+            left.neighbor = right
+            right.neighbor = left
+            pairs.append((t, i, left, u, j, right))
+    by_subject = defaultdict(list)
+    by_clip = defaultdict(list)
+    for t, i, left, u, j, right in pairs:
+        by_subject[i].append((t, left))
+        by_clip[j].append((u, right))
+
+    def insert(orig, grouped):
+        for index, items in grouped.items():
+            items.sort(key=lambda item: item[0])
+            cursor = orig[index]
+            for _, node in items:
+                node.next = cursor.next
+                cursor.next = node
+                cursor = node
+
+    insert(subject_nodes, by_subject)
+    insert(clip_nodes, by_clip)
+    if not pairs:
+        def on_clip(point, ring) -> bool:
+            return pip(point[0], point[1], ring) or dist_to_ring(point[0], point[1], ring) <= 0.75
+
+        # Vertices that sit on the boundary fail a strict point-in-polygon test.
+        if all(on_clip(point, clip) for point in subject):
+            return [subject]
+        if all(on_clip(point, subject) for point in clip):
+            return [clip]
+        return []
+    rings = []
+    for _, _, left, _, _, _ in pairs:
+        if not left.entry or left.visited:
+            continue
+        ring = []
+        current = left
+        guard = 0
+        while guard < 10000:
+            guard += 1
+            ring.append((current.x, current.z))
+            current.visited = True
+            if current.neighbor is not None:
+                current.neighbor.visited = True
+            if current.inter and current is not left:
+                nxt = current.neighbor
+                if nxt is left:
+                    break
+                current = nxt.next
+            else:
+                current = current.next
+            if current is left:
+                break
+        cleaned = []
+        for point in ring:
+            if not cleaned or dist(cleaned[-1], point) > 1e-6:
+                cleaned.append(point)
+        if len(cleaned) >= 2 and dist(cleaned[0], cleaned[-1]) < 1e-6:
+            cleaned = cleaned[:-1]
+        if len(cleaned) >= 3 and abs(polygon_area(cleaned)) > 0.5:
+            if polygon_area(cleaned) < 0:
+                cleaned = list(reversed(cleaned))
+            rings.append(cleaned)
+    return rings
+
+
 def round_pt(p):
     return (round(p[0], 2), round(p[1], 2), round(p[2], 2))
 
@@ -519,39 +666,34 @@ def load_osm(path: Path):
     return nodes, ways, relations
 
 
-def chain_ring(node_rings: list[list[str]]) -> list[str]:
-    unused = [list(r) for r in node_rings]
-    ring = unused.pop(0)
-    guard = 0
-    while unused and guard < 1000:
-        guard += 1
-        progressed = False
-        for i, part in enumerate(unused):
-            if part[0] == ring[-1]:
-                ring.extend(part[1:])
+def chain_rings(node_rings: list[list[str]]) -> list[list[str]]:
+    """Join way fragments that share endpoints. Each result is a closed ring."""
+    unused = [list(part) for part in node_rings if len(part) >= 2]
+    rings = []
+    while unused:
+        ring = unused.pop(0)
+        guard = 0
+        progressed = True
+        while progressed and unused and guard < 1000:
+            guard += 1
+            progressed = False
+            for i, part in enumerate(unused):
+                if part[0] == ring[-1]:
+                    ring.extend(part[1:])
+                elif part[-1] == ring[-1]:
+                    ring.extend(reversed(part[:-1]))
+                elif part[-1] == ring[0]:
+                    ring = part[:-1] + ring
+                elif part[0] == ring[0]:
+                    ring = list(reversed(part[1:])) + ring
+                else:
+                    continue
                 unused.pop(i)
                 progressed = True
                 break
-            if part[-1] == ring[-1]:
-                ring.extend(reversed(part[:-1]))
-                unused.pop(i)
-                progressed = True
-                break
-            if part[-1] == ring[0]:
-                ring = part[:-1] + ring
-                unused.pop(i)
-                progressed = True
-                break
-            if part[0] == ring[0]:
-                ring = list(reversed(part[1:])) + ring
-                unused.pop(i)
-                progressed = True
-                break
-        if not progressed:
-            break
-    if unused or ring[0] != ring[-1]:
-        raise SystemExit("could not assemble Engebretson Quad ring from OSM ways")
-    return ring
+        if ring[0] == ring[-1] and len(ring) >= 4:
+            rings.append(ring)
+    return rings
 
 
 def shoelace_centroid(pts):
@@ -619,6 +761,13 @@ def self_test():
     assert surface_for({"surface": "concrete:plates"}, "footway") == "concrete"
     assert surface_for({}, "footway") == "concrete"
     assert surface_for({}, "tertiary") == "asphalt"
+    inside = clip_polygon([(1, 1), (4, 1), (4, 4), (1, 4)], square)
+    assert len(inside) == 1 and abs(abs(polygon_area(inside[0])) - 9) < 0.1
+    assert clip_polygon([(20, 20), (22, 20), (22, 22)], square) == []
+    overlap = clip_polygon(square, [(5, -5), (15, -5), (15, 5), (5, 5)])
+    assert len(overlap) == 1 and abs(abs(polygon_area(overlap[0])) - 25) < 0.2
+    bar = clip_polygon([(1, 7), (9, 7), (9, 9), (1, 9)], notch)
+    assert len(bar) == 2 and abs(sum(abs(polygon_area(r)) for r in bar) - 12) < 0.2
     print("self-test ok")
 
 
@@ -796,55 +945,107 @@ def main():
         )
 
     greens = []
+    MIN_GREEN_M2 = 40
 
-    def add_green(name, kind, osm_id, ring_pts):
-        cleaned = [round_pt(p) for p in ring_pts]
-        if cleaned[0] != cleaned[-1]:
-            cleaned.append(cleaned[0])
-        greens.append(
-            {
-                "type": "Feature",
-                "properties": {
-                    "name": name,
-                    "kind": kind,
-                    "surface": "grass",
-                    "osm_id": osm_id,
-                },
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[[p[0], p[1], p[2]] for p in cleaned]],
-                },
+    def lawn_tags(tags: dict) -> bool:
+        if tags.get("landuse") in {"grass", "meadow", "village_green", "recreation_ground", "flowerbed"}:
+            return True
+        if tags.get("leisure") in {"park", "garden", "common"}:
+            return True
+        return tags.get("natural") == "grassland"
+
+    def green_kind(tags: dict) -> str:
+        name = (tags.get("name") or "").lower()
+        if "quad" in name:
+            return "quad"
+        if "field" in name:
+            return "field"
+        if "lawn" in name:
+            return "lawn"
+        if tags.get("leisure") == "garden" or tags.get("landuse") == "flowerbed":
+            return "garden"
+        if tags.get("landuse") == "recreation_ground":
+            return "field"
+        return "lawn"
+
+    def add_green(tags: dict, osm_id: str, ring_xy):
+        pieces = clip_polygon(ring_xy, poly)
+        for index, piece in enumerate(pieces):
+            if abs(polygon_area(piece)) < MIN_GREEN_M2:
+                continue
+            elevated = [elevate_xz(p[0], p[1]) for p in piece]
+            cleaned = [round_pt(p) for p in elevated]
+            dedup = [cleaned[0]]
+            for point in cleaned[1:]:
+                if point[0] != dedup[-1][0] or point[1] != dedup[-1][1]:
+                    dedup.append(point)
+            if len(dedup) >= 2 and dedup[0] == dedup[-1]:
+                dedup = dedup[:-1]
+            if len(dedup) < 3:
+                continue
+            dedup.append(dedup[0])
+            props = {
+                "kind": green_kind(tags),
+                "surface": "garden" if green_kind(tags) == "garden" else "grass",
+                "osm_id": osm_id if len(pieces) == 1 else f"{osm_id}#{index}",
             }
-        )
+            if tags.get("name"):
+                props["name"] = tags["name"]
+            greens.append(
+                {
+                    "type": "Feature",
+                    "properties": props,
+                    "geometry": {"type": "Polygon", "coordinates": [[[p[0], p[1], p[2]] for p in dedup]]},
+                }
+            )
 
+    relation_outer_ids = {
+        ref
+        for _, tags, members in relations
+        if lawn_tags(tags)
+        for typ, ref, role in members
+        if typ == "way" and role == "outer"
+    }
     for wid, tags, refs in ways:
-        name = tags.get("name")
-        if name not in GREEN_KIND or name == "Engebretson Quad":
-            continue
-        if refs[0] != refs[-1]:
+        if wid in relation_outer_ids or not lawn_tags(tags) or refs[0] != refs[-1]:
             continue
         ring = []
+        missing = False
         for ref in refs:
+            if ref not in nodes:
+                missing = True
+                break
             lat, lon = nodes[ref]
-            x, z = xz(lat, lon)
-            ring.append(elevate(lat, lon, x, z))
-        add_green(name, GREEN_KIND[name], f"way/{wid}", ring)
+            ring.append(xz(lat, lon))
+        if missing or len(ring) < 4:
+            continue
+        add_green(tags, f"way/{wid}", ring)
 
-    enge = next((rel for rel in relations if rel[1].get("name") == "Engebretson Quad"), None)
-    if enge is None:
-        raise SystemExit("Engebretson Quad relation missing from the campus extract")
-    outer_ids = [ref for typ, ref, role in enge[2] if typ == "way" and role == "outer"]
-    outer_refs = []
-    for wid in outer_ids:
-        tags, refs = way_by_id[wid]
-        outer_refs.append(refs)
-    ring_ids = chain_ring(outer_refs)
-    ring = []
-    for ref in ring_ids:
-        lat, lon = nodes[ref]
-        x, z = xz(lat, lon)
-        ring.append(elevate(lat, lon, x, z))
-    add_green("Engebretson Quad", "quad", f"relation/{enge[0]}", ring)
+    relation_lawns = 0
+    for rid, tags, members in relations:
+        if not lawn_tags(tags):
+            continue
+        outers = []
+        for typ, ref, role in members:
+            if typ != "way" or role != "outer" or ref not in way_by_id:
+                continue
+            outers.append(way_by_id[ref][1])
+        for index, ring_ids in enumerate(chain_rings(outers)):
+            ring = []
+            missing = False
+            for ref in ring_ids:
+                if ref not in nodes:
+                    missing = True
+                    break
+                ring.append(xz(*nodes[ref]))
+            if missing or len(ring) < 4:
+                continue
+            osm_id = f"relation/{rid}" if len(chain_rings(outers)) == 1 else f"relation/{rid}#{index}"
+            add_green(tags, osm_id, ring)
+            relation_lawns += 1
+    if not any(feature["properties"].get("name") == "Engebretson Quad" for feature in greens):
+        raise SystemExit("Engebretson Quad did not survive clipping")
+    print(f"lawn relations kept {relation_lawns}")
 
     def collection(name, feats):
         return {
@@ -865,10 +1066,17 @@ def main():
         if name in LANDMARK_NOTES:
             by_name_lines[name].append(feature)
     landmarks = []
+    largest_named = {}
     for feature in greens:
-        name = feature["properties"]["name"]
+        name = feature["properties"].get("name")
+        if name not in LANDMARK_NOTES:
+            continue
         ring = feature["geometry"]["coordinates"][0]
-        # Drop the closing repeat for the centroid.
+        size = abs(polygon_area(ring[:-1]))
+        if name not in largest_named or size > largest_named[name][0]:
+            largest_named[name] = (size, feature)
+    for name, (_, feature) in largest_named.items():
+        ring = feature["geometry"]["coordinates"][0]
         cx, cz = shoelace_centroid(ring[:-1])
         landmarks.append(
             {
@@ -982,6 +1190,13 @@ def main():
         },
         "counts": {k: counts[k] for k in ("arterial", "street", "path", "cycle") if counts[k]},
         "kilometers": {k: round(lengths[k] / 1000, 3) for k in lengths},
+        "greens": {
+            "count": len(greens),
+            "hectares": round(
+                sum(abs(polygon_area(feature["geometry"]["coordinates"][0][:-1])) for feature in greens) / 10000,
+                2,
+            ),
+        },
         "bounds_m": {
             "min_x": min(xs),
             "max_x": max(xs),
@@ -996,6 +1211,7 @@ def main():
             "indoor ways",
             "proposed or abandoned highways",
             "pedestrian areas are in plazas.geojson, not doubled as centerlines",
+            "athletic pitches and courts, including Folsom Field turf",
         ],
         "width_note": "width_m is the OSM width tag when present. Otherwise it is lanes*3.35+0.8 or a class default, and width_source says which. Defaults are for a ribbon mesh, not a survey.",
     }
