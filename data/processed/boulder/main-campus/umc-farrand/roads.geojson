@@ -1,0 +1,3114 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Euclid Avenue",
+        "class": "street",
+        "surface": "asphalt",
+        "width": 6.7,
+        "widthSource": "osm-lanes",
+        "osmId": "way/17024893",
+        "lanes": "2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            5.089,
+            302.137
+          ],
+          [
+            22.218,
+            302.692
+          ],
+          [
+            33.813,
+            302.857
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway Path",
+        "class": "cycle",
+        "surface": "concrete",
+        "width": 2.5,
+        "widthSource": "class-default",
+        "osmId": "way/30118007"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -135.081,
+            265.024
+          ],
+          [
+            -122.085,
+            275.976
+          ],
+          [
+            -117.321,
+            280.617
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46202553"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -143.893,
+            211.85
+          ],
+          [
+            -136.941,
+            211.909
+          ],
+          [
+            -126.627,
+            211.853
+          ],
+          [
+            -121.785,
+            209.333
+          ],
+          [
+            -120.257,
+            204.592
+          ],
+          [
+            -119.275,
+            194.987
+          ],
+          [
+            -118.651,
+            191.978
+          ],
+          [
+            -117.61,
+            187.959
+          ],
+          [
+            -116.26,
+            184.261
+          ],
+          [
+            -114.365,
+            181.485
+          ],
+          [
+            -112.811,
+            179.431
+          ],
+          [
+            -111.402,
+            178.11
+          ],
+          [
+            -107.141,
+            174.113
+          ],
+          [
+            -103.47,
+            172.914
+          ],
+          [
+            -96.946,
+            173.336
+          ],
+          [
+            -88.408,
+            173.891
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46202558"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -124.517,
+            182.873
+          ],
+          [
+            -124.44,
+            164.819
+          ],
+          [
+            -122.604,
+            163.287
+          ],
+          [
+            -122.22,
+            162.965
+          ],
+          [
+            -104.024,
+            160.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46371906"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            19.024,
+            191.38
+          ],
+          [
+            23.275,
+            187.005
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "concrete",
+        "width": 6.7,
+        "widthSource": "osm-lanes",
+        "osmId": "way/111476657",
+        "lanes": "2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -130.948,
+            288.889
+          ],
+          [
+            -145.532,
+            278.385
+          ],
+          [
+            -154.899,
+            271.856
+          ],
+          [
+            -165.47,
+            264.672
+          ],
+          [
+            -175.434,
+            257.998
+          ],
+          [
+            -178.17,
+            256.104
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway Path",
+        "class": "cycle",
+        "surface": "concrete",
+        "width": 2.5,
+        "widthSource": "class-default",
+        "osmId": "way/194216326"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.321,
+            280.617
+          ],
+          [
+            -104.837,
+            295.763
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/194216331"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -106.067,
+            287.346
+          ],
+          [
+            -102.54,
+            284.259
+          ],
+          [
+            -98.186,
+            284.259
+          ],
+          [
+            -93.609,
+            284.26
+          ],
+          [
+            -88.802,
+            285.625
+          ],
+          [
+            -83.986,
+            287.68
+          ],
+          [
+            -80.784,
+            291.333
+          ],
+          [
+            -78.265,
+            296.351
+          ],
+          [
+            -77.908,
+            296.832
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/194216338"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -133.089,
+            276.799
+          ],
+          [
+            -127.328,
+            280.628
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/194216345"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -110.148,
+            292.132
+          ],
+          [
+            -112.189,
+            295.862
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/200907727"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -121.785,
+            209.333
+          ],
+          [
+            -124.552,
+            218.349
+          ],
+          [
+            -126.644,
+            224.367
+          ],
+          [
+            -130.187,
+            230.241
+          ],
+          [
+            -133.039,
+            232.406
+          ],
+          [
+            -135.703,
+            234.427
+          ],
+          [
+            -142.511,
+            237.203
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/203797000"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -93.609,
+            284.26
+          ],
+          [
+            -83.132,
+            272.634
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351479"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -13.645,
+            183.307
+          ],
+          [
+            -13.61,
+            185.817
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351481"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -4.508,
+            196.876
+          ],
+          [
+            -4.679,
+            194.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351482"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -13.61,
+            185.817
+          ],
+          [
+            -13.397,
+            190.314
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351483"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -7.676,
+            185.75
+          ],
+          [
+            -13.61,
+            185.817
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351484"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -4.722,
+            185.883
+          ],
+          [
+            -7.676,
+            185.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351485"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -13.969,
+            175.49
+          ],
+          [
+            -13.645,
+            183.307
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351487"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -127.881,
+            183.351
+          ],
+          [
+            -133.329,
+            183.317
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351490"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            9.947,
+            202.483
+          ],
+          [
+            4.952,
+            202.494
+          ],
+          [
+            -4.261,
+            202.405
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351492"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -127.881,
+            183.351
+          ],
+          [
+            -124.517,
+            182.873
+          ],
+          [
+            -118.625,
+            180.741
+          ],
+          [
+            -112.811,
+            179.431
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205351493"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -4.679,
+            194.1
+          ],
+          [
+            -4.722,
+            185.883
+          ],
+          [
+            -4.636,
+            175.657
+          ],
+          [
+            -13.969,
+            175.49
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205386832"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            19.024,
+            191.38
+          ],
+          [
+            15.711,
+            194.899
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/205386843"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            9.947,
+            202.483
+          ],
+          [
+            15.711,
+            194.899
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/206111943"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -78.572,
+            264.562
+          ],
+          [
+            -78.777,
+            260.398
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/206111944"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -78.777,
+            260.398
+          ],
+          [
+            -79.878,
+            238.858
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/206111945"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -70.307,
+            272.568
+          ],
+          [
+            -66.294,
+            277.365
+          ],
+          [
+            -65.141,
+            277.453
+          ],
+          [
+            -57.012,
+            278.086
+          ],
+          [
+            -55.577,
+            278.312
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/208190980"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -133.039,
+            232.406
+          ],
+          [
+            -133.065,
+            257.466
+          ],
+          [
+            -102.54,
+            284.259
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/216703126"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -104.332,
+            153.05
+          ],
+          [
+            -88.1,
+            154.038
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/216703133"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -44.904,
+            165.497
+          ],
+          [
+            -45.126,
+            159.501
+          ],
+          [
+            -45.698,
+            143.757
+          ],
+          [
+            -87.946,
+            144.334
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/216703141"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -88.297,
+            166.674
+          ],
+          [
+            -44.904,
+            165.497
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/216703148"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -104.687,
+            144.833
+          ],
+          [
+            -104.332,
+            153.05
+          ],
+          [
+            -104.024,
+            160.2
+          ],
+          [
+            -103.47,
+            172.914
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/216703152"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -87.857,
+            138.92
+          ],
+          [
+            -87.946,
+            144.334
+          ],
+          [
+            -88.1,
+            154.038
+          ],
+          [
+            -88.297,
+            166.674
+          ],
+          [
+            -88.408,
+            173.891
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/264683967"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -122.604,
+            163.287
+          ],
+          [
+            -127.864,
+            163.953
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/264683973"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -111.402,
+            178.11
+          ],
+          [
+            -107.824,
+            181.186
+          ],
+          [
+            -105.963,
+            185.183
+          ],
+          [
+            -105.271,
+            188.603
+          ],
+          [
+            -103.017,
+            188.603
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/264683974"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -96.946,
+            173.336
+          ],
+          [
+            -96.75,
+            177.488
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/264683975"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -45.126,
+            159.501
+          ],
+          [
+            -35.085,
+            159.79
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "asphalt",
+        "width": 13.4,
+        "widthSource": "osm-lanes",
+        "osmId": "way/400523668",
+        "lanes": "4"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -119.148,
+            313.85
+          ],
+          [
+            -106.563,
+            322.811
+          ],
+          [
+            -87.833,
+            337.63
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "asphalt",
+        "width": 10.05,
+        "widthSource": "osm-lanes",
+        "osmId": "way/400523671",
+        "lanes": "3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -92.089,
+            317.437
+          ],
+          [
+            -108.355,
+            305.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "asphalt",
+        "width": 10.05,
+        "widthSource": "osm-lanes",
+        "osmId": "way/400523673",
+        "lanes": "3"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -108.355,
+            305.5
+          ],
+          [
+            -127.038,
+            291.765
+          ],
+          [
+            -130.948,
+            288.889
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "asphalt",
+        "width": 6.7,
+        "widthSource": "osm-lanes",
+        "osmId": "way/400904096",
+        "lanes": "2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -68.241,
+            335.651
+          ],
+          [
+            -77.173,
+            328.518
+          ],
+          [
+            -92.089,
+            317.437
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "concrete",
+        "width": 6.7,
+        "widthSource": "osm-lanes",
+        "osmId": "way/400904098",
+        "lanes": "2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -138.411,
+            299.793
+          ],
+          [
+            -119.148,
+            313.85
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway",
+        "class": "arterial",
+        "surface": "concrete",
+        "width": 6.7,
+        "widthSource": "osm-lanes",
+        "osmId": "way/400904101",
+        "lanes": "2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -174.714,
+            272.927
+          ],
+          [
+            -153.627,
+            288.533
+          ],
+          [
+            -138.411,
+            299.793
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/452544470"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            24.636,
+            200.026
+          ],
+          [
+            20.45,
+            200.84
+          ],
+          [
+            9.947,
+            202.483
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/550474274"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -4.261,
+            202.405
+          ],
+          [
+            -6.882,
+            200.062
+          ],
+          [
+            -6.805,
+            190.402
+          ],
+          [
+            -4.722,
+            185.883
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412605"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -78.572,
+            264.562
+          ],
+          [
+            -76.813,
+            265.906
+          ],
+          [
+            -72.151,
+            269.481
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412606"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -72.151,
+            269.481
+          ],
+          [
+            -71.443,
+            270.658
+          ],
+          [
+            -70.307,
+            272.568
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412607"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -81.253,
+            268.815
+          ],
+          [
+            -78.572,
+            264.562
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412608"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -83.132,
+            272.634
+          ],
+          [
+            -81.253,
+            268.815
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412609"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -76.813,
+            265.906
+          ],
+          [
+            -61.504,
+            265.639
+          ],
+          [
+            -65.141,
+            277.453
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412618"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -110.148,
+            292.132
+          ],
+          [
+            -106.067,
+            287.346
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412619"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -117.807,
+            286.869
+          ],
+          [
+            -110.148,
+            292.132
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/879412620"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -127.328,
+            280.628
+          ],
+          [
+            -122.239,
+            284.992
+          ],
+          [
+            -118.286,
+            286.669
+          ],
+          [
+            -117.807,
+            286.869
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888508057"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            14.702,
+            168.312
+          ],
+          [
+            15.335,
+            171.216
+          ],
+          [
+            16.172,
+            173.347
+          ],
+          [
+            17.53,
+            174.48
+          ],
+          [
+            19.835,
+            176.723
+          ],
+          [
+            20.615,
+            177.136
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Euclid Avenue",
+        "class": "street",
+        "surface": "asphalt",
+        "width": 6.7,
+        "widthSource": "osm-lanes",
+        "osmId": "way/1217975188",
+        "lanes": "2"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -29.822,
+            316.389
+          ],
+          [
+            -25.59,
+            311.408
+          ],
+          [
+            -21.287,
+            308.232
+          ],
+          [
+            -20.262,
+            307.611
+          ],
+          [
+            -14.806,
+            304.602
+          ],
+          [
+            -13.909,
+            304.102
+          ],
+          [
+            -7.497,
+            302.281
+          ],
+          [
+            -2.049,
+            302.281
+          ],
+          [
+            2.903,
+            302.148
+          ],
+          [
+            5.089,
+            302.137
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278351001"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -1.674,
+            199.541
+          ],
+          [
+            1.725,
+            199.663
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278351002"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -4.389,
+            199.574
+          ],
+          [
+            -1.674,
+            199.541
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278351003"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1.725,
+            199.663
+          ],
+          [
+            4.952,
+            202.494
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278351004"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -4.389,
+            199.574
+          ],
+          [
+            -4.508,
+            196.876
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278351008"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -13.969,
+            175.49
+          ],
+          [
+            -44.947,
+            174.824
+          ],
+          [
+            -88.408,
+            173.891
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278351009"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -44.904,
+            165.497
+          ],
+          [
+            -44.947,
+            174.824
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Broadway Path",
+        "class": "cycle",
+        "surface": "concrete",
+        "width": 2.5,
+        "widthSource": "class-default",
+        "osmId": "way/1442512176"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -102.718,
+            297.693
+          ],
+          [
+            -104.837,
+            295.763
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1445646925"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            25.333,
+            226.062
+          ],
+          [
+            24.369,
+            225.101
+          ],
+          [
+            23.37,
+            223.313
+          ],
+          [
+            23.122,
+            221.825
+          ],
+          [
+            23.575,
+            220.393
+          ],
+          [
+            24.967,
+            218.994
+          ],
+          [
+            25.31,
+            218.844
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1476025683"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            9.947,
+            202.483
+          ],
+          [
+            8.376,
+            222.036
+          ],
+          [
+            8.918,
+            271.451
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46371875"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            207.465,
+            347.98
+          ],
+          [
+            207.507,
+            346.104
+          ],
+          [
+            207.738,
+            334.867
+          ],
+          [
+            200.966,
+            324.063
+          ],
+          [
+            200.855,
+            310.428
+          ],
+          [
+            200.812,
+            305.687
+          ],
+          [
+            200.803,
+            296.804
+          ],
+          [
+            200.641,
+            290.764
+          ],
+          [
+            200.674,
+            264.282
+          ],
+          [
+            200.529,
+            258.531
+          ],
+          [
+            201.511,
+            253.878
+          ],
+          [
+            207.564,
+            248.793
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46371908"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            207.564,
+            248.793
+          ],
+          [
+            212.466,
+            249.381
+          ],
+          [
+            264.483,
+            249.635
+          ],
+          [
+            279.135,
+            249.701
+          ],
+          [
+            299.645,
+            249.8
+          ],
+          [
+            324.287,
+            249.921
+          ],
+          [
+            349.834,
+            249.865
+          ],
+          [
+            361.541,
+            254.139
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46371918"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            211.333,
+            361.027
+          ],
+          [
+            255.384,
+            360.903
+          ],
+          [
+            258.211,
+            360.914
+          ],
+          [
+            263.453,
+            360.825
+          ],
+          [
+            299.222,
+            360.246
+          ],
+          [
+            299.222,
+            366.265
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46371919"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            299.222,
+            360.246
+          ],
+          [
+            299.401,
+            351.086
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/46371924"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            348.037,
+            350.751
+          ],
+          [
+            348.02,
+            353.882
+          ],
+          [
+            348.021,
+            358.89
+          ],
+          [
+            348.064,
+            363.564
+          ],
+          [
+            348.096,
+            372.081
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/108848661"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            395.195,
+            328.591
+          ],
+          [
+            393.428,
+            326.821
+          ],
+          [
+            387.109,
+            320.481
+          ],
+          [
+            384.214,
+            317.605
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/108848662"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            373.44,
+            347.952
+          ],
+          [
+            368.871,
+            342.178
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/307649235"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            324.397,
+            236.364
+          ],
+          [
+            324.484,
+            228.783
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/332139012"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            324.397,
+            236.364
+          ],
+          [
+            324.287,
+            249.921
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/383959907"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            201.058,
+            238.633
+          ],
+          [
+            204.149,
+            242.342
+          ],
+          [
+            207.564,
+            248.793
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/383959963"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            387.616,
+            348.083
+          ],
+          [
+            373.44,
+            347.952
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/477227314"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            382.426,
+            255.656
+          ],
+          [
+            380.061,
+            255.659
+          ],
+          [
+            372.539,
+            255.526
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/517740072"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            372.669,
+            297.175
+          ],
+          [
+            391.684,
+            296.797
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/868475190"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            368.871,
+            342.178
+          ],
+          [
+            364.926,
+            337.715
+          ],
+          [
+            367.18,
+            333.218
+          ],
+          [
+            368.29,
+            330.331
+          ],
+          [
+            366.989,
+            255.66
+          ],
+          [
+            361.541,
+            254.139
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/875934334"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            336.8,
+            350.829
+          ],
+          [
+            336.775,
+            352.617
+          ],
+          [
+            336.792,
+            353.66
+          ],
+          [
+            337.1,
+            372.132
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888510522"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            343.089,
+            228.885
+          ],
+          [
+            343.43,
+            236.652
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888511280"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            264.483,
+            249.635
+          ],
+          [
+            264.312,
+            257.851
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888511281"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            264.312,
+            257.851
+          ],
+          [
+            264.312,
+            260.838
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888511898"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            207.564,
+            248.793
+          ],
+          [
+            209.682,
+            253.867
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888511900"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            211.057,
+            255.233
+          ],
+          [
+            218.435,
+            266.991
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888511904"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            299.645,
+            249.8
+          ],
+          [
+            299.645,
+            257.639
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888511905"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            299.645,
+            257.639
+          ],
+          [
+            299.756,
+            260.648
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513287"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            207.738,
+            334.867
+          ],
+          [
+            215.226,
+            329.415
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513288"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            215.226,
+            329.415
+          ],
+          [
+            216.694,
+            327.416
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513716"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247.853,
+            351.454
+          ],
+          [
+            255.384,
+            360.903
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513717"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            263.453,
+            360.825
+          ],
+          [
+            272.606,
+            351.276
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513719"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            348.614,
+            269.662
+          ],
+          [
+            353.046,
+            265.076
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513720"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            353.046,
+            265.076
+          ],
+          [
+            355.906,
+            261.889
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888513721"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            355.906,
+            261.889
+          ],
+          [
+            361.541,
+            254.139
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888516530"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            317.127,
+            350.963
+          ],
+          [
+            317.042,
+            358.225
+          ],
+          [
+            316.869,
+            372.225
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "paving_stones",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888516531"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            309.716,
+            351.019
+          ],
+          [
+            317.042,
+            358.225
+          ],
+          [
+            326.203,
+            372.182
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "paving_stones",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888516532"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            348.064,
+            363.564
+          ],
+          [
+            343.216,
+            372.104
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888517380"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            361.541,
+            254.139
+          ],
+          [
+            366.288,
+            248.742
+          ],
+          [
+            368.807,
+            242.769
+          ],
+          [
+            368.826,
+            242.688
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888517382"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            366.989,
+            255.66
+          ],
+          [
+            372.539,
+            255.526
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888534181"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            380.061,
+            255.659
+          ],
+          [
+            379.754,
+            257.835
+          ],
+          [
+            379.814,
+            270.105
+          ],
+          [
+            379.942,
+            271.537
+          ],
+          [
+            380.814,
+            273.092
+          ],
+          [
+            382.316,
+            274.091
+          ],
+          [
+            384.314,
+            274.146
+          ],
+          [
+            387.124,
+            275.079
+          ],
+          [
+            389.55,
+            276.532
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888534181"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            394.505,
+            311.286
+          ],
+          [
+            394.008,
+            313.174
+          ],
+          [
+            392.821,
+            315.795
+          ],
+          [
+            392.531,
+            317.061
+          ],
+          [
+            391.071,
+            317.971
+          ],
+          [
+            389.064,
+            319.348
+          ],
+          [
+            387.109,
+            320.481
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888534183"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            393.428,
+            326.821
+          ],
+          [
+            393.427,
+            319.737
+          ],
+          [
+            392.531,
+            317.061
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/888534185"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            373.44,
+            347.952
+          ],
+          [
+            375.873,
+            344.787
+          ],
+          [
+            378.238,
+            340.89
+          ],
+          [
+            379.698,
+            336.171
+          ],
+          [
+            379.971,
+            328.82
+          ],
+          [
+            380.329,
+            322.28
+          ],
+          [
+            382.43,
+            320.737
+          ],
+          [
+            385.068,
+            320.381
+          ],
+          [
+            387.109,
+            320.481
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278554531"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            197.277,
+            310.462
+          ],
+          [
+            200.855,
+            310.428
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "paving_stones",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278557968"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            189.814,
+            346.009
+          ],
+          [
+            195.092,
+            346.037
+          ],
+          [
+            207.507,
+            346.104
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "",
+        "class": "path",
+        "surface": "concrete",
+        "width": 2.2,
+        "widthSource": "class-default",
+        "osmId": "way/1278557969"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            207.465,
+            347.98
+          ],
+          [
+            211.401,
+            353.943
+          ],
+          [
+            211.333,
+            361.027
+          ],
+          [
+            211.278,
+            362.558
+          ]
+        ]
+      }
+    }
+  ]
+}
