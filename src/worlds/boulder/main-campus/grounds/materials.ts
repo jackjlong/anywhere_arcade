@@ -17,6 +17,7 @@ const BRICK: SurfaceMaterial = { id: "brick", color: "#8a4b3c", roughness: 0.86,
 const GRAVEL: SurfaceMaterial = { id: "gravel", color: "#b3a48c", roughness: 0.96, metalness: 0 };
 const DIRT: SurfaceMaterial = { id: "dirt", color: "#8a7049", roughness: 0.97, metalness: 0 };
 const GRASS: SurfaceMaterial = { id: "grass", color: "#4c7638", roughness: 0.95, metalness: 0 };
+const GARDEN: SurfaceMaterial = { id: "garden", color: "#3f5c34", roughness: 0.96, metalness: 0 };
 const METAL: SurfaceMaterial = { id: "metal", color: "#8d9296", roughness: 0.45, metalness: 0.55 };
 const WOOD: SurfaceMaterial = { id: "wood", color: "#7a6248", roughness: 0.82, metalness: 0 };
 
@@ -33,6 +34,7 @@ const BY_SURFACE: Record<string, SurfaceMaterial> = {
   dirt: DIRT,
   unpaved: DIRT,
   grass: GRASS,
+  garden: GARDEN,
   paved: { id: "paved", color: "#9a958c", roughness: 0.9, metalness: 0 },
   metal: METAL,
   wood: WOOD,

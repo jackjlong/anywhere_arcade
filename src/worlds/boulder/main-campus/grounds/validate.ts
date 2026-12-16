@@ -149,7 +149,21 @@ function main(): void {
   assert(sources.elevation.origin_absolute_m > 1600 && sources.elevation.origin_absolute_m < 1700, "origin elevation");
   assert(roads.features.length > 700, `only ${roads.features.length} centerlines`);
   assert(plazas.features.length >= 8, "plazas");
-  assert(greens.features.length === 6, `expected 6 named quads, got ${greens.features.length}`);
+  assert(greens.features.length >= 80, `only ${greens.features.length} lawns`);
+  const greenNames = new Set(greens.features.map((feature) => feature.properties.name));
+  for (const required of ["Norlin Quadrangle", "Norlin Quad", "Hawthorne Lawn", "Sewall Field", "Farrand Field", "Engebretson Quad"]) {
+    assert(greenNames.has(required), `missing quad ${required}`);
+  }
+  let greenArea = 0;
+  for (const feature of greens.features) {
+    const ring = (feature.geometry.coordinates as number[][][])[0];
+    let area = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+    }
+    greenArea += Math.abs(area) / 2;
+  }
+  assert(greenArea > 50000, `lawns only ${Math.round(greenArea)} m2`);
 
   const names = new Set(landmarks.map((item) => item.name));
   for (const required of ["Norlin Quadrangle", "Pleasant Street", "Euclid Avenue", "Farrand Field", "Engebretson Quad"]) {
@@ -175,8 +189,8 @@ function main(): void {
   for (const feature of greens.features) {
     const ring = (feature.geometry.coordinates as number[][][])[0].map(fromCoordinate);
     const mesh = triangulateRing(ring);
-    assert(mesh, `green mesh ${feature.properties.name}`);
-    assert(horizontalArea(mesh!) > 200, `${feature.properties.name} is tiny`);
+    assert(mesh, `green mesh ${feature.properties.osm_id}`);
+    assert(horizontalArea(mesh!) > 30, `${feature.properties.osm_id} is tiny`);
   }
   for (const feature of plazas.features) {
     const ring = (feature.geometry.coordinates as number[][][])[0].map(fromCoordinate);

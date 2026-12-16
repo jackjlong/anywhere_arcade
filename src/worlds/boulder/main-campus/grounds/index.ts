@@ -41,6 +41,14 @@ export interface GroundBuffers {
   greens: RibbonMesh[];
 }
 
+/** A few centimeters of draw order so walks read above lawns. GeoJSON elevation is unchanged. */
+const DRAW_BIAS_M: Record<string, number> = {
+  arterial: 0.012,
+  street: 0.012,
+  cycle: 0.03,
+  path: 0.045,
+};
+
 /** Turn processed GeoJSON into ribbon and polygon meshes. No buildings. */
 export function buildGroundMeshes(input: {
   roads: GeoCollection<LineProps>;
@@ -49,17 +57,17 @@ export function buildGroundMeshes(input: {
 }): GroundBuffers {
   const roads: RibbonMesh[] = [];
   for (const feature of input.roads.features) {
-    const mesh = lineFeatureMesh(feature);
+    const mesh = lineFeatureMesh(feature, DRAW_BIAS_M[feature.properties.class] ?? 0.02);
     if (mesh) roads.push(mesh);
   }
   const plazas: RibbonMesh[] = [];
   for (const feature of input.plazas?.features ?? []) {
-    const mesh = polygonMesh(feature as GeoFeature<{ osm_id: string; surface: string; name?: string; class?: "path" }>, "path");
+    const mesh = polygonMesh(feature as GeoFeature<{ osm_id: string; surface: string; name?: string; class?: "path" }>, "path", 0.03);
     if (mesh) plazas.push(mesh);
   }
   const greens: RibbonMesh[] = [];
   for (const feature of input.greens?.features ?? []) {
-    const mesh = polygonMesh(feature, feature.properties.kind);
+    const mesh = polygonMesh(feature, feature.properties.kind, 0);
     if (mesh) greens.push(mesh);
   }
   return { roads, plazas, greens };
@@ -68,9 +76,14 @@ export function buildGroundMeshes(input: {
 function polygonMesh(
   feature: GeoFeature<{ osm_id: string; surface: string; name?: string; kind?: string; class?: string }>,
   roadClass: string,
+  yBias = 0,
 ): RibbonMesh | null {
   const rings = feature.geometry.coordinates as number[][][];
-  const outer = rings[0].map(fromCoordinate);
+  const outer = rings[0].map((position) => {
+    const point = fromCoordinate(position);
+    point.y += yBias;
+    return point;
+  });
   const mesh = triangulateRing(outer);
   if (!mesh) return null;
   return {
@@ -126,6 +139,9 @@ export function buildGroundGroup(
       color: materialDesc.color,
       roughness: materialDesc.roughness,
       metalness: materialDesc.metalness,
+      polygonOffset: bucket === "greens",
+      polygonOffsetFactor: bucket === "greens" ? 1 : 0,
+      polygonOffsetUnits: bucket === "greens" ? 1 : 0,
     });
     const object = new THREE.Mesh(geometry, material);
     object.name = mesh.name || mesh.osmId;

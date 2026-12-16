@@ -2,7 +2,7 @@
 
 export type RoadClass = "arterial" | "street" | "path" | "cycle";
 
-export type GreenKind = "quad" | "lawn" | "field";
+export type GreenKind = "quad" | "lawn" | "field" | "garden";
 
 export interface LineProps {
   class: RoadClass;
@@ -35,9 +35,9 @@ export interface PlazaProps {
 }
 
 export interface GreenProps {
-  name: string;
+  name?: string;
   kind: GreenKind;
-  surface: "grass";
+  surface: "grass" | "garden";
   osm_id: string;
 }
 

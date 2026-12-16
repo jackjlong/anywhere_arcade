@@ -156,9 +156,13 @@ export function buildRibbon(points: LocalPoint[], widthM: number): { positions: 
   return { positions: pos, normals, indices: new Uint32Array(indices) };
 }
 
-export function lineFeatureMesh(feature: GeoFeature<LineProps>): RibbonMesh | null {
+export function lineFeatureMesh(feature: GeoFeature<LineProps>, yBias = 0): RibbonMesh | null {
   const coords = feature.geometry.coordinates as number[][];
-  const points = coords.map(fromCoordinate);
+  const points = coords.map((position) => {
+    const point = fromCoordinate(position);
+    point.y += yBias;
+    return point;
+  });
   const mesh = buildRibbon(points, feature.properties.width_m);
   if (!mesh) return null;
   return {
