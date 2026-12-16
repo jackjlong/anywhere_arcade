@@ -1,0 +1,68 @@
+{
+  "retrieved": "2026-12-16",
+  "coordinateFrame": {
+    "originLat": 40.00868,
+    "originLon": -105.27086,
+    "originName": "Norlin Library lawn",
+    "x": "east meters",
+    "y": "up meters above the lawn's NAVD88 elevation",
+    "z": "south meters",
+    "originNavd88": 1647.321,
+    "verticalDatum": "NAVD88 meters, USGS 3DEP bare earth, minus the lawn sample",
+    "horizontal": "WGS84 geodetic to ECEF to local east-north-up, then z = -north"
+  },
+  "openStreetMap": {
+    "license": "Open Database License 1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "umc": {
+      "id": "way/46217915",
+      "version": "27",
+      "timestamp": "2025-09-13T03:12:19Z",
+      "url": "https://api.openstreetmap.org/api/0.6/way/46217915/full"
+    },
+    "farrandField": {
+      "id": "way/203796978",
+      "version": "13",
+      "timestamp": "2022-04-25T05:52:18Z",
+      "url": "https://api.openstreetmap.org/api/0.6/way/203796978/full"
+    },
+    "contextMaps": [
+      "https://api.openstreetmap.org/api/0.6/map?bbox=-105.27280,40.00580,-105.27030,40.00765",
+      "https://api.openstreetmap.org/api/0.6/map?bbox=-105.26910,40.00510,-105.26595,40.00685"
+    ]
+  },
+  "elevation": {
+    "service": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples",
+    "copyright": "USGS National Map 3D Elevation Program (3DEP)",
+    "license": "U.S. public domain",
+    "interpolation": "bilinear",
+    "raster": {
+      "rasterId": 72608,
+      "resolution": 1
+    },
+    "originNavd88": 1647.321,
+    "umcOsmEle": "1651"
+  },
+  "extent": {
+    "bufferMeters": 32.0,
+    "namedRoadMeters": 72.0,
+    "umc": {
+      "minX": -111.898,
+      "maxX": -6.652,
+      "minZ": 170.605,
+      "maxZ": 265.694
+    },
+    "farrand": {
+      "minX": 203.578,
+      "maxX": 363.277,
+      "minZ": 260.315,
+      "maxZ": 340.428
+    }
+  },
+  "drawing": {
+    "floorHeightMeters": 3.0,
+    "laneWidthMeters": 3.35,
+    "note": "Window grid, parapet, and tree crowns are drawn on the real outlines. They are not extra wings."
+  }
+}
