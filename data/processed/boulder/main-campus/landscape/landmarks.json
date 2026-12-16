@@ -1,0 +1,94 @@
+{
+  "meta": {
+    "origin": {
+      "lat": 40.00868,
+      "lon": -105.27086,
+      "name": "Norlin Library lawn"
+    },
+    "axes": "x east meters, z south meters, y up",
+    "projection": {
+      "type": "local tangent plane",
+      "ellipsoid": "WGS84",
+      "rn": 6386979.364152433,
+      "rm": 6361825.383977619
+    },
+    "retrieved": "2026-12-16",
+    "source": "OpenStreetMap",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "query": "https://api.openstreetmap.org/api/0.6/map?bbox=-105.2785,40.0032,-105.2585,40.0130",
+    "extentMeters": {
+      "minX": -495.35,
+      "minZ": -204.17,
+      "maxX": 580.93,
+      "maxZ": 470.0
+    },
+    "lawnAreaM2": 276853.1,
+    "zoneAreaM2": 276820.5,
+    "mappedTrees": 458,
+    "namedPlaces": [
+      "Norlin Quadrangle",
+      "Sewall Field",
+      "Farrand Field",
+      "Hawthorne Lawn",
+      "Norlin Quad",
+      "Engebretson Quad"
+    ]
+  },
+  "landmarks": [
+    {
+      "name": "Norlin Quadrangle",
+      "x": -100.75,
+      "z": -1.12,
+      "kind": "lawn",
+      "osm": "way/183669346",
+      "areaM2": 8446.6,
+      "note": "Lawn directly in front of Norlin Library on the west side of the building."
+    },
+    {
+      "name": "Sewall Field",
+      "x": 5.35,
+      "z": -130.93,
+      "kind": "lawn",
+      "osm": "way/203657391",
+      "areaM2": 5786.6,
+      "note": "Open grass north of Norlin Library, in front of Sewall Hall."
+    },
+    {
+      "name": "Farrand Field",
+      "x": 282.17,
+      "z": 301.31,
+      "kind": "lawn",
+      "osm": "way/203796978",
+      "areaM2": 11384.7,
+      "note": "Large open recreation lawn on the southeast side of central campus, by Farrand Hall."
+    },
+    {
+      "name": "Hawthorne Lawn",
+      "x": -12.32,
+      "z": 69.59,
+      "kind": "lawn",
+      "osm": "way/886275857",
+      "areaM2": 735.5,
+      "note": "Small lawn against the south side of Norlin Library."
+    },
+    {
+      "name": "Norlin Quad",
+      "x": -193.6,
+      "z": -7.44,
+      "kind": "lawn",
+      "osm": "way/1000941236",
+      "areaM2": 20835.7,
+      "note": "Open lawn west of Norlin Library, between the library and Old Main, with walks cutting the grass."
+    },
+    {
+      "name": "Engebretson Quad",
+      "x": 561.12,
+      "z": 300.64,
+      "kind": "lawn",
+      "osm": "relation/17539845",
+      "areaM2": 1831.4,
+      "note": "Named grass quad on the east edge of central campus, just west of Folsom Street."
+    }
+  ]
+}
