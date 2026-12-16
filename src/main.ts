@@ -10,14 +10,14 @@ const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, Math.min(window.innerWidth, window.innerHeight) < 760 ? 1.25 : 1.6));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
+const params = new URLSearchParams(location.search);
+const shot = params.get("shot");
 const world = createCampus(renderer);
 const camera = new PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 800);
 const walker = createWalker(canvas, world);
 const avatar = makeAvatar();
+if (shot) avatar.visible = false;
 world.scene.add(avatar);
-
-const params = new URLSearchParams(location.search);
-const shot = params.get("shot");
 if (shot) walkButton.classList.add("hidden");
 else {
   walkButton.addEventListener("click", () => {
@@ -71,8 +71,8 @@ function frame() {
     camera.lookAt(-30, y + 6.4, -1);
   } else if (shot) {
     const y = world.elevationAt(-104, -4);
-    camera.position.set(-104, y + 3.6, -4);
-    camera.lookAt(-28, y + 9, -2);
+    camera.position.set(-104, y + 2.4, -4);
+    camera.lookAt(-31, y + 5.2, -1);
   } else {
     walker.placeCamera(camera, world);
   }

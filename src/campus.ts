@@ -17,6 +17,8 @@ import {
   WebGLRenderer,
   BackSide,
   ACESFilmicToneMapping,
+  CanvasTexture,
+  ClampToEdgeWrapping,
   SRGBColorSpace,
 } from "three";
 import type { Mesh as MeshType } from "three";
@@ -25,7 +27,7 @@ import type { GeoCollection, GreenProps, LineProps, PlazaProps, RibbonMesh } fro
 import roadsRaw from "../data/processed/boulder/main-campus/grounds/roads.geojson?raw";
 import plazasRaw from "../data/processed/boulder/main-campus/grounds/plazas.geojson?raw";
 import greensRaw from "../data/processed/boulder/main-campus/grounds/greens.geojson?raw";
-import { createMainCampusLandscape, type CanopyTier } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
+import { createMainCampusLandscape, LAWN_FRAME, type CanopyTier } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
 import { greens, mappedTrees, placeCampusTrees, treeZones } from "./worlds/boulder/main-campus/landscape/index.ts";
 import type { TreeInstance } from "./worlds/boulder/main-campus/landscape/types.ts";
 import { coreBuildings, createCoreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
@@ -91,9 +93,16 @@ export function createCampus(renderer: WebGLRenderer): CampusWorld {
 
   const elevationAt = buildElevation();
   const rings = coreBuildings.map((building) => building.ring.map(([x, z]) => ({ x, z })));
-  const trees = placeCampusTrees(treeZones, mappedTrees).filter((tree) => !rings.some((ring) => inside(tree.x, tree.z, ring)));
+  const trees = placeCampusTrees(treeZones, mappedTrees)
+    .filter((tree) => !rings.some((ring) => inside(tree.x, tree.z, ring)))
+    .filter((tree) => !blocksFacade(tree))
+    .map(thinMappedFront);
 
   const landscape = createMainCampusLandscape({ greens, trees, elevationAt });
+  const lawn = landscape.getObjectByName("main-campus-lawns") as Mesh;
+  const lawnMaterial = lawn.material as MeshStandardMaterial;
+  lawnMaterial.map = bakeQuadGround();
+  lawnMaterial.needsUpdate = true;
   scene.add(landscape);
 
   const grounds = mergedGrounds();
@@ -173,6 +182,85 @@ export function createCampus(renderer: WebGLRenderer): CampusWorld {
   };
 
   return { scene, sun, elevationAt, rings, compact, nearTrunks };
+}
+
+/** Procedural crowns in front of the three facades, and on the lawn sightlines, come out. */
+function blocksFacade(tree: TreeInstance): boolean {
+  if (tree.mapped) return false;
+  if (tree.x > -62 && tree.x < -31.2 && tree.z > -30 && tree.z < 26) return true;
+  if (tree.x > -125 && tree.x < -62 && tree.z > -16 && tree.z < 10) return true;
+  if (tree.x > -208 && tree.x < -170 && tree.z > -80 && tree.z < -44) return true;
+  if (tree.x > -188 && tree.x < -150 && tree.z > -98 && tree.z < -55) return true;
+  if (tree.x > -205 && tree.x < -120 && tree.z > -128 && tree.z < -98) return true;
+  if (tree.x > -192 && tree.x < -138 && tree.z > -102 && tree.z < -70) return true;
+  return false;
+}
+
+function thinMappedFront(tree: TreeInstance): TreeInstance {
+  const onNorlin = tree.x > -58 && tree.x < -31 && tree.z > -32 && tree.z < 28;
+  const onMacky = tree.x > -205 && tree.x < -120 && tree.z > -130 && tree.z < -96;
+  if (!tree.mapped || (!onNorlin && !onMacky)) return tree;
+  return { ...tree, crown: tree.crown * 0.4, height: tree.height * 0.85 };
+}
+
+function bakeQuadGround(): CanvasTexture {
+  const size = 2048;
+  const spanX = LAWN_FRAME.maxX - LAWN_FRAME.minX;
+  const spanZ = LAWN_FRAME.maxZ - LAWN_FRAME.minZ;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("ground bake failed");
+  const image = context.createImageData(size, size);
+  const pixels = image.data;
+  for (let py = 0; py < size; py++) {
+    const z = LAWN_FRAME.minZ + (py / size) * spanZ;
+    for (let px = 0; px < size; px++) {
+      const x = LAWN_FRAME.minX + (px / size) * spanX;
+      const band = ((Math.floor(x * 1.35 + z * 0.12) % 3) + 3) % 3;
+      const tone = band === 0 ? [78, 118, 52] : band === 1 ? [96, 138, 62] : [112, 150, 70];
+      const speckle = ((Math.imul(px, 374761393) ^ Math.imul(py, 668265263)) >>> 0) % 17;
+      const i = (py * size + px) * 4;
+      pixels[i] = tone[0] + speckle - 8;
+      pixels[i + 1] = tone[1] + speckle - 6;
+      pixels[i + 2] = tone[2] + Math.floor(speckle * 0.4) - 6;
+      pixels[i + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  const roads = JSON.parse(roadsRaw) as GeoCollection<LineProps>;
+  const pxPerM = size / spanX;
+  const quad = (x: number, z: number) => x > -210 && x < 40 && z > -155 && z < 70;
+  const paint = (widthM: number, color: string) => {
+    context.strokeStyle = color;
+    context.lineWidth = widthM * pxPerM;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (const feature of roads.features) {
+      if (feature.properties.class !== "path") continue;
+      const line = feature.geometry.coordinates as number[][];
+      if (!line.some((position) => quad(position[0], position[1]))) continue;
+      context.beginPath();
+      line.forEach((position, index) => {
+        const sx = ((position[0] - LAWN_FRAME.minX) / spanX) * size;
+        const sy = ((position[1] - LAWN_FRAME.minZ) / spanZ) * size;
+        if (index === 0) context.moveTo(sx, sy);
+        else context.lineTo(sx, sy);
+      });
+      context.stroke();
+    }
+  };
+  paint(5.4, "rgba(164, 142, 104, 0.72)");
+  paint(2.4, "rgba(186, 166, 128, 0.8)");
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.flipY = false;
+  texture.wrapS = ClampToEdgeWrapping;
+  texture.wrapT = ClampToEdgeWrapping;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function farTier(mesh: InstancedMesh): InstancedMesh {

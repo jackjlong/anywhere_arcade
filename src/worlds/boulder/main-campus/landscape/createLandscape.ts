@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  Color,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -18,13 +17,28 @@ import {
 } from "three"
 import type { GreenCollection, TreeInstance } from "./types.ts"
 
-const GRASS = ["#6f9f4c", "#5d9140", "#4e8236", "#7eae58", "#3f722f", "#688f3e"]
 const BARK = ["#6b4e37", "#5a4030", "#7a5a42"]
-const BROAD_LOW = ["#1b4526", "#234e2e", "#1a3e24", "#2a5630"]
-const BROAD_MID = ["#2f6b34", "#3a7a3c", "#347244", "#2c6238", "#3e8044"]
-const BROAD_TOP = ["#5a9a4e", "#6aaa58", "#4e8c46", "#78b464"]
-const NEEDLE_LOW = ["#163628", "#1c4030", "#143226"]
-const NEEDLE_TOP = ["#2c5c40", "#346848", "#3a7050"]
+const BROAD_CLUMPS = [
+  ["#1a4024", "#214a28"],
+  ["#5c9238", "#6aa444"],
+  ["#86b250", "#98c25c"],
+  ["#2c6a56", "#387864"],
+  ["#3e7c36", "#4c8c42"],
+]
+const NEEDLE_LOW = ["#163628", "#1c4030"]
+const NEEDLE_MID = ["#4e7a40", "#5c8a48"]
+const NEEDLE_TOP = ["#2a5840", "#346448"]
+
+/** World rectangle the lawn texture covers. UVs and the bake use the same frame. */
+export const LAWN_FRAME = { minX: -510, maxX: 600, minZ: -220, maxZ: 490 }
+
+const CLUMPS = [
+  { ox: -0.58, oz: -0.1, oy: 0.07, rx: 0.46, ry: 0.11 },
+  { ox: 0.52, oz: 0.18, oy: 0.09, rx: 0.42, ry: 0.1 },
+  { ox: 0.06, oz: -0.55, oy: 0.15, rx: 0.4, ry: 0.1 },
+  { ox: -0.26, oz: 0.46, oy: 0.2, rx: 0.36, ry: 0.09 },
+  { ox: 0.1, oz: 0.02, oy: 0.3, rx: 0.28, ry: 0.08 },
+]
 
 export interface CanopyTier {
   mesh: InstancedMesh
@@ -115,8 +129,9 @@ function lawnTriangles(greens: GreenCollection): number[] {
 
 function lawnGeometry(tris: number[], elevationAt?: (x: number, z: number) => number): BufferGeometry {
   const positions: number[] = []
-  const colors: number[] = []
-  const color = new Color()
+  const uvs: number[] = []
+  const spanX = LAWN_FRAME.maxX - LAWN_FRAME.minX
+  const spanZ = LAWN_FRAME.maxZ - LAWN_FRAME.minZ
   const yAt = (x: number, z: number) => (elevationAt ? elevationAt(x, z) : 0) + 0.03
   for (let i = 0; i < tris.length; i += 6) {
     const pts: Array<[number, number]> = [
@@ -128,13 +143,12 @@ function lawnGeometry(tris: number[], elevationAt?: (x: number, z: number) => nu
     // normal down. Walk the triangle backwards so the lawn faces up.
     for (const [x, z] of [pts[0], pts[2], pts[1]]) {
       positions.push(x, yAt(x, z), z)
-      color.setStyle(pick(GRASS, x, z, 0x51))
-      colors.push(color.r, color.g, color.b)
+      uvs.push((x - LAWN_FRAME.minX) / spanX, (z - LAWN_FRAME.minZ) / spanZ)
     }
   }
   const geom = new BufferGeometry()
   geom.setAttribute("position", new Float32BufferAttribute(positions, 3))
-  geom.setAttribute("color", new Float32BufferAttribute(colors, 3))
+  geom.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
   geom.computeVertexNormals()
   geom.computeBoundingSphere()
   return geom
@@ -155,7 +169,7 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
   group.name = "main-campus-landscape"
 
   const lawnMat = new MeshStandardMaterial({
-    vertexColors: true,
+    color: 0xffffff,
     roughness: 0.94,
     metalness: 0,
     side: DoubleSide,
@@ -218,27 +232,29 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
     (tree) => pick(BARK, tree.x, tree.z, 0x13),
   )
 
-  const broadPlace = (tier: 0 | 1 | 2) => (tree: TreeInstance, matrix: Matrix4, groundY: number) => {
-    const trunkH = tree.height * 0.36
-    const jx = sway(tree.x, tree.z, 0x51 + tier) * tree.crown * 0.32
-    const jz = sway(tree.x, tree.z, 0x77 + tier) * tree.crown * 0.32
-    if (tier === 0) {
-      pos.set(tree.x + jx * 0.2, groundY + trunkH + tree.height * 0.08, tree.z + jz * 0.2)
-      scale.set(tree.crown * 1.08, tree.height * 0.22, tree.crown * 1.0)
-    } else if (tier === 1) {
-      pos.set(tree.x + jx, groundY + trunkH + tree.height * 0.26, tree.z + jz)
-      scale.set(tree.crown * 0.84, tree.height * 0.2, tree.crown * 0.84)
-    } else {
-      pos.set(tree.x + jx * 0.45, groundY + trunkH + tree.height * 0.46, tree.z + jz * 0.45)
-      scale.set(tree.crown * 0.5, tree.height * 0.16, tree.crown * 0.5)
-    }
+  const broadPlace = (tier: number) => (tree: TreeInstance, matrix: Matrix4, groundY: number) => {
+    const clump = CLUMPS[tier]
+    const trunkH = tree.height * 0.34
+    const jx = sway(tree.x, tree.z, 0x51 + tier) * tree.crown * 0.12
+    const jz = sway(tree.x, tree.z, 0x77 + tier) * tree.crown * 0.12
+    pos.set(tree.x + clump.ox * tree.crown + jx, groundY + trunkH + clump.oy * tree.height, tree.z + clump.oz * tree.crown + jz)
+    scale.set(tree.crown * clump.rx, tree.height * clump.ry, tree.crown * clump.rx * 0.9)
     matrix.compose(pos, quat, scale)
   }
 
   if (broad.length) {
-    addTier("main-campus-broadleaf-low", leafGeo, leafMat, broad.length, (tree) => tree.form === "broadleaf", broadPlace(0), (tree) => pick(BROAD_LOW, tree.x, tree.z, 0x21))
-    addTier("main-campus-broadleaf-mid", leafGeo, leafMat, broad.length, (tree) => tree.form === "broadleaf", broadPlace(1), (tree) => pick(BROAD_MID, tree.x, tree.z, 0x2a))
-    addTier("main-campus-broadleaf-top", leafGeo, leafMat, broad.length, (tree) => tree.form === "broadleaf", broadPlace(2), (tree) => pick(BROAD_TOP, tree.x, tree.z, 0x33))
+    CLUMPS.forEach((clump, tier) => {
+      addTier(
+        `main-campus-broadleaf-${tier}`,
+        leafGeo,
+        leafMat,
+        broad.length,
+        (tree) => tree.form === "broadleaf",
+        broadPlace(tier),
+        (tree) => pick(BROAD_CLUMPS[tier], tree.x, tree.z, 0x21 + tier * 17),
+      )
+      void clump
+    })
   }
 
   if (needle.length) {
@@ -252,7 +268,7 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
       (tree, matrix, groundY) => {
         const trunkH = tree.height * 0.14
         pos.set(tree.x, groundY + trunkH * 0.35, tree.z)
-        scale.set(tree.crown * 1.12, tree.height * 0.62, tree.crown * 1.12)
+        scale.set(tree.crown * 0.72, tree.height * 0.42, tree.crown * 0.72)
         matrix.compose(pos, quat, scale)
       },
       (tree) => pick(NEEDLE_LOW, tree.x, tree.z, 0x44),
@@ -266,10 +282,24 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
       (tree, matrix, groundY) => {
         const trunkH = tree.height * 0.14
         pos.set(tree.x, groundY + trunkH + tree.height * 0.28, tree.z)
-        scale.set(tree.crown * 0.62, tree.height * 0.46, tree.crown * 0.62)
+        scale.set(tree.crown * 0.4, tree.height * 0.32, tree.crown * 0.4)
         matrix.compose(pos, quat, scale)
       },
       (tree) => pick(NEEDLE_TOP, tree.x, tree.z, 0x4c),
+    )
+    addTier(
+      "main-campus-conifer-mid",
+      coneGeo,
+      needleMat,
+      needle.length,
+      (tree) => tree.form === "conifer",
+      (tree, matrix, groundY) => {
+        const jx = sway(tree.x, tree.z, 0x61) * tree.crown * 0.2
+        pos.set(tree.x + jx, groundY + tree.height * 0.34, tree.z)
+        scale.set(tree.crown * 0.34, tree.height * 0.22, tree.crown * 0.34)
+        matrix.compose(pos, quat, scale)
+      },
+      (tree) => pick(NEEDLE_MID, tree.x, tree.z, 0x58),
     )
   }
 

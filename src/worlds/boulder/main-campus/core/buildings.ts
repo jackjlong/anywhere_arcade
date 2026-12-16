@@ -255,14 +255,14 @@ function addCornice(bucket: Bucket, ring: Pt[], yEave: number) {
     const dz = b.z - a.z;
     const len = Math.hypot(dx, dz);
     if (len < 0.8) continue;
-    const ox = (dz / len) * 0.5;
-    const oz = (-dx / len) * 0.5;
+    const ox = (dz / len) * 0.85;
+    const oz = (-dx / len) * 0.85;
     addBox(
       bucket,
-      { x: a.x - ox * 0.18, y: yEave - 0.4, z: a.z - oz * 0.18 },
+      { x: a.x - ox * 0.12, y: yEave - 0.62, z: a.z - oz * 0.12 },
       { x: dx, y: 0, z: dz },
-      { x: 0, y: 0.42, z: 0 },
-      { x: ox * 1.18, y: 0, z: oz * 1.18 },
+      { x: 0, y: 0.7, z: 0 },
+      { x: ox * 1.15, y: 0, z: oz * 1.15 },
     );
   }
 }
@@ -409,7 +409,7 @@ function pushBay(list: Bay[], x: number, y: number, z: number, ax: number, az: n
   list.push({ x, y, z, ax, az, ix, iz, w, h, d });
 }
 
-function addOpenings(ring: Pt[], y0: number, yTop: number, doors: Pt[], recesses: Bay[], glass: Bay[], depthScale = 1, yStart = y0 + 1.25) {
+function addOpenings(ring: Pt[], y0: number, yTop: number, doors: Pt[], recesses: Bay[], glass: Bay[], depthScale = 1, yStart = y0 + 1.25, frames?: Bay[]) {
   const edges = ring.length === 2 ? 1 : ring.length;
   for (let i = 0; i < edges; i++) {
     const a = ring[i];
@@ -426,24 +426,31 @@ function addOpenings(ring: Pt[], y0: number, yTop: number, doors: Pt[], recesses
     const oz = -iz;
     const mx = (a.x + b.x) / 2;
     const portico = mx < -26.2 && mx > -28.4 && len > 18;
-    const depth = (portico ? 0.55 : 0.22) * depthScale;
+    const westFront = mx < -26 && Math.abs(dx) < Math.abs(dz) * 0.55 && len > 8;
+    const depth = (portico || westFront ? 0.48 : 0.22) * depthScale;
     const outward = depth * 0.42;
-    const margin = 1.45;
+    const margin = westFront ? 1.7 : 1.45;
+    const spacing = westFront ? 4.55 : 3.7;
+    const bayW = westFront ? 1.9 : 1.2;
+    const bayH = westFront ? 2.6 : 1.9;
     const span = len - margin * 2;
     if (span < 1.1) continue;
-    const count = Math.max(1, Math.round(span / 3.7));
+    const count = Math.max(1, Math.round(span / spacing));
     const step = span / count;
     const floors: number[] = [];
-    for (let y = yStart; y + 1.85 < yTop - 0.35; y += 3.4) floors.push(y);
+    for (let y = yStart; y + bayH < yTop - 0.3; y += westFront ? 3.55 : 3.4) floors.push(y);
     for (let k = 0; k < count; k++) {
       const dist = margin + step * (k + 0.5);
       const px = a.x + ax * dist;
       const pz = a.z + az * dist;
-      if (doors.some((door) => (door.x - px) ** 2 + (door.z - pz) ** 2 < 2.3 ** 2)) continue;
+      if (doors.some((door) => (door.x - px) ** 2 + (door.z - pz) ** 2 < (westFront ? 2.6 : 2.3) ** 2)) continue;
       for (const sill of floors) {
-        const cy = sill + 0.95;
-        pushBay(recesses, px + ox * outward, cy, pz + oz * outward, ax, az, ix, iz, 1.36, 2.1, depth);
-        pushBay(glass, px + ox * (outward + depth * 0.32), cy, pz + oz * (outward + depth * 0.32), ax, az, ix, iz, 1.02, 1.68, 0.05);
+        const cy = sill + bayH * 0.48;
+        if (westFront && frames) {
+          pushBay(frames, px + ox * outward * 0.35, cy, pz + oz * outward * 0.35, ax, az, ix, iz, bayW + 0.55, bayH + 0.4, depth * 0.85);
+        }
+        pushBay(recesses, px + ox * outward, cy, pz + oz * outward, ax, az, ix, iz, bayW, bayH, depth);
+        pushBay(glass, px + ox * (outward + depth * 0.32), cy, pz + oz * (outward + depth * 0.32), ax, az, ix, iz, bayW * 0.72, bayH * 0.78, 0.05);
       }
     }
   }
@@ -555,6 +562,7 @@ export function createCoreBuildings(elevationAt: (x: number, z: number) => numbe
   const doors = new Bucket();
   const recesses: Bay[] = [];
   const glass: Bay[] = [];
+  const frames: Bay[] = [];
   const columns: Matrix4[] = [];
 
   const groundOf = (ring: Pt[]) => {
@@ -576,7 +584,7 @@ export function createCoreBuildings(elevationAt: (x: number, z: number) => numbe
       const east = clipX(ring, 22, "ge");
       mass(walls, tile, trim, west, y0, 12.5, 5.8);
       mass(walls, tile, trim, east, y0, 16.3, 2.4);
-      addOpenings(ring, y0, y0 + 11.6, mains, recesses, glass);
+      addOpenings(ring, y0, y0 + 11.6, mains, recesses, glass, 1, y0 + 1.15, frames);
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i];
         const b = ring[(i + 1) % ring.length];
@@ -587,7 +595,7 @@ export function createCoreBuildings(elevationAt: (x: number, z: number) => numbe
       mass(buff, tile, trim, ring, y0, 11, 3.8);
       addOpenings(ring, y0, y0 + 10.2, mains, recesses, glass);
       addDoors(doors, ring, y0, mains);
-      addOldMainTower(buff, tile, trim, ring, y0);
+      addOldMainTower(buff, tile, trim, doors, ring, y0);
     } else if (building.role === "macky") {
       addMacky(rose, tile, trim, ring, y0);
       addOpenings(ring, y0, y0 + 12.2, mains, recesses, glass);
@@ -610,12 +618,13 @@ export function createCoreBuildings(elevationAt: (x: number, z: number) => numbe
 
   const recessGeo = new BoxGeometry(1, 1, 1);
   const glassGeo = new BoxGeometry(1, 1, 1);
+  addInstances(group, "window-frames", recessGeo, standard(TRIM), frames, true);
   addInstances(group, "window-recesses", recessGeo, standard(RECESS), recesses, true);
   addInstances(group, "window-bays", glassGeo, standard(GLASS), glass, false);
 
   if (columns.length) {
-    const shaft = new CylinderGeometry(1, 1.04, 1, 10);
-    const mesh = new InstancedMesh(shaft, standard(SANDSTONE), columns.length);
+    const shaft = new CylinderGeometry(1, 1.06, 1, 12);
+    const mesh = new InstancedMesh(shaft, standard(TRIM), columns.length);
     mesh.name = "norlin-portico-columns";
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -639,29 +648,29 @@ function addNorlinPortico(walls: Bucket, trim: Bucket, tile: Bucket, doors: Buck
       { x: 0, y: 0, z: 5 },
     );
   }
-  const shaftH = 7.35;
+  const shaftH = 8.05;
   const matrix = new Matrix4();
   const quat = new Quaternion();
-  const columnScale = new Vector3(0.42, shaftH, 0.42);
+  const columnScale = new Vector3(0.64, shaftH, 0.64);
   const columnPos = new Vector3();
-  for (let z = -16.6; z <= 14.7; z += 3.2) {
-    if (Math.abs(z + 1) < 1.55) continue;
-    columnPos.set(-30.15, base + 0.36 + shaftH / 2, z);
+  for (let z = -16.8; z <= 15.2; z += 3.05) {
+    if (Math.abs(z + 1) < 1.7) continue;
+    columnPos.set(-30.95, base + 0.42 + shaftH / 2, z);
     matrix.compose(columnPos, quat, columnScale);
     columns.push(matrix.clone());
-    addBox(trim, { x: -30.15 - 0.48, y: base, z: z - 0.48 }, { x: 0.96, y: 0, z: 0 }, { x: 0, y: 0.36, z: 0 }, { x: 0, y: 0, z: 0.96 });
-    addBox(trim, { x: -30.15 - 0.5, y: base + 0.36 + shaftH, z: z - 0.5 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0.38, z: 0 }, { x: 0, y: 0, z: 1 });
+    addBox(trim, { x: -30.95 - 0.72, y: base, z: z - 0.72 }, { x: 1.44, y: 0, z: 0 }, { x: 0, y: 0.42, z: 0 }, { x: 0, y: 0, z: 1.44 });
+    addBox(trim, { x: -30.95 - 0.78, y: base + 0.42 + shaftH, z: z - 0.78 }, { x: 1.56, y: 0, z: 0 }, { x: 0, y: 0.46, z: 0 }, { x: 0, y: 0, z: 1.56 });
   }
-  const entableY = base + 0.36 + shaftH + 0.38;
-  addBox(trim, { x: -31.45, y: entableY, z: -18.4 }, { x: 4.55, y: 0, z: 0 }, { x: 0, y: 0.72, z: 0 }, { x: 0, y: 0, z: 34.8 });
+  const entableY = base + 0.42 + shaftH + 0.46;
+  addBox(trim, { x: -31.7, y: entableY, z: -18.6 }, { x: 5.1, y: 0, z: 0 }, { x: 0, y: 0.95, z: 0 }, { x: 0, y: 0, z: 36.4 });
   addBox(tile, { x: -31.55, y: entableY + 0.72, z: -18.6 }, { x: 4.9, y: 0, z: 0 }, { x: 0, y: 0.22, z: 0 }, { x: 0, y: 0, z: 35.2 });
   addBox(doors, { x: -27.38, y: base, z: -1.15 }, { x: 0.24, y: 0, z: 0 }, { x: 0, y: 3.15, z: 0 }, { x: 0, y: 0, z: 2.3 });
 }
 
-function addOldMainTower(walls: Bucket, tile: Bucket, trim: Bucket, ring: Pt[], y0: number) {
+function addOldMainTower(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring: Pt[], y0: number) {
   const c = centroid(ring);
-  const s = 6.1;
-  const top = y0 + 18.2;
+  const s = 7.4;
+  const top = y0 + 22;
   addBox(walls, { x: c.x - s / 2, y: y0 - 0.2, z: c.z - s / 2 }, { x: s, y: 0, z: 0 }, { x: 0, y: top - y0, z: 0 }, { x: 0, y: 0, z: s });
   addCornice(trim, [
     { x: c.x - s / 2, z: c.z - s / 2 },
@@ -678,9 +687,10 @@ function addOldMainTower(walls: Bucket, tile: Bucket, trim: Bucket, ring: Pt[], 
       { x: c.x - s / 2, z: c.z + s / 2 },
     ],
     top,
-    4.8,
-    0.45,
+    5.6,
+    0.5,
   );
+  addBox(doors, { x: c.x + s / 2 - 0.02, y: y0 + 9.4, z: c.z - 0.85 }, { x: 0.22, y: 0, z: 0 }, { x: 0, y: 4.4, z: 0 }, { x: 0, y: 0, z: 1.7 });
 }
 
 function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, ring: Pt[], y0: number) {
@@ -703,8 +713,8 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, ring: Pt[], y0: num
 function raiseTower(walls: Bucket, tile: Bucket, trim: Bucket, ring: Pt[], y0: number) {
   const shape = clean(ring);
   if (shape.length < 3 || ringArea(shape) < 20) return;
-  const top = y0 + 24;
+  const top = y0 + 29;
   addWalls(walls, shape, y0 - 0.45, top);
   addCornice(trim, shape, top);
-  addPyramid(tile, shape, top, 5.6, 0.4);
+  addPyramid(tile, shape, top, 7.2, 0.55);
 }
