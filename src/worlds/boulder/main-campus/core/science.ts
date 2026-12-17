@@ -9,7 +9,7 @@ import {
   type Bucket,
   type Facade,
   type Pt,
-} from "./buildings.ts";
+} from "./facade.ts";
 
 // One shared mesh per existing campus material. Footprints and ground-level
 // doors stay on the OSM walls, including the stepped wings of the labs.

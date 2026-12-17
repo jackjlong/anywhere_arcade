@@ -2,6 +2,8 @@
  * The historic-core footprints stay on the surveyed rings.
  * Run: node --experimental-strip-types src/worlds/boulder/main-campus/core/check.ts
  */
+import { Bucket } from "./facade.ts";
+import { buildFacadeBatches } from "./buildings.ts";
 import perimeter from "../../../../../data/processed/boulder/main-campus/core/perimeter.json" with { type: "json" };
 import { WALK_LIMITS } from "../../../../motion.ts";
 import { continuousHeight, interpolateCells } from "../../../../terrain.ts";
@@ -140,6 +142,21 @@ for (const [x, z] of perimeter.pitch.ring) {
 }
 const centroid = (surface(246, 216) + surface(249, 213) + surface(249, 216)) / 3;
 if (Math.abs(centroid - surface(248, 215)) > 1e-6) errors.push("Baker grade diverges from ground triangle");
+// Exercise the actual district builders without a browser. Vary the grade to
+// catch invalid sill heights and check the index spans used by visibility.
+const batches = buildFacadeBatches((x, z) => z * 0.01 - x * 0.018);
+for (const [name, batch] of Object.entries(batches)) {
+  if (!(batch instanceof Bucket)) continue;
+  const { positions, normals, indices, ends } = batch;
+  if (!positions.length || positions.length !== normals.length || !positions.every(Number.isFinite))
+    errors.push(name + " invalid facade vertices");
+  if (ends.at(-1) !== indices.length || ends.some((n, i) => n % 3 || n <= (ends[i - 1] ?? 0)))
+    errors.push(name + " invalid building ranges");
+}
+for (const bays of [batches.glass, batches.frames, batches.recesses]) {
+  if (!bays.length || bays.some((bay) => !Object.values(bay).every(Number.isFinite)))
+    errors.push("invalid facade instances");
+}
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
