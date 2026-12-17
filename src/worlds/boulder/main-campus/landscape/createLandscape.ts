@@ -1,31 +1,83 @@
 import {
   BufferGeometry,
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
+  MeshLambertMaterial,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
+  InstancedBufferAttribute,
   Matrix4,
   Mesh,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   Quaternion,
-  SphereGeometry,
+  RGBADepthPacking,
   ShapeUtils,
   Vector2,
   Vector3,
+  type WebGLProgramParametersWithUniforms,
 } from "three"
+import { breezeTime, breezeVertex } from "../../../../breeze.ts"
 import type { GreenCollection, TreeInstance } from "./types.ts"
+import { treeGeometry } from "./treeGeometry.ts"
+import { barkTexture, foliageTexture } from "./treeTextures.ts"
 
-const GRASS = ["#6f9f4c", "#5d9140", "#4e8236", "#7eae58", "#3f722f", "#688f3e"]
-const BARK = ["#6b4e37", "#5a4030", "#7a5a42"]
-const BROAD = ["#2f6b34", "#3d7c3c", "#4a8a40", "#275e30"]
-const NEEDLE = ["#1c4632", "#234e38", "#1a3c2e"]
+// Each frame the follow camera supplies the point between the shoulders
+// and feet. Clear vegetation and passersby that would hide the student, leaving
+// the light-space shadow material intact.
+export const canopyFocus = { value: new Vector3() }
+export function clearView(shader: WebGLProgramParametersWithUniforms) {
+  shader.uniforms.canopyFocus = canopyFocus
+  shader.fragmentShader = "uniform vec3 canopyFocus;\n" + shader.fragmentShader.replace(
+    "#include <clipping_planes_fragment>",
+    `
+    #include <clipping_planes_fragment>
+    if (vViewPosition.z < 10.) {
+      vec3 axis = (viewMatrix * vec4(canopyFocus, 1.)).xyz;
+      float t = clamp(dot(-vViewPosition, axis) / max(.01,dot(axis,axis)), 0., 1.);
+      float gap = length(vViewPosition + t * axis);
+      float coverage = smoothstep(.89,1.49,gap);
+      float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
+      if (coverage <= noise) discard;
+    }
+    `,
+  )
+}
+
+// Leave a seven-metre safety margin for the six-metre population updates.
+// Both halves of each tree use its root and the same screen-door pattern.
+function treeView(shader: WebGLProgramParametersWithUniforms) {
+  clearView(shader)
+  shader.vertexShader = "uniform vec3 canopyFocus; attribute float treeRange; varying float treeCoverage;\n" +
+    shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      float remainingRange = treeRange - distance(instanceMatrix[3].xz, canopyFocus.xz);
+      treeCoverage = smoothstep(7., 25., remainingRange);`)
+  shader.fragmentShader = "varying float treeCoverage;\n" + shader.fragmentShader.replace(
+    "#include <clipping_planes_fragment>", `
+      #include <clipping_planes_fragment>
+      if (treeCoverage < 1. && treeCoverage <= fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))))) discard;`,
+  )
+}
+
+const BARK = ["#806754", "#75655a", "#8a7667", "#6c594d"]
+const BROAD = ["#607b3d", "#889c54", "#588348", "#739052", "#879a40", "#4a713b"]
+const NEEDLE = ["#40664e", "#4c705a", "#416358", "#476345"]
+
+/** World rectangle the lawn texture covers. UVs and the bake use the same frame. */
+export const LAWN_FRAME = { minX: -510, maxX: 600, minZ: -220, maxZ: 490 }
+
+export interface CanopyTier {
+  mesh: InstancedMesh
+  accepts: (tree: TreeInstance) => boolean
+  place: (tree: TreeInstance, matrix: Matrix4, groundY: number) => void
+  tint: (tree: TreeInstance) => string
+}
 
 export interface LandscapeBuildOptions {
   greens: GreenCollection
   trees: TreeInstance[]
+  includeLawn?: boolean
   /** Ground height in meters. Lawn and trunks sit 3cm above this. */
   elevationAt?: (x: number, z: number) => number
 }
@@ -105,8 +157,9 @@ function lawnTriangles(greens: GreenCollection): number[] {
 
 function lawnGeometry(tris: number[], elevationAt?: (x: number, z: number) => number): BufferGeometry {
   const positions: number[] = []
-  const colors: number[] = []
-  const color = new Color()
+  const uvs: number[] = []
+  const spanX = LAWN_FRAME.maxX - LAWN_FRAME.minX
+  const spanZ = LAWN_FRAME.maxZ - LAWN_FRAME.minZ
   const yAt = (x: number, z: number) => (elevationAt ? elevationAt(x, z) : 0) + 0.03
   for (let i = 0; i < tris.length; i += 6) {
     const pts: Array<[number, number]> = [
@@ -118,112 +171,150 @@ function lawnGeometry(tris: number[], elevationAt?: (x: number, z: number) => nu
     // normal down. Walk the triangle backwards so the lawn faces up.
     for (const [x, z] of [pts[0], pts[2], pts[1]]) {
       positions.push(x, yAt(x, z), z)
-      color.setStyle(pick(GRASS, x, z, 0x51))
-      colors.push(color.r, color.g, color.b)
+      uvs.push((x - LAWN_FRAME.minX) / spanX, (z - LAWN_FRAME.minZ) / spanZ)
     }
   }
   const geom = new BufferGeometry()
   geom.setAttribute("position", new Float32BufferAttribute(positions, 3))
-  geom.setAttribute("color", new Float32BufferAttribute(colors, 3))
+  geom.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
   geom.computeVertexNormals()
   geom.computeBoundingSphere()
   return geom
 }
 
-function paintInstances(mesh: InstancedMesh, trees: TreeInstance[], palette: string[], salt: number, place: (tree: TreeInstance, matrix: Matrix4) => void) {
-  const matrix = new Matrix4()
-  const color = new Color()
-  trees.forEach((tree, index) => {
-    place(tree, matrix)
-    mesh.setMatrixAt(index, matrix)
-    color.setStyle(pick(palette, tree.x, tree.z, salt))
-    mesh.setColorAt(index, color)
-  })
-  mesh.instanceMatrix.needsUpdate = true
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+function sway(x: number, z: number, salt: number): number {
+  const n = Math.imul(Math.round(x * 4) | 0, 0x9e3779b1) ^ Math.imul(Math.round(z * 4) | 0, 0x85ebca6b) ^ salt
+  return mix(n) - 0.5
+}
+
+/** Use identical motion for the foliage and its cutout shadow. Each
+ * instance has orthogonal axes, so two projections undo yaw and scale. */
+function bendFoliage(shader: WebGLProgramParametersWithUniforms) {
+  shader.uniforms.breezeTime = breezeTime
+  shader.vertexShader = breezeVertex + shader.vertexShader.replace(
+    "#include <begin_vertex>",
+    `
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+      if (uv.y > 0. && breezeTime > 0.) {
+        vec2 locationXZ = (instanceMatrix * vec4(position, 1.)).xz;
+        vec2 gust = campusBreeze(locationXZ);
+        vec2 axisX = instanceMatrix[0].xz;
+        vec2 axisZ = instanceMatrix[2].xz;
+        float flex = uv.y * (.042 + .077 * smoothstep(1., 10., position.y));
+        transformed.x += flex * dot(gust, axisX) / dot(axisX, axisX);
+        transformed.z += flex * dot(gust, axisZ) / dot(axisZ, axisZ);
+        transformed.y -= flex * .21 * dot(gust, gust);
+      }
+    #endif
+    `,
+  )
 }
 
 /**
- * Lawn mesh plus instanced trunks and crowns.
- * Broadleaf crowns are spheres. Conifers are cones. That is the same massing
- * a full-campus view uses when there are thousands of trees.
+ * Lawn plus instanced trunks and branching crowns.
+ * Batches are allocated for every tree and left empty. src/campus.ts compacts
+ * them to the trees within about 190 m of the walker.
  */
 export function createMainCampusLandscape(options: LandscapeBuildOptions): Group {
   const group = new Group()
   group.name = "main-campus-landscape"
 
-  const lawnMat = new MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.94,
-    metalness: 0,
-    side: DoubleSide,
-  })
-  const lawn = new Mesh(lawnGeometry(lawnTriangles(options.greens), options.elevationAt), lawnMat)
-  lawn.name = "main-campus-lawns"
-  lawn.receiveShadow = true
-  group.add(lawn)
+  if (options.includeLawn !== false) {
+    const lawnMat = new MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.94,
+      metalness: 0,
+      side: DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    })
+    const lawn = new Mesh(lawnGeometry(lawnTriangles(options.greens), options.elevationAt), lawnMat)
+    lawn.name = "main-campus-lawns"
+    lawn.receiveShadow = true
+    group.add(lawn)
+  }
 
-  const broad = options.trees.filter((tree) => tree.form === "broadleaf")
-  const needle = options.trees.filter((tree) => tree.form === "conifer")
-  const yAt = (tree: TreeInstance) => (options.elevationAt ? options.elevationAt(tree.x, tree.z) : 0) + 0.03
-
-  const trunkGeo = new CylinderGeometry(1, 1.12, 1, 6, 1, false)
-  trunkGeo.translate(0, 0.5, 0)
-  const leafGeo = new SphereGeometry(1, 8, 6)
-  const coneGeo = new ConeGeometry(1, 1, 7)
-  coneGeo.translate(0, 0.5, 0)
-
-  const barkMat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0 })
-  const leafMat = new MeshStandardMaterial({ roughness: 0.72, metalness: 0 })
-  const trunks = new InstancedMesh(trunkGeo, barkMat, options.trees.length)
-  trunks.name = "main-campus-trunks"
-  trunks.castShadow = true
-  trunks.receiveShadow = true
   const pos = new Vector3()
   const quat = new Quaternion()
   const scale = new Vector3()
-  paintInstances(trunks, options.trees, BARK, 0x13, (tree, matrix) => {
-    const trunkH = tree.form === "conifer" ? tree.height * 0.22 : tree.height * 0.4
-    pos.set(tree.x, yAt(tree), tree.z)
-    scale.set(tree.trunk, trunkH, tree.trunk)
-    matrix.compose(pos, quat, scale)
+  const up = new Vector3(0, 1, 0)
+  const bark = barkTexture()
+  const barkMaterial = new MeshStandardMaterial({
+    vertexColors: true, roughness: 0.96, map: bark, bumpMap: bark, bumpScale: 0.018,
   })
-  group.add(trunks)
 
-  if (broad.length) {
-    const crowns = new InstancedMesh(leafGeo, leafMat, broad.length)
-    crowns.name = "main-campus-broadleaf"
-    crowns.castShadow = true
-    crowns.receiveShadow = true
-    paintInstances(crowns, broad, BROAD, 0x2a, (tree, matrix) => {
-      const trunkH = tree.height * 0.4
-      const vertical = Math.max(tree.crown * 0.85, tree.height * 0.34)
-      pos.set(tree.x, yAt(tree) + trunkH + vertical * 0.35, tree.z)
-      scale.set(tree.crown, vertical, tree.crown)
-      matrix.compose(pos, quat, scale)
+  barkMaterial.onBeforeCompile = treeView
+  const tiers: CanopyTier[] = []
+  for (const form of ["broadleaf", "conifer"] as const) {
+    const pine = form === "conifer"
+    const foliage = new MeshLambertMaterial({
+      map: foliageTexture(pine), side: DoubleSide, vertexColors: true,
+      alphaTest: pine ? 0.4 : 0.48,
     })
-    group.add(crowns)
-  }
+    const leafDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
+    leafDepth.onBeforeCompile = bendFoliage
+    // Both sides use the same outward-facing crown normals. A small diffuse
+    // bounce keeps the shaded undersides readable without a second light pass.
+    foliage.onBeforeCompile = (shader) => {
+      bendFoliage(shader)
+      treeView(shader)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <normal_fragment_begin>",
+        "#include <normal_fragment_begin>\nnormal *= faceDirection;",
+      ).replace(
+        "#include <opaque_fragment>",
+        "outgoingLight += diffuseColor.rgb * 0.14;\n#include <opaque_fragment>",
+      )
+    }
+    const variants = pine ? 1 : 2
+    for (let variant = 0; variant < variants; variant++) {
+      const accepts = (tree: TreeInstance) => tree.form === form &&
+        (pine || (sway(tree.x, tree.z, 19) >= 0 ? 1 : 0) === variant)
+      const capacity = options.trees.filter(accepts).length
+      if (!capacity) continue
 
-  if (needle.length) {
-    const crowns = new InstancedMesh(coneGeo, leafMat.clone(), needle.length)
-    crowns.name = "main-campus-conifer"
-    crowns.castShadow = true
-    crowns.receiveShadow = true
-    paintInstances(crowns, needle, NEEDLE, 0x44, (tree, matrix) => {
-      const trunkH = tree.height * 0.18
-      const coneH = tree.height * 0.86
-      pos.set(tree.x, yAt(tree) + trunkH, tree.z)
-      scale.set(tree.crown, coneH, tree.crown)
-      matrix.compose(pos, quat, scale)
-    })
-    group.add(crowns)
+      const place = (tree: TreeInstance, matrix: Matrix4, groundY: number) => {
+        const width = tree.crown / (pine ? 1.75 : 2.25)
+        pos.set(tree.x, groundY, tree.z)
+        scale.set(width, tree.height / 10, width * (1 + sway(tree.x, tree.z, 31) * 0.34))
+        quat.setFromAxisAngle(up, sway(tree.x, tree.z, 73) * Math.PI * 2)
+        matrix.compose(pos, quat, scale)
+      }
+
+      const near = treeGeometry(pine, true, variant + 4)
+      const far = treeGeometry(pine, false, variant + 4)
+      for (const part of ["wood", "leaves"] as const) {
+        const material = part === "wood" ? barkMaterial : foliage
+        const palette = part === "wood" ? BARK : pine ? NEEDLE : BROAD
+        const tint = (tree: TreeInstance) => pick(palette, tree.x, tree.z, part === "wood" ? 19 : 53)
+        const batch = (geometry: BufferGeometry, distant: boolean) => {
+          geometry.setAttribute("treeRange", new InstancedBufferAttribute(new Float32Array(capacity), 1))
+          const mesh = new InstancedMesh(geometry, material, capacity)
+          mesh.name = `main-campus-${form}-${part}-${variant}${distant ? "-far" : ""}`
+          mesh.count = 0
+          mesh.castShadow = !distant
+          if (part === "leaves" && !distant) mesh.customDepthMaterial = leafDepth
+          mesh.receiveShadow = true
+          mesh.frustumCulled = false
+          group.add(mesh)
+          return mesh
+        }
+        const mesh = batch(near[part], false)
+        mesh.userData.far = batch(far[part], true)
+        tiers.push({ mesh, accepts, place, tint })
+      }
+    }
   }
 
   group.userData = {
     area: "main-campus-landscape",
     treeCount: options.trees.length,
     mappedTrees: options.trees.filter((tree) => tree.mapped).length,
+    trees: options.trees,
+    elevationAt: options.elevationAt,
+    tiers,
   }
   return group
 }

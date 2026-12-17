@@ -1,0 +1,778 @@
+// Optional local checks using the separate Playwright WebKit installation.
+const { webkit } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const { pathToFileURL } = require("node:url");
+
+async function verify(browser, url, output) {
+  const errors = [];
+  const ready = async (page, location) => {
+    page.on("pageerror", (e) => {
+      console.error(e);
+      errors.push(e.message);
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") {
+        console.error(m.text().slice(0, 1500));
+        errors.push(m.text().slice(0, 900));
+      }
+    });
+    page.setDefaultTimeout(60000);
+    await page.goto(location + "?inspect");
+    await page.waitForFunction(
+      () =>
+        window.__campusReady || document.querySelector("#loading")?.textContent.includes("could not load"),
+      null,
+      { timeout: 120000 },
+    );
+    assert(await page.evaluate(() => window.__campusReady), errors.join("\n"));
+  };
+  const save = (p, name) => p.screenshot({ path: path.join(output, name + ".jpg"), quality: 95 });
+  const state = (p) => p.evaluate(() => window.campusSnapshot());
+  async function visit(page, x, z, yaw, pitch = 0.06) {
+    await page.evaluate((args) => window.campusVisit(...args), [x, z, yaw, pitch]);
+    await page.waitForTimeout(240);
+    const pose = await state(page);
+    assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify(pose));
+    return pose;
+  }
+  const meters = async (page) => parseInt(await page.textContent("#destinationMeters"), 10);
+  async function pin(page, query, touch = false) {
+    const before = await state(page);
+    if (touch) await page.tap("#map");
+    else await page.keyboard.press("m");
+    await page.fill("#lookup", query);
+    if (touch) {
+      await page.locator("#matches button").first().tap();
+      await save(page, query === "CASE" ? "phone-case" : "phone-lookup");
+      await page.tap("#pinDestination");
+    } else {
+      await page.keyboard.press("Enter");
+    }
+    await page.waitForSelector('#destinationGuide[data-state="walking"]');
+    const after = await state(page);
+    for (const key of ["x", "z", "yaw", "pitch", "distance"]) assert.equal(after[key], before[key]);
+    assert(after.avatar && (await meters(page)) > 0);
+  }
+  async function guideControls(page) {
+    await pin(page, "Norlin Library");
+    assert.equal(await meters(page), 74);
+    const angle = () =>
+      page.locator("#destinationArrow").evaluate((el) => {
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.atan2(m.b, m.a);
+      });
+    assert(Math.abs(await angle()) < 0.01);
+    await page.keyboard.down("j");
+    await page.waitForFunction(() => window.campusSnapshot().yaw > -1);
+    await page.keyboard.up("j");
+    const turned = await state(page);
+    assert(Math.abs((await angle()) - (turned.yaw + Math.PI / 2)) < 0.01);
+    await page.click("#radarButton");
+    await page.fill("#lookup", "1710 Hillside");
+    assert.match(await page.textContent("#mapLabel"), /outside/i);
+    assert(await page.isHidden("#pinDestination"));
+    await page.fill("#lookup", "no such place");
+    assert(await page.isHidden("#pinDestination"));
+    await page.keyboard.press("Enter");
+    assert(await page.isVisible("#plan"));
+    await page.fill("#lookup", "UMC");
+    await page.click(".close");
+    assert.match(await page.textContent("#destinationName"), /Norlin Library/);
+    await page.click("#clearDestination");
+    assert(await page.isHidden("#destinationGuide"));
+    assert.equal((await state(page)).yaw, turned.yaw);
+    await pin(page, "C4C");
+    assert.match(await page.textContent("#destinationName"), /Center for Community/);
+    // Click inside the library footprint (local origin), away from stops 1 and 2.
+    await page.click("#map");
+    const plan = await page.locator("#plan").boundingBox();
+    await page.mouse.click(
+      plan.x + (plan.width * (530 - 73 * 1.06)) / 1060,
+      plan.y + (plan.height * (480 - 105 * 1.06)) / 960,
+    );
+    assert.match(await page.textContent("#mapLabel"), /Norlin Library/);
+    await page.click("#pinDestination");
+    assert.match(await page.textContent("#destinationName"), /Norlin Library/);
+    assert.equal((await state(page)).yaw, turned.yaw);
+    await page.keyboard.press("r");
+    assert(await page.locator("#destinationGuide").evaluate((el) => el.hidden));
+    assert.equal((await state(page)).yaw, -Math.PI / 2);
+    await pin(page, "Norlin Library");
+    await page.waitForFunction(() => document.querySelector("#direction").textContent === "E");
+    await save(page, "walking");
+    console.log("Pin, bearing, search preview, cancel and reset passed.");
+  }
+  async function norlin(page, prefix) {
+    await visit(page, -29, -1.03, Math.PI / 2);
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.72);
+    const pose = await state(page);
+    console.log(prefix + "compressed jump", pose.jumpHeight, pose.headNdc, pose.feetNdc);
+    assert(pose.avatar && pose.headNdc < 1 && pose.feetNdc > -1);
+    await save(page, prefix + "door-jump");
+    await page.waitForFunction(() => !window.campusSnapshot().airborne);
+    for (const x of [-105, -111.1, -117.2]) {
+      const frame = await visit(page, x, -1.12, -Math.PI / 2);
+      console.log(prefix + "west lawn", x, frame.triangles);
+      await save(page, prefix + "lawn" + x);
+    }
+  }
+  async function crossings(page) {
+    await visit(page, -280, -102.32, Math.atan2(20.04, 8.96), -0.025);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await page.waitForFunction(() => window.campusSnapshot().x < -292, null, { timeout: 15000 });
+    await save(page, "bridge-run");
+    await page.waitForFunction(() => window.campusSnapshot().x < -308, null, { timeout: 13000 });
+    await page.keyboard.up("w");
+    await page.keyboard.up("Shift");
+    await visit(page, -70, -202.5, -Math.PI / 2, 0.02);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await page.waitForFunction(() => window.campusSnapshot().x > -60, null, { timeout: 12000 });
+    await save(page, "through-arch");
+    await page.waitForFunction(() => window.campusSnapshot().x > -36, null, { timeout: 15000 });
+    await page.keyboard.up("w");
+    await page.keyboard.up("Shift");
+    console.log("Crossed bridge and entered courtyard", await state(page));
+  }
+  const districts = [
+    ["euclid-lot", 76, 369, 0, 0.03],
+    ["duane-door", 279, 51, 3.08, 0.1],
+    ["hale", -350.17, -13, 0, 0.28],
+    ["ramaley", 73, -2.58, -Math.PI / 2, 0.17],
+    ["henderson", -163.04, 232, 0, 0.16],
+    ["cristol", -82, 96, 3.25, 0.36],
+    ["fountain-court", -83.1, 166, -0.89, 0.04],
+    ["cristol-court", -89, 162, -1.19, 0.21],
+    ["hale-north", -349.5, -96, Math.PI, 0.29],
+    ["cheyenne", 258.25, 339, Math.PI, 0.2],
+    ["willard", 362, 388.54, -Math.PI / 2, 0.21],
+    ["hallett", 502.44, 370, Math.PI, 0.18],
+    ["libby", 383.15, 157, Math.PI, 0.22],
+    ["libby-south", 366, 254, -0.37, 0.2],
+    ["macky-lot", -92, -92, 0.23, 0.055],
+    ["university-edge", -278, -212, 0.17, 0.1],
+    ["stadium-drive", 310, -216, -1.57, 0.04],
+    ["regent-lot", 185, 424, -2.1, 0.06],
+    ["euclid-west", -246, 351, 1.52, 0.06],
+    ["college-west", -327, 152, 1.52, 0.06],
+    ["broadway-crossing", -127, 284, 2.43, 0.04],
+    ["norlin-open", -100.75, -1.12, -Math.PI / 2, 0.06],
+    ["norlin-mid", -70, -1.12, -Math.PI / 2, 0.06],
+    ["norlin-left", -58, -29, -2, 0.19],
+    ["norlin-right", -47, 36, -0.84, 0.15],
+  ];
+  const additions = [
+    ...districts,
+    ["music-field", 253, 310, 1.57, 0.125],
+    ["music-south", 165, 357, 0.1, 0.32],
+    ["music-door", 163, 351, 0.03, 0.39],
+    ["music-corner", 204, 357, 1.08, 0.22],
+    ["farrand-court", 396, 297, -1.57, 0.16],
+    ["farrand-door", 418, 298, -1.57, 0.2],
+    ["woodbury", -122.5, -35, 0.06, 0.2],
+    ["guggenheim", -288.3, 93, 0, 0.19],
+    ["hellems", -162.57, 73, Math.PI, 0.12],
+    ["hellems-court", -162.57, 166, 0, 0.12],
+    ["arts", 37, 193, 0.03, 0.27],
+    ["museum", 55.6, 178, -0.43, 0.21],
+    ["atlas", 77, 87, -2.36, 0.4],
+    ["atlas-north", 120, 78, 2.41, 0.37],
+    ["case", 45, 219, -2.94, 0.21],
+    ["case-south", 43, 308, 0.05, 0.24],
+    ["grandview", -272, -202, 1.19, 0.09],
+    ["hillside", -93, -229, -0.5, 0.06],
+    ["college", -326, 160, 1.83, 0.07],
+    ["fourteenth", -353, 245, -3.08, 0.04],
+    ["fifteenth", -246, 372, -3.1, 0.03],
+    ["south-broadway", 86, 437, 2.52, 0.08],
+    ["east-rim", 516, 4, -1.57, 0.04],
+    ["engineering", 531, 52, -1.94, 0.1],
+    ["leeds", 533, 322, -1.59, 0.09],
+    ["koenig", -364, -138, 1.5, 0.08],
+    ["umc-left", -78, 264, -0.58, 0.17],
+    ["umc-right", -27, 261, 0.76, 0.15],
+    ["umc-close", -59, 245, 0, 0.38],
+    ["umc-out", -61, 256, Math.PI, 0.1],
+  ];
+  if (!process.env.PHONE_ONLY) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await ready(page, url);
+    async function approaches(districtsOnly) {
+      for (const [id, x, z, yaw, end, axis = "z"] of [
+        ["university-theatre", -215.49, 32, Math.PI, 45.06],
+        ["ekeley", -80.47, 101, 0, 90.37],
+        ["ketchum", 105, 69.03, Math.PI / 2, 92.04, "x"],
+        ["mckenna", -204, -101.44, Math.PI / 2, -216.89, "x"],
+        ["buchanan", -214, 164.88, Math.PI / 2, -225.75, "x"],
+        ["muenzinger", 164.87, 44, 0, 30.99],
+        ["benson", 441.05, 105, 0, 92.21],
+        ["benson-east", 468, 77.54, Math.PI / 2, 456.16, "x"],
+        ["benson-north", 440.78, 51, Math.PI, 64.18],
+        ["jila", 172, 221.73, -Math.PI / 2, 184.53, "x"],
+        ["hale", -350.17, -34, 0, -44.17],
+        ["ramaley", 84, -2.58, -Math.PI / 2, 94.47, "x"],
+        ["henderson", -163.04, 219, 0, 205.61],
+        ["cristol", -79.96, 96, Math.PI, 107.99],
+        ["libby", 383.15, 173, Math.PI, 187.01],
+        ["willard", 373, 388.54, -Math.PI / 2, 384.99, "x"],
+        ["hallett", 502.44, 387, Math.PI, 400.75],
+        ["cheyenne", 258.25, 360, Math.PI, 373.01],
+        ["trumbo", -89, 154.74, -Math.PI / 2, -79.65, "x"],
+        ...(districtsOnly
+          ? []
+          : [
+              ["woodbury", -125.61, -35, 0, -54.7],
+              ["guggenheim", -288.3, 90, 0, 73.385],
+              ["hellems", -162.57, 77, Math.PI, 109.4],
+              ["theatre", -162.57, 169, 0, 150.22],
+              ["imig", 159.72, 350, 0, 339.97],
+              ["farrand-hall", 413, 298.08, -Math.PI / 2, 425.62, "x"],
+              ["atlas", 92.62, 96, Math.PI, 102.42],
+              ["case", 41.35, 290, 0, 278.18],
+              ["umc", -60.56, 250, 0, 239.76],
+              ["rec", 108.39, -81, 0, -97.77],
+              ["balch", 250.19, -10, 0, -38.28],
+              ["baker", 258.5, 250, 0, 222.26],
+              ["c4c", 501.86, 426, Math.PI, 448.33],
+            ]),
+      ]) {
+        await visit(page, x, z, yaw, 0.12);
+        await page.keyboard.down("Shift");
+        await page.keyboard.down("w");
+        await page
+          .waitForFunction(
+            ([axis, target]) => Math.abs(window.campusSnapshot()[axis] - target) < 0.15,
+            [axis, end],
+            {
+              timeout: 14000,
+            },
+          )
+          .catch(async (error) => {
+            console.error("Approach", id, await state(page));
+            throw error;
+          });
+        await page.waitForTimeout(300);
+        await page.keyboard.up("w");
+        await page.keyboard.up("Shift");
+        const stop = await state(page);
+        console.log("Entry", id, stop.x, stop.z, stop.y);
+        assert(Math.abs(stop[axis] - end) < 0.11 && Math.abs(axis === "z" ? stop.x - x : stop.z - z) < 0.25);
+        await save(page, "arrival-" + id);
+        if (
+          [
+            "university-theatre",
+            "ekeley",
+            "ketchum",
+            "mckenna",
+            "buchanan",
+            "muenzinger",
+            "benson",
+            "benson-east",
+            "benson-north",
+            "jila",
+            "hale",
+            "ramaley",
+            "henderson",
+            "cristol",
+            "libby",
+            "willard",
+            "hallett",
+            "cheyenne",
+            "c4c",
+            "baker",
+            "umc",
+            "imig",
+            "farrand-hall",
+            "atlas",
+            "case",
+          ].includes(id)
+        ) {
+          await visit(page, stop.x, stop.z, yaw - Math.PI);
+          await page.keyboard.press("Space");
+          await page.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.72);
+          const jump = await state(page);
+          assert(jump.avatar && jump.headNdc < 1 && jump.feetNdc > -1);
+          await save(page, "reverse-" + id);
+        }
+      }
+    }
+    if (process.env.APPROACHES) {
+      await page.click("#walk");
+      await approaches(true);
+      await page.close();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    async function tour() {
+      if (await page.locator("#walk").isVisible()) await page.click("#walk");
+      await page.mouse.move(1, 1);
+      const detailViews = [
+        ["university-theatre", -215.49, 24, 3.14, 0.25],
+        ["ekeley", -75, 103, 0.35, 0.33],
+        ["ekeley-north", -80, 6, Math.PI, 0.16],
+        ["ketchum", 116, 69.03, Math.PI / 2, 0.22],
+        ["ketchum-north", 54.3, 32, Math.PI, 0.19],
+        ["mckenna", -203, -101.44, 1.57, 0.25],
+        ["mckenna-south", -241, -81, -0.1, 0.19],
+        ["buchanan", -204, 154, 2.0, 0.23],
+        ["muenzinger", 164.87, 57, 0, 0.23],
+        ["muenzinger-west", 114.5, 43, -0.6, 0.29],
+        ["gold", 266, 24, 1.23, 0.21],
+        ["gold-south", 226, 47, 0, 0.31],
+        ["porter", 144, -61, Math.PI, 0.24],
+        ["bioscience", 186, -1, 0.34, 0.36],
+        ["benson", 441.05, 116, 0, 0.29],
+        ["benson-east", 484, 77.54, Math.PI / 2, 0.17],
+        ["benson-north", 440.78, 37, Math.PI, 0.2],
+        ["jila", 159, 224, -1.26, 0.25],
+        ["jila-east", 236, 137, 1.64, 0.32],
+        ["bluff", 196, -243, 0.11, -0.07],
+        ["hillside-east", -163, -233, -0.93, 0.035],
+        ["se-plan", 427, 439, -2.94, 0.04],
+        ["hill-block", -345, 350, 1.55, 0.08],
+        ["broadway-south", -14, 449, 3.0, 0.07],
+        ["lake-west", -354, -128, 1.67, 0.05],
+        ["study", -82, 10, -1.24, -0.08],
+        ["west-green", -109, -1.12, Math.PI / 2, 0.01],
+        ["east-green", -100.75, -1.12, -Math.PI / 2, 0.06],
+        ["farrand-green", 316, 284, -1.75, 0.06],
+        ["mckenna-gallery", -218, -123, Math.PI / 2, 0.23],
+        ["theatre-arches", -215.49, 29, Math.PI, 0.34],
+        ["readers", -79.2, 6.4, -1.95, -0.16],
+        ["field-day", 319, 318, 1.65, 0.02],
+      ];
+      const poses = [
+        ["rec", 116, -81, 0.6, 0.11],
+        ["rec-front", 106, -85, 0, 0.14],
+        ["balch", 250, -6, 0, 0.12],
+        ["bronze", 268, 27, 0.24, 0.05],
+        ["pool", 77, -103, 0.2, 0.02],
+        ["baker-court", 258.5, 241, 0, 0.19],
+        ["baker-entry", 258.5, 230, 0, 0.23],
+        ["c4c", 496, 427.2, -2.88, 0.31],
+        ["c4c-west", 469, 431.5, -2.1, 0.22],
+        ["c4c-door", 502, 437, Math.PI, 0.24],
+        ["franklin", 495, 30, 0, 0.045],
+        ["practice", 511, -37, -0.07, 0.19],
+        ["champions", 462, -125, 0.63, 0.32],
+        ["broadway", -251, 200, -2.5, 0.05],
+        ["hill", -201, 325, 0.6, 0.07],
+        ["vac", 36, 184, 0.13, 0.21],
+        ["duane", 275, 43, 2.7, 0.39],
+        ["gamow", 250, 0, -3.02, 0.36],
+        ["ekel", -80, 99, 0, 0.16],
+        ["eaton", -82, -22, 0.18, 0.23],
+        ["math", 483, 111, -1.57, 0.15],
+        ["varsity", -280, -102.32, 1.15034, -0.025],
+        ["shore", -285, -145, 2.91, 0.02],
+        ["lake", -303, -95, -0.55, -0.03],
+        ["sewall", -15, -142, 0, 0.09],
+        ["passage", -70, -202.5, -Math.PI / 2, 0],
+        ["court", -34, -202.5, -Math.PI / 2, 0.1],
+        ["folsom", 336, 79, 0, 0.32],
+        ["gates", 336, 45, 0, 0.3],
+        ["southwest", 266, 38, -0.67, 0.15],
+        ["farrand", 316, 284, -1.75, 0.06],
+        ["hall", 370, 301, -Math.PI / 2, 0.13],
+        ["macky", -162, -100, 0, 0.21],
+        ["umc", -59, 260, 0.1, 0.13],
+        ["baker", 258, 245, 0, 0.15],
+        ["fountain", -22.6, -158, 0, 0.13],
+        ["south-terrace", -62, 250, 0, 0.13],
+        ["east-stand", 460, -73, 1.57, 0.32],
+        ["north", -57, -70, -2.2, 0.09],
+        ["south", -49, 31, -1.3, 0.08],
+      ];
+      for (const [id, x, z, yaw, pitch] of process.env.CAMPUS
+        ? detailViews
+        : process.env.DISTRICTS
+          ? districts
+          : process.env.EXTRA
+            ? additions
+            : [...poses, ...additions, ...detailViews]) {
+        await page.evaluate((args) => window.campusVisit(...args), [x, z, yaw, pitch]);
+        await page.waitForTimeout(320);
+        const pose = await state(page);
+        console.log(id, pose.x, pose.z, pose.y, pose.draws, pose.triangles);
+        await save(page, "walk-" + id);
+      }
+    }
+    if (process.env.DETAIL) {
+      await page.click("#walk");
+      for (const [id, x, z, yaw, pitch] of [
+        ["practice", 511, -37, -0.07, 0.19],
+        ["champions", 462, -125, 0.63, 0.32],
+        ["franklin", 495, 30, 0, 0.045],
+        ["umc", -60.56, 239.77, -Math.PI, 0.06],
+        ["baker", 258.5, 222.27, -Math.PI, 0.06],
+        ["c4c", 501.86, 448.32, 0, 0.06],
+        ["terrace", -62, 250, 0, 0.21],
+        ["hill", -251, 200, -2.5, 0.05],
+      ]) {
+        const pose = await visit(page, x, z, yaw, pitch);
+        console.log("Detail", id, pose.x, pose.z, pose.draws, pose.triangles);
+        if (["baker", "umc", "c4c"].includes(id)) {
+          await page.keyboard.press("Space");
+          await page.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.72);
+        }
+        await save(page, id);
+      }
+      await page.close();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    if (process.env.PROFILE || process.env.UMC || process.env.QUAD) {
+      await page.click("#walk");
+      const routes = process.env.QUAD
+        ? Array.from({ length: 4 }, (_, i) => ["quad-" + (i + 1), -100.75, -1.12, -Math.PI / 2, 0.06])
+        : process.env.UMC
+          ? Array.from({ length: 4 }, (_, i) => ["umc-" + (i + 1), -53, 272, 0.26, 0.155])
+          : [
+              ["quad", -100.75, -1.12, -Math.PI / 2, 0.06],
+              ["west", -44, -1, 1.57, 0.075],
+              ["lake", -280, -102.32, 1.15034, -0.025],
+              ["field", 316, 284, -1.75, 0.06],
+              ["stadium", 336, 79, 0, 0.32],
+              ["mall", -53, 272, 0.26, 0.155],
+            ];
+      for (const [id, x, z, yaw, pitch] of routes) {
+        const pose = await visit(page, x, z, yaw, pitch);
+        await save(page, "profile-" + id);
+        await page.keyboard.down("Shift");
+        await page.keyboard.down("w");
+        const sample = await page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const start = performance.now(),
+                times = [],
+                tris = [];
+              let last = start;
+              function frame(now) {
+                if (now > last) times.push(now - last);
+                last = now;
+                tris.push(window.campusSnapshot().triangles);
+                if (now - start < 5000) return requestAnimationFrame(frame);
+                times.sort((a, b) => a - b);
+                resolve({
+                  frames: times.length,
+                  ms: Math.round(now - start),
+                  median: times[Math.floor(times.length * 0.5)],
+                  p95: times[Math.floor(times.length * 0.95)],
+                  p99: times[Math.floor(times.length * 0.99)],
+                  over33: times.filter((v) => v > 33).length,
+                  meanTriangles: Math.round(tris.reduce((a, b) => a + b) / tris.length),
+                });
+              }
+              requestAnimationFrame(frame);
+            }),
+        );
+        await page.keyboard.up("w");
+        await page.keyboard.up("Shift");
+        const end = await state(page);
+        if (process.env.UMC) {
+          assert(Math.hypot(end.x - x, end.z - z) > 23 && end.z > 239);
+          await save(page, "arrival-" + id);
+        }
+        console.log(
+          id,
+          JSON.stringify({
+            draws: pose.draws,
+            triangles: pose.triangles,
+            ...sample,
+            metres: +Math.hypot(end.x - x, end.z - z).toFixed(1),
+          }),
+        );
+      }
+      await page.close();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    if (process.env.TOUR || process.env.EXTRA) {
+      await tour();
+      await page.close();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    const initial = await state(page);
+    console.log("Start", initial);
+    assert(initial.avatar && initial.x === -100.75 && initial.triangles > 1000);
+    assert.equal(await page.title(), "CU Boulder Sim");
+    assert.match(await page.locator(".brand").textContent(), /CU Boulder Sim/);
+    assert.equal(await page.locator(".brand small").textContent(), "By Jack Long");
+    await save(page, "start");
+    await guideControls(page);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    const timing = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const times = [];
+          let last = performance.now();
+          const start = last;
+          function sample(now) {
+            if (now > last) times.push(now - last);
+            last = now;
+            if (now - start < 2400) return requestAnimationFrame(sample);
+            times.sort((a, b) => a - b);
+            resolve({
+              frames: times.length,
+              elapsed: Math.round(now - start),
+              median: times[Math.floor(times.length * 0.5)],
+              p95: times[Math.floor(times.length * 0.95)],
+              p99: times[Math.floor(times.length * 0.99)],
+            });
+          }
+          requestAnimationFrame(sample);
+        }),
+    );
+    console.log("Moving frame intervals (ms)", timing);
+    await page.waitForFunction(() => window.campusSnapshot().x > -87);
+    assert((await state(page)).speed > 5);
+    assert((await meters(page)) < 62);
+    await save(page, "run");
+    await page.waitForFunction(() => window.campusSnapshot().x > -39);
+    await page.keyboard.up("w");
+    await page.keyboard.up("Shift");
+    await page.waitForFunction(() => window.campusSnapshot().speed === 0);
+    const foot = await state(page);
+    await save(page, "steps");
+    await page.keyboard.down("w");
+    await page.waitForSelector('#destinationGuide[data-state="arrived"]', { timeout: 10000 });
+    await save(page, "arrived");
+    await page.waitForFunction(() => window.campusSnapshot().x > -27.41);
+    await page.keyboard.up("w");
+    await page.waitForFunction(() => window.campusSnapshot().speed === 0);
+    const door = await state(page);
+    console.log("Approach", foot.x, foot.y, "Door", door.x, door.y);
+    assert(Math.abs(door.x + 27.39) < 0.02 && door.y - foot.y > 1);
+    await save(page, "door");
+    await page.waitForSelector("#destinationGuide", { state: "hidden", timeout: 6000 });
+    console.log("Norlin walk, distance and arrival passed.");
+    if (process.env.GUIDE_ONLY) {
+      await page.close();
+      assert.deepEqual(errors, []);
+      return;
+    }
+    await page.keyboard.press("m");
+    await page.waitForSelector("#plan");
+    await save(page, "map");
+    await page.fill("#lookup", "UMC");
+    await page.waitForFunction(() =>
+      document.querySelector("#mapLabel").textContent.includes("University Memorial Center"),
+    );
+    await save(page, "lookup");
+    for (const [term, name] of [
+      ["Varsity Bridge", "Varsity Lake"],
+      ["Sewall Hall", "Sewall Hall"],
+      ["stadium", "Folsom Field"],
+      ["Farrand Field", "Farrand Field"],
+      ["C4C", "Center for Community"],
+      ["Rec Center", "CU Student Recreation Center"],
+      ["Buff Pool", "Buff Pool"],
+      ["bronze", "Monarch of the Plains"],
+      ["Gamow", "Duane Physics"],
+      ["Franklin", "Franklin Field"],
+      ["VAC", "Visual Arts Complex"],
+      ["Balch", "Balch Fieldhouse"],
+      ["LASP", "Duane D-Wing"],
+      ["Mary Rippon", "Mary Rippon Outdoor Theatre"],
+      ["Warner Imig", "Imig Music"],
+      ["CASE", "The Center for Academic Success"],
+      ["ATLAS", "ATLAS Center"],
+      ["Guggenheim", "Guggenheim Geography"],
+      ["Farrand Hall", "Farrand Hall"],
+      ["Trumbo", "Dalton Trumbo Fountain Court"],
+      ["Cheyenne-Arapaho", "Cheyenne Arapaho Hall"],
+      ["HEND", "Museum of Natural History"],
+      ["Ramaley Hall", "Ramaley Biology"],
+      ["Koenig", "Koenig Alumni Center"],
+      ["University Theatre", "University Theatre"],
+      ["Ekeley", "Ekeley Sciences Building"],
+      ["Ketchum", "Ketchum Arts and Sciences"],
+      ["McKenna", "McKenna Languages"],
+      ["Buchanan", "Lucile Berkeley Buchanan"],
+      ["JILA", "Joint Institute for Lab Astrophysics"],
+      ["Porter", "Porter Biosciences"],
+      ["Muenzinger", "Muenzinger Psychology"],
+      ["Gold", "Gold Biosciences"],
+      ["Benson", "Benson Earth Sciences"],
+    ]) {
+      await page.fill("#lookup", term);
+      const result = await page.locator("#mapLabel").textContent();
+      assert(result.includes(name), term + " matched " + result);
+    }
+    await page.fill("#lookup", "");
+    const stops = [
+      "quad",
+      "portico",
+      "old-main",
+      "macky",
+      "umc",
+      "baker",
+      "varsity",
+      "sewall",
+      "folsom",
+      "farrand",
+      "rec",
+      "c4c",
+    ];
+    for (const [i, id] of stops.entries()) {
+      if (i) await page.click("#map");
+      await page.locator("#stops button").nth(i).click();
+      await page.waitForTimeout(350);
+      assert((await state(page)).avatar);
+      await save(page, id);
+      console.log(id, await page.locator("#place").textContent());
+    }
+    await page.click("#map");
+    const box = await page.locator("#plan").boundingBox();
+    await page.mouse.click(
+      box.x + (box.width * (530 - 134 * 1.06)) / 1060,
+      box.y + (box.height * (480 - 112 * 1.06)) / 960,
+    );
+    assert.equal(await page.locator("#place").textContent(), "Norlin Library");
+    await page.keyboard.press("v");
+    await page.waitForFunction(() => window.campusSnapshot().distance < 4.1);
+    await save(page, "close");
+    await page.keyboard.press("r");
+    await page.waitForFunction(() => window.campusSnapshot().distance > 6);
+    await page.mouse.move(520, 380);
+    await page.mouse.down();
+    await page.mouse.move(650, 410);
+    await page.mouse.up();
+    assert(Math.abs((await state(page)).yaw - initial.yaw) > 0.2);
+    await page.keyboard.press("Space");
+    await page.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.5);
+    await page.waitForFunction(() => !window.campusSnapshot().airborne);
+    await page.keyboard.press("r");
+    await page.keyboard.press("p");
+    await page.waitForSelector("#save");
+    assert(
+      await page
+        .locator("#save")
+        .evaluate((e) => e.href.startsWith("data:image/png") && e.href.length > 100000),
+    );
+    await save(page, "postcard");
+    const downloadPromise = page.waitForEvent("download");
+    await page.click("#save");
+    const download = await downloadPromise;
+    assert.equal(download.suggestedFilename(), "CU Boulder Sim - Norlin Quad.png");
+    await download.saveAs(path.join(output, "postcard.png"));
+    await page.click("#resume");
+    await page.click("#help");
+    await save(page, "controls");
+    await page.click("#viewMode");
+    await page.waitForFunction(() => window.campusSnapshot().distance < 4.1);
+    await norlin(page, "");
+    await crossings(page);
+    await visit(page, 336, 46, 0, 0.18);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await page.waitForFunction(() => window.campusSnapshot().z < 35.5, null, { timeout: 12000 });
+    await page.waitForTimeout(360);
+    await page.keyboard.up("w");
+    await page.keyboard.up("Shift");
+    const barrier = await state(page);
+    assert(barrier.z > 34.8 && barrier.z < 35.5);
+    console.log("Stadium stop", barrier.x, barrier.z);
+    await approaches(false);
+    // Continuous run on the sidewalk south of Franklin Field. The walker
+    // must cross several tree and lighting zones without catching an edge.
+    await visit(page, 500, 39.5, Math.PI / 2, 0.095);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await page.waitForFunction(() => window.campusSnapshot().x < 445, null, { timeout: 30000 });
+    await save(page, "colorado-avenue");
+    await page.waitForFunction(() => window.campusSnapshot().x < 363, null, { timeout: 40000 });
+    await page.keyboard.up("w");
+    await page.keyboard.up("Shift");
+    const avenue = await state(page);
+    assert(Math.abs(avenue.z - 39.5) < 1.5 && avenue.x < 363);
+    console.log("Colorado Avenue run", avenue.x, avenue.z, avenue.speed);
+    await page.keyboard.press("r");
+    if (!process.env.SKIP_TOUR) await tour();
+    await page.goto(url + "?shot=west");
+    await page.waitForFunction(() => window.__campusReady);
+    await save(page, "west");
+    await page.close();
+    console.log("Desk movement, zoom, jump, collision, map search and postcard passed.");
+  }
+  const snapshot = process.argv[3] ?? "dist/CU Boulder Sim.html";
+  assert(fs.existsSync(snapshot));
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await phone.route(/^https?:/, (route) => route.abort());
+  phone.on("request", (r) => {
+    if (/^https?:/.test(r.url())) errors.push(r.url());
+  });
+  await ready(phone, pathToFileURL(path.resolve(snapshot)).href);
+  assert.equal(await phone.title(), "CU Boulder Sim");
+  await save(phone, "phone");
+  await phone.tap("#walk");
+  await phone.tap("#jump");
+  await phone.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.42);
+  await save(phone, "phone-jump");
+  await phone.waitForFunction(() => !window.campusSnapshot().airborne);
+  await pin(phone, "CASE", true);
+  await save(phone, "phone-guide");
+  await phone.tap("#clearDestination");
+  assert(await phone.isHidden("#destinationGuide"));
+  await pin(phone, "Norlin Library", true);
+  await phone.keyboard.down("w");
+  await phone.waitForFunction(() => window.campusSnapshot().x > -98);
+  await phone.keyboard.up("w");
+  assert((await meters(phone)) < 73);
+  await phone.tap("#map");
+  await save(phone, "phone-map");
+  const fit = await phone.locator("#panel").evaluate((e) => [e.scrollHeight, e.clientHeight]);
+  console.log("Portrait map content, available", fit);
+  assert(fit[0] <= fit[1] + 1);
+  assert.equal(await phone.locator("#stops button").count(), 12);
+  await phone.locator("#stops button").nth(1).tap();
+  assert.equal((await state(phone)).x, -61);
+  assert(await phone.locator("#destinationGuide").evaluate((el) => el.hidden));
+  console.log("Offline touch pin, cancel, movement and quick jump passed.");
+  await phone.keyboard.down("w");
+  await phone.waitForFunction(() => window.campusSnapshot().x > -60);
+  await phone.keyboard.up("w");
+  await norlin(phone, "phone-");
+  for (const [i, id] of ["varsity", "sewall", "folsom", "farrand", "rec", "c4c"].entries()) {
+    await phone.tap("#map");
+    await phone
+      .locator("#stops button")
+      .nth(6 + i)
+      .tap();
+    await phone.waitForTimeout(350);
+    await save(phone, "phone-" + id);
+  }
+  await phone.close();
+  console.log("Offline phone controls and movement passed.");
+  assert.deepEqual(errors, []);
+}
+
+(async () => {
+  const output = path.resolve(process.argv[2] || "checks.local");
+  fs.mkdirSync(output, { recursive: true });
+  const { preview } = await import("vite");
+  const server = await preview({ preview: { host: "127.0.0.1", port: 5187, open: false } });
+  let browser;
+  try {
+    browser = await webkit.launch({ headless: true, timeout: 90000 });
+    await verify(browser, server.resolvedUrls.local[0], output);
+    console.log("No WebKit errors.", output);
+  } finally {
+    await browser?.close();
+    server.httpServer.closeAllConnections();
+    server.httpServer.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

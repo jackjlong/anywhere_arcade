@@ -118,7 +118,7 @@ function unit2(x: number, z: number): { x: number; z: number; len: number } {
   return { x: x / len, z: z / len, len };
 }
 
-function signedArea(ring: RingPoint[]): number {
+function signedArea(ring: readonly RingPoint[]): number {
   let a = 0;
   for (let i = 0; i < ring.length; i++) {
     const p = ring[i];
@@ -128,7 +128,7 @@ function signedArea(ring: RingPoint[]): number {
   return a * 0.5;
 }
 
-function triangulate(ring: RingPoint[]): number[] {
+function triangulate(ring: readonly RingPoint[]): number[] {
   const idx = ring.map((_, i) => i);
   const tris: number[] = [];
   let guard = 0;
@@ -179,7 +179,7 @@ function triangulate(ring: RingPoint[]): number[] {
 function polygonMesh(
   name: string,
   material: MaterialName,
-  ring: RingPoint[],
+  ring: readonly RingPoint[],
   yAt: (p: RingPoint) => number,
 ): DrawMesh {
   const tris = triangulate(ring);
@@ -304,7 +304,7 @@ function windowMatrix(
   return matrix(scale(along, WINDOW_W), { x: 0, y: WINDOW_H, z: 0 }, scale(out, 0.08), center);
 }
 
-function doorsFor(ring: RingPoint[]): Map<number, number[]> {
+function doorsFor(ring: readonly RingPoint[]): Map<number, number[]> {
   const byEdge = new Map<number, number[]>();
   for (const entrance of site.umc.entrances) {
     let best = { dist: 1e9, edge: -1, along: 0, len: 0 };
@@ -329,7 +329,7 @@ function doorsFor(ring: RingPoint[]): Map<number, number[]> {
   return byEdge;
 }
 
-function appendRibbon(solid: Solid, points: { x: number; z: number; y: number }[], width: number): void {
+function appendRibbon(solid: Solid, points: readonly { x: number; z: number; y: number }[], width: number): void {
   const clean = points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) > 0.35);
   if (clean.length < 2) return;
   const half = width / 2;
@@ -449,7 +449,8 @@ export function buildUmcFarrand(): BuiltWorld {
   const asphalt = new Solid();
   const concrete = new Solid();
   for (const road of site.roads) {
-    const target = road.surface === "concrete" || road.kind === "path" || road.kind === "cycle" ? concrete : asphalt;
+    const kind = road.kind as string;
+    const target = road.surface === "concrete" || kind === "path" || kind === "cycle" ? concrete : asphalt;
     appendRibbon(target, road.points, road.width);
   }
 
@@ -497,7 +498,7 @@ export function buildUmcFarrand(): BuiltWorld {
     { name: "trunks", material: "trunk", ...cylinder(7), matrices: Float32Array.from(trunkMatrices) },
     { name: "canopies", material: "canopy", ...uvSphere(7, 10), matrices: Float32Array.from(canopyMatrices) },
     { name: "racks", material: "metal", ...rackShape(), matrices: Float32Array.from(rackMatrices) },
-  ].filter((item) => item.matrices.length > 0);
+  ].filter((item) => item.matrices.length > 0) as DrawInstances[];
 
   const triangles =
     meshes.reduce((sum, mesh) => sum + mesh.indices.length / 3, 0) +
@@ -517,7 +518,7 @@ export function buildUmcFarrand(): BuiltWorld {
   };
 }
 
-function splitField(ring: RingPoint[]): { even: DrawMesh; odd: DrawMesh } {
+function splitField(ring: readonly RingPoint[]): { even: DrawMesh; odd: DrawMesh } {
   const tris = triangulate(ring);
   const even = new Solid();
   const odd = new Solid();
@@ -574,7 +575,7 @@ export function validateUmcFarrand(built = buildUmcFarrand()): string[] {
       if (!Number.isFinite(value)) errors.push(`${mesh.name} has a non-finite vertex`);
     }
   }
-  const names = new Set([umc.name, field.name]);
+  const names = new Set<string>([umc.name, field.name]);
   if (names.has("Norlin Library") || names.has("Old Main")) errors.push("this area includes a building it does not own");
   const roof = built.meshes.find((mesh) => mesh.name === "umc-roof");
   const road = built.meshes.find((mesh) => mesh.name === "roads-asphalt" || mesh.name === "roads-concrete");
