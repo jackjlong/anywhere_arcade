@@ -1,4 +1,5 @@
 import { campusMap, placeName, stops, type Stop } from "./map.ts";
+import { createGuide } from "./wayfinding/guide.ts";
 import { postcard } from "./postcard.ts";
 import type { Walker } from "./walk.ts";
 
@@ -29,6 +30,7 @@ export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot:
   }
   function go(stop: Stop) {
     panel.close();
+    guide.clear();
     walker.reset();
     walker.teleport(stop.x, stop.z, stop.yaw, stop.pitch);
     title(stop.title);
@@ -38,7 +40,18 @@ export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot:
     title(placeName(walker.position.x, walker.position.z));
     play(false);
   }
-  const draw = campusMap(el("plan") as HTMLCanvasElement, el("radar") as HTMLCanvasElement, walker, go);
+  function resume() {
+    panel.close();
+    play(true);
+  }
+  const guide = createGuide(walker, resume);
+  const draw = campusMap(
+    el("plan") as HTMLCanvasElement,
+    el("radar") as HTMLCanvasElement,
+    walker,
+    go,
+    guide,
+  );
   function show(id: string, title: string) {
     el("panelTitle").textContent = title;
     for (const section of ["destinations", "instructions", "result"]) el(section).hidden = section !== id;
@@ -111,10 +124,7 @@ export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot:
         : "WASD to move · Shift to run · Drag to look",
     );
   };
-  el("resume").onclick = () => {
-    panel.close();
-    play(true);
-  };
+  el("resume").onclick = resume;
   el("photo").onclick = () => {
     capture = true;
   };
@@ -156,6 +166,7 @@ export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot:
   function update(dt: number, now: number) {
     if (panel.open) return;
     walker.update(dt);
+    if (playing) guide.update();
     const { x, z } = walker.position;
     if (playing && now - lastMap > 65) {
       draw.radar();

@@ -8,6 +8,8 @@ import { lakeOutline, bridgeEnds } from "./varsitySite.ts";
 import { sewallHall, sewallField, sewallCourt } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { coreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
+import type { Place } from "./wayfinding/destination.ts";
+import type { createGuide } from "./wayfinding/guide.ts";
 import type { Walker } from "./walk.ts";
 import { WALK_LIMITS } from "./motion.ts";
 
@@ -27,10 +29,7 @@ export const stops = [
 ];
 export type Stop = (typeof stops)[number];
 
-type Landmark = {
-  name: string;
-  ring: number[][];
-  entrances?: { x: number; z: number }[];
+type Landmark = Place & {
   extra?: number[][][];
   aliases?: string;
 };
@@ -165,6 +164,7 @@ export function campusMap(
   radar: HTMLCanvasElement,
   walker: Walker,
   go: (stop: Stop) => void,
+  guide: Pick<ReturnType<typeof createGuide>, "select" | "mark">,
 ) {
   // Cache the linework once. Both maps sample the same north-up raster.
   const atlas = document.createElement("canvas");
@@ -224,7 +224,6 @@ export function campusMap(
   const scale = 1.06;
   const field = document.querySelector<HTMLInputElement>("#lookup")!;
   const matches = document.querySelector<HTMLElement>("#matches")!;
-  const label = document.querySelector<HTMLElement>("#mapLabel")!;
   const landmarks = sites.map((building) => {
     const { name, ring } = building;
     const path = new Path2D();
@@ -277,6 +276,9 @@ export function campusMap(
         ctx.strokeStyle = "#fff";
         ctx.stroke(active.path);
       }
+    }
+    guide.mark(ctx, small, cx, cy, s);
+    if (!small) {
       for (const [index, stop] of stops.entries()) {
         const [px, py] = project(stop.x, stop.z);
         ctx.fillStyle = "#ffd36b";
@@ -325,13 +327,7 @@ export function campusMap(
   function select(building?: Landmark) {
     selected = building;
     const { x, z } = walker.position;
-    if (building) {
-      const targets = building.entrances?.length
-        ? building.entrances
-        : building.ring.map(([x, z]) => ({ x, z }));
-      const distance = Math.min(...targets.map((p) => Math.hypot(p.x - x, p.z - z)));
-      label.textContent = building.name + " · " + Math.round(distance) + " m away";
-    } else label.textContent = "You are near " + placeName(x, z);
+    guide.select(building, placeName(x, z));
     draw(false);
   }
   function search() {

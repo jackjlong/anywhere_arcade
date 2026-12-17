@@ -64,6 +64,12 @@ export function createGuide(walker: Walker, beginWalk: () => void) {
     update();
     beginWalk();
   };
+  // WebKit may skip buttons in the Tab order. Only confirm a valid preview.
+  el("lookup").onkeydown = (event) => {
+    if (event.key !== "Enter" || event.isComposing || event.repeat || !preview) return;
+    event.preventDefault();
+    pin.click();
+  };
   el("clearDestination").onclick = () => {
     clear();
     el("view").focus();
