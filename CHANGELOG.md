@@ -1,5 +1,15 @@
 # CU Boulder Sim history
 
+## December 16, 2026 · Walking guide
+
+The map now offers **Walk here** alongside the twelve instant viewpoints. A search or outline selection previews a destination. Confirming it keeps the student in place. A gold arrow and the minimap point to a fixed exterior target until arrival, cancellation, reset or a viewpoint jump.
+
+- [Destination selection](https://github.com/jackjlong/anywhere_arcade/commit/097de9c) uses public entrances, modeled approaches or an edge inside the walking area. The tests include the Varsity bridge and four building approaches.
+- [Map and guide](https://github.com/jackjlong/anywhere_arcade/commit/06ca226) adds the walking action, distance and arrival display.
+- [Navigation](https://github.com/jackjlong/anywhere_arcade/commit/a57da11) connects the guide to movement and adds direct confirmation with Enter. During the first WebKit check, Tab skipped the action button.
+
+The guide reports straight-line distance. The student still chooses the path around buildings and water. See [how to try it](README.md#walk-to-a-place).
+
 ## December 16, 2026 · Playable campus baseline
 
 Milestones appear in development order. Commit links identify the source at each step. The campus reconstruction includes several local passes preserved together in one commit.

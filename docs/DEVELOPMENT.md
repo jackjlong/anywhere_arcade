@@ -10,7 +10,13 @@ Vite replaces `dist/` on each build. Never use a generated HTML file as source.
 2. `src/campus.ts` assembles the world. Ground, footprints, surroundings and walking constraints share local metres. Positive x points east, positive y up and positive z south.
 3. `src/walk.ts` reads input. `src/motion.ts` resolves movement, jumps, collisions and camera clearance. `src/student.ts` poses the avatar.
 4. `src/visibility.ts` limits geometry for the camera and sun. Check shadows, reflections and the transition between visible building ranges when changing it.
-5. `src/navigation.ts` connects the menu, controls and map. `src/map.ts` handles lookup and the minimap. `src/postcard.ts` produces the saved view.
+5. `src/navigation.ts` connects the menu, controls and map. `src/map.ts` owns search, projections and the two north-up maps. `src/postcard.ts` produces the saved view.
+
+### Walking destinations
+
+`src/wayfinding/destination.ts` picks an exterior point in local metres. Check modeled collision boundaries before adding an approach. The bearing is clockwise from north on the map. Adding camera yaw gives the on-screen direction. No path graph is used.
+
+`src/wayfinding/guide.ts` keeps the map preview separate from the active pin. Confirming the preview resumes play with the same walker. Only the navigation controller handles resets and viewpoint jumps. Update the guide after movement and paint markers before the numbers and player arrow.
 
 ## Where campus changes belong
 
@@ -35,7 +41,7 @@ Check the doorway both from the path and while jumping away from the wall. The c
 
 Run from the repository root with the locked dependencies installed.
 
-1. `npm run check` type-checks the app, runs motion and visibility tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
+1. `npm run check` type-checks the app, runs motion, visibility and destination tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
 2. `npm run offline` builds the static site and the portable file. It checks relative bundle paths, image bytes and embedded credits. CI runs both steps with Node 22. The single JavaScript chunk exceeds Vite's default warning threshold.
 3. For interactive changes use the existing separate Playwright WebKit installation. If needed, point `NODE_PATH` at its node_modules directory. No browser dependency is bundled with the app.
 
@@ -43,7 +49,7 @@ Run from the repository root with the locked dependencies installed.
 npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
 ```
 
-The runner serves the production build on loopback, drives desktop movement, checks map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
 
 ## Coordinating a change
 

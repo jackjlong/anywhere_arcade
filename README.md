@@ -26,7 +26,15 @@ Choose **Explore campus** to begin.
 | Return to the quad | R | Controls → Return to Norlin Quad |
 | Show location title | Esc | Menu |
 
-The map faces north. Select a building, lake or field outline or type its name to locate it. Distances are approximate straight lines to an entrance or a footprint vertex. The twelve numbered viewpoints move you instantly. The white arrow shows your heading. The dashed line marks the walking limits. This is an artistic reconstruction, unsuitable for real-world route planning.
+## Walk to a place
+
+Press **M** or tap the map. Search for a name or select an outline. Choose **Walk here** to keep your position and start the guide. From the search box, you can also press **Enter** to walk to the highlighted result.
+
+Try **Norlin Library** from the opening view. Walk straight across the quad and watch the distance count down from 74 m. The gold arrow turns with your view. The minimap stays north up, with a white arrow for your heading and a gold marker for your destination. The guide clears after you arrive within four metres. [See the guide in portrait view](docs/walking-guide.jpg).
+
+- **Change your mind** by choosing **Walk here** again for another place. Browsing alone keeps your current destination. Use **×** to clear it.
+- **Jump to a viewpoint** using any of the twelve numbered stops. Jumping to a viewpoint or resetting to the quad clears the guide.
+- **Choose your path** around walls and water. The arrow points directly to an entrance, exterior landmark or edge. Distances are straight lines. Places beyond the dashed walking boundary remain searchable. This artistic reconstruction is unsuitable for real-world navigation.
 
 ## Walks to try
 
@@ -43,7 +51,7 @@ The map faces north. Select a building, lake or field outline or type its name t
 - **University Theatre and McKenna** — Start at Old Main, turn south and cross the quad for the pale theatre front with two rows of arches. For McKenna, go northwest of Old Main toward Varsity Lake. Look back at the arcade from the east.
 - **Science walk** — Start at Folsom Field, follow Colorado Avenue east and look south for Benson’s arched window between two stone globes. To the west, look for the light upper band of Gold Biosciences behind the bronze buffalo. Search for **JILA** to find the tall glazing and balcony near Imig.
 
-The map also recognizes **Mary Rippon**, **Warner Imig**, **ATLAS**, **Guggenheim**, **Gamow**, **Buff Pool**, **Franklin Field**, **C4C**, **JILA**, **LASP**, **CASE**, **VAC** and **IPF**. Search highlights a site. Only a numbered stop moves the student.
+The map also recognizes **Mary Rippon**, **Warner Imig**, **ATLAS**, **Guggenheim**, **Gamow**, **Buff Pool**, **Franklin Field**, **C4C**, **JILA**, **LASP**, **CASE**, **VAC** and **IPF**.
 
 There are 119 building records, plus the separately modeled stadium and Sewall Hall. The 97 distant buildings beyond the edges of the walking area are scenery. The 39 parked cars are stationary. Some neighborhood doors and paths are estimates.
 
