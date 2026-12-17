@@ -37,6 +37,73 @@ async function verify(browser, url, output) {
     assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify(pose));
     return pose;
   }
+  const meters = async (page) => parseInt(await page.textContent("#destinationMeters"), 10);
+  async function pin(page, query, touch = false) {
+    const before = await state(page);
+    if (touch) await page.tap("#map");
+    else await page.keyboard.press("m");
+    await page.fill("#lookup", query);
+    if (touch) {
+      await page.locator("#matches button").first().tap();
+      await save(page, query === "CASE" ? "phone-case" : "phone-lookup");
+      await page.tap("#pinDestination");
+    } else {
+      await page.keyboard.press("Enter");
+    }
+    await page.waitForSelector('#destinationGuide[data-state="walking"]');
+    const after = await state(page);
+    for (const key of ["x", "z", "yaw", "pitch", "distance"]) assert.equal(after[key], before[key]);
+    assert(after.avatar && (await meters(page)) > 0);
+  }
+  async function guideControls(page) {
+    await pin(page, "Norlin Library");
+    assert.equal(await meters(page), 74);
+    const angle = () =>
+      page.locator("#destinationArrow").evaluate((el) => {
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.atan2(m.b, m.a);
+      });
+    assert(Math.abs(await angle()) < 0.01);
+    await page.keyboard.down("j");
+    await page.waitForFunction(() => window.campusSnapshot().yaw > -1);
+    await page.keyboard.up("j");
+    const turned = await state(page);
+    assert(Math.abs((await angle()) - (turned.yaw + Math.PI / 2)) < 0.01);
+    await page.click("#radarButton");
+    await page.fill("#lookup", "1710 Hillside");
+    assert.match(await page.textContent("#mapLabel"), /outside/i);
+    assert(await page.isHidden("#pinDestination"));
+    await page.fill("#lookup", "no such place");
+    assert(await page.isHidden("#pinDestination"));
+    await page.keyboard.press("Enter");
+    assert(await page.isVisible("#plan"));
+    await page.fill("#lookup", "UMC");
+    await page.click(".close");
+    assert.match(await page.textContent("#destinationName"), /Norlin Library/);
+    await page.click("#clearDestination");
+    assert(await page.isHidden("#destinationGuide"));
+    assert.equal((await state(page)).yaw, turned.yaw);
+    await pin(page, "C4C");
+    assert.match(await page.textContent("#destinationName"), /Center for Community/);
+    // Click inside the library footprint (local origin), away from stops 1 and 2.
+    await page.click("#map");
+    const plan = await page.locator("#plan").boundingBox();
+    await page.mouse.click(
+      plan.x + (plan.width * (530 - 73 * 1.06)) / 1060,
+      plan.y + (plan.height * (480 - 105 * 1.06)) / 960,
+    );
+    assert.match(await page.textContent("#mapLabel"), /Norlin Library/);
+    await page.click("#pinDestination");
+    assert.match(await page.textContent("#destinationName"), /Norlin Library/);
+    assert.equal((await state(page)).yaw, turned.yaw);
+    await page.keyboard.press("r");
+    assert(await page.locator("#destinationGuide").evaluate((el) => el.hidden));
+    assert.equal((await state(page)).yaw, -Math.PI / 2);
+    await pin(page, "Norlin Library");
+    await page.waitForFunction(() => document.querySelector("#direction").textContent === "E");
+    await save(page, "walking");
+    console.log("Pin, bearing, search preview, cancel and reset passed.");
+  }
   async function norlin(page, prefix) {
     await visit(page, -29, -1.03, Math.PI / 2);
     await page.keyboard.press("Space");
@@ -437,7 +504,7 @@ async function verify(browser, url, output) {
     assert.match(await page.locator(".brand").textContent(), /CU Boulder Sim/);
     assert.equal(await page.locator(".brand small").textContent(), "By Jack Long");
     await save(page, "start");
-    await page.click("#walk");
+    await guideControls(page);
     await page.keyboard.down("Shift");
     await page.keyboard.down("w");
     const timing = await page.evaluate(
@@ -465,6 +532,7 @@ async function verify(browser, url, output) {
     console.log("Moving frame intervals (ms)", timing);
     await page.waitForFunction(() => window.campusSnapshot().x > -87);
     assert((await state(page)).speed > 5);
+    assert((await meters(page)) < 62);
     await save(page, "run");
     await page.waitForFunction(() => window.campusSnapshot().x > -39);
     await page.keyboard.up("w");
@@ -473,6 +541,8 @@ async function verify(browser, url, output) {
     const foot = await state(page);
     await save(page, "steps");
     await page.keyboard.down("w");
+    await page.waitForSelector('#destinationGuide[data-state="arrived"]', { timeout: 10000 });
+    await save(page, "arrived");
     await page.waitForFunction(() => window.campusSnapshot().x > -27.41);
     await page.keyboard.up("w");
     await page.waitForFunction(() => window.campusSnapshot().speed === 0);
@@ -480,6 +550,13 @@ async function verify(browser, url, output) {
     console.log("Approach", foot.x, foot.y, "Door", door.x, door.y);
     assert(Math.abs(door.x + 27.39) < 0.02 && door.y - foot.y > 1);
     await save(page, "door");
+    await page.waitForSelector("#destinationGuide", { state: "hidden", timeout: 6000 });
+    console.log("Norlin walk, distance and arrival passed.");
+    if (process.env.GUIDE_ONLY) {
+      await page.close();
+      assert.deepEqual(errors, []);
+      return;
+    }
     await page.keyboard.press("m");
     await page.waitForSelector("#plan");
     await save(page, "map");
@@ -642,6 +719,16 @@ async function verify(browser, url, output) {
   await phone.tap("#jump");
   await phone.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.42);
   await save(phone, "phone-jump");
+  await phone.waitForFunction(() => !window.campusSnapshot().airborne);
+  await pin(phone, "CASE", true);
+  await save(phone, "phone-guide");
+  await phone.tap("#clearDestination");
+  assert(await phone.isHidden("#destinationGuide"));
+  await pin(phone, "Norlin Library", true);
+  await phone.keyboard.down("w");
+  await phone.waitForFunction(() => window.campusSnapshot().x > -98);
+  await phone.keyboard.up("w");
+  assert((await meters(phone)) < 73);
   await phone.tap("#map");
   await save(phone, "phone-map");
   const fit = await phone.locator("#panel").evaluate((e) => [e.scrollHeight, e.clientHeight]);
@@ -650,6 +737,8 @@ async function verify(browser, url, output) {
   assert.equal(await phone.locator("#stops button").count(), 12);
   await phone.locator("#stops button").nth(1).tap();
   assert.equal((await state(phone)).x, -61);
+  assert(await phone.locator("#destinationGuide").evaluate((el) => el.hidden));
+  console.log("Offline touch pin, cancel, movement and quick jump passed.");
   await phone.keyboard.down("w");
   await phone.waitForFunction(() => window.campusSnapshot().x > -60);
   await phone.keyboard.up("w");
