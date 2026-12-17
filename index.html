@@ -15,6 +15,17 @@
           <img src="./mark.svg" alt="" width="39" height="30" />
           <div>CU Boulder Sim<small>By Jack Long</small></div>
         </div>
+        <div id="destinationGuide" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path id="destinationArrow" d="M12 3 4 21l8-4 8 4z" />
+            <path id="arrivalCheck" d="m4 13 5 5L20 6" />
+          </svg>
+          <span id="destinationName" role="status"></span>
+          <strong id="destinationMeters"></strong>
+          <button id="clearDestination" aria-label="Clear destination" title="Clear destination">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          </button>
+        </div>
         <nav aria-label="Explore campus">
           <button id="photo" aria-label="Save postcard" title="Take postcard (P)">
             <svg viewBox="0 0 24 24">
@@ -74,12 +85,15 @@
             height="960"
             aria-label="Campus paths and buildings. North is up. Select a numbered stop to visit."
           ></canvas>
-          <div id="mapLabel" role="status"></div>
-          <small>© OpenStreetMap contributors · Approximate paths</small>
+          <small>© OpenStreetMap contributors · Straight-line distances</small>
         </div>
         <div class="listArea">
           <label for="lookup">Find a place</label>
           <input type="search" id="lookup" placeholder="Name or abbreviation" autocomplete="off" />
+          <div id="walkChoice">
+            <div id="mapLabel" role="status"></div>
+            <button id="pinDestination" aria-describedby="mapLabel" hidden>Walk here</button>
+          </div>
           <div id="matches" hidden></div>
           <div id="quick">Jump to a viewpoint</div>
           <div id="stops"></div>
