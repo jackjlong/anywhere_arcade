@@ -2,3 +2,8 @@ node_modules
 dist
 .DS_Store
 *.local
+
+# Local session notes and WebKit captures
+/HANDOFF.md
+/EVIDENCE.md
+/checks.local/

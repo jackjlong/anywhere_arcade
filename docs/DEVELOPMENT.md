@@ -1,0 +1,50 @@
+# Working on CU Boulder Sim
+
+Start with the [play and build guide](../README.md) and [change history](../CHANGELOG.md).
+The source, processed data, public assets and lockfile in the same Git revision form one build.
+Vite replaces `dist/` on each build. Never use a generated HTML file as source.
+
+## How a frame reaches the screen
+
+1. `index.html` provides the canvas and controls. `src/main.ts` loads the static or embedded media, starts Three.js and coordinates the frame.
+2. `src/campus.ts` assembles the world. Ground, footprints, surroundings and walking constraints share local metres. Positive x points east, positive y up and positive z south.
+3. `src/walk.ts` reads input. `src/motion.ts` resolves movement, jumps, collisions and camera clearance. `src/student.ts` poses the avatar.
+4. `src/visibility.ts` limits geometry for the camera and sun. Check shadows, reflections and the transition between visible building ranges when changing it.
+5. `src/navigation.ts` connects the menu, controls and map. `src/map.ts` handles lookup and the minimap. `src/postcard.ts` produces the saved view.
+
+## Where campus changes belong
+
+| Change | Start here |
+| --- | --- |
+| Buildings, roads, landscape, exterior context | `data/processed/boulder/main-campus/` contains the local records. See [source credits](../THIRD_PARTY.md). |
+| Core buildings | `src/worlds/boulder/main-campus/core/` owns the footprint catalogue, district builders, shared facade parts and render batches. |
+| Grounds, trees, UMC | The sibling `grounds/`, `landscape/` and `umc-farrand/` directories own generation and validation. |
+| Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/folsom.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
+| Environment | `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts` and `src/reflections.ts` |
+| Browser and offline builds | `vite.config.ts`, `scripts/offline.mjs`, `public/` and `THIRD_PARTY.md` |
+
+### Changing a facade
+
+Read the building's ring and entrances in the processed data first. In `core/`, `footprints.ts` exposes that data without a renderer. `buildings.ts` dispatches footprints to `quad`, `eastern`, `southern`, `science`, `residences`, `central` and `labs` in order. A builder returning true owns the whole facade, including entrances. Unclaimed halls use the shared fallback.
+
+Import the shared contract from `facade.ts` in district modules. Append geometry to its material buckets and instances. The dispatcher closes each footprint's material ranges once. `batches.ts` turns the result into shared meshes. This keeps district code independent and lets visibility trim whole buildings. A site with its own standalone renderer must stay out of the ordinary wall pass.
+
+Check the doorway both from the path and while jumping away from the wall. The camera, player and visible trim need to agree. Verify from ground level before relying on a map outline.
+
+## Verification sequence
+
+Run from the repository root with the locked dependencies installed.
+
+1. `npm run check` type-checks the app, runs motion and visibility tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
+2. `npm run offline` builds the static site and the portable file. It checks relative bundle paths, image bytes and embedded credits. CI runs both steps with Node 22. The single JavaScript chunk exceeds Vite's default warning threshold.
+3. For interactive changes use the existing separate Playwright WebKit installation. If needed, point `NODE_PATH` at its node_modules directory. No browser dependency is bundled with the app.
+
+```sh
+npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
+```
+
+The runner serves the production build on loopback, drives desktop movement, checks map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+
+## Coordinating a change
+
+Record the starting revision. Give parallel changes separate branches and worktrees with clear file ownership. Keep shared imports, data conventions and test integration under one owner. Review each diff, integrate on the active task branch, then rerun checks there. Record landed changes in the history with their verification scope. Keep unfinished experiments separate from the playable build.
