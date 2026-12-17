@@ -80,7 +80,7 @@ def download_osm() -> Path:
     if OSM_CACHE.exists() and OSM_CACHE.stat().st_size > 1_000_000:
         return OSM_CACHE
     OSM_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(OSM_URL, headers={"User-Agent": "anywhere-arcade-campus-landscape/1.0"})
+    req = urllib.request.Request(OSM_URL, headers={"User-Agent": "cu-boulder-sim-campus-landscape/1.0"})
     with urllib.request.urlopen(req, timeout=120) as resp:
         OSM_CACHE.write_bytes(resp.read())
     return OSM_CACHE

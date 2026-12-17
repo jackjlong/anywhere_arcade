@@ -36,7 +36,7 @@ MLON = (
 CAMPUS_WAY_ID = "46226108"
 MAP_BBOX = (-105.2767, 40.0002, -105.2587, 40.0137)  # W S E N
 DEM_PAD = 0.004
-USER_AGENT = "anywhere-arcade-grounds/1.0 (educational campus geometry; ODbL)"
+USER_AGENT = "cu-boulder-sim-grounds/1.0 (educational campus geometry; ODbL)"
 
 ROOT = Path(__file__).resolve().parents[5]
 OUT_DIR = ROOT / "data" / "processed" / "boulder" / "main-campus" / "grounds"

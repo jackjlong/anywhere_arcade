@@ -1,102 +1,145 @@
-import { Clock, Color, Mesh, MeshStandardMaterial, PerspectiveCamera, SphereGeometry, CylinderGeometry, Group, WebGLRenderer } from "three";
-import { createCampus, SPAWN } from "./campus.ts";
+import { canopyFocus } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
+import { breezeTime } from "./breeze.ts";
+import { addSwifts } from "./air.ts";
+import { createPeople } from "./people.ts";
+import { captureQuad } from "./reflections.ts";
+import { Clock, LoadingManager, PerspectiveCamera, WebGLRenderer } from "three";
+import { createCampus } from "./campus.ts";
 import { createWalker } from "./walk.ts";
+import { createStudent } from "./student.ts";
+import { setupNavigation } from "./navigation.ts";
 
-const canvas = document.querySelector<HTMLCanvasElement>("#view");
-const walkButton = document.querySelector<HTMLButtonElement>("#walk");
-if (!canvas || !walkButton) throw new Error("missing canvas");
-
-const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, Math.min(window.innerWidth, window.innerHeight) < 760 ? 1.25 : 1.6));
-renderer.setSize(window.innerWidth, window.innerHeight);
-
-const params = new URLSearchParams(location.search);
-const shot = params.get("shot");
-const world = createCampus(renderer);
-const camera = new PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 800);
-const walker = createWalker(canvas, world);
-const avatar = makeAvatar();
-if (shot) avatar.visible = false;
-world.scene.add(avatar);
-if (shot) walkButton.classList.add("hidden");
-else {
-  walkButton.addEventListener("click", () => {
-    walkButton.classList.add("hidden");
-    canvas.requestPointerLock();
-  });
-  document.addEventListener("pointerlockchange", () => {
-    if (document.pointerLockElement === canvas) walkButton.classList.add("hidden");
-  });
+const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
+const loading = document.getElementById("loading")!;
+const shot = new URLSearchParams(location.search).get("shot");
+const manager = new LoadingManager();
+const embedded = document.getElementById("local-assets")?.textContent;
+if (embedded) {
+  const assets: Record<string, string> = JSON.parse(embedded);
+  manager.setURLModifier((url) => assets[url] ?? url);
 }
+let error = false;
+function failed() {
+  error = true;
+  loading.hidden = false;
+  loading.textContent = "Campus could not load. Check WebGL 2 and reload this page.";
+}
+manager.onError = failed;
+canvas.addEventListener("webglcontextlost", failed);
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+function start() {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const world = createCampus(renderer, manager);
+  const camera = new PerspectiveCamera(52, 1, 0.1, 14500);
+  const walker = createWalker(canvas, world);
+  const navigation = setupNavigation(canvas, walker, shot);
+  const student = createStudent(world.elevationAt);
+  world.scene.add(student.group);
+  const people = createPeople(world);
 
-world.compact(SPAWN.x, SPAWN.z);
-const clock = new Clock();
-let shadowX = Number.NaN;
-let shadowZ = Number.NaN;
-let frames = 0;
-
-function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  if (!shot) walker.update(dt);
-  const feet = walker.position;
-  avatar.position.set(feet.x, feet.y, feet.z);
-  avatar.rotation.y = walker.yaw;
-  const moved = (feet.x - shadowX) ** 2 + (feet.z - shadowZ) ** 2;
-  if (moved > 6 * 6 || frames < 2) world.compact(feet.x, feet.z);
-  if (moved > 0.4 * 0.4 || frames < 3) {
-    world.sun.position.set(feet.x - 74, feet.y + 128, feet.z + 52);
-    world.sun.target.position.set(feet.x, feet.y + 6, feet.z);
-    world.sun.target.updateMatrixWorld();
-    world.sun.shadow.needsUpdate = true;
-    shadowX = feet.x;
-    shadowZ = feet.z;
+  function resize() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.fov = camera.aspect < 0.85 ? 67 : 52;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 720 ? 1.65 : 2));
+    renderer.setSize(innerWidth, innerHeight);
   }
-  if (shot === "old-main") {
-    const y = world.elevationAt(-207, -22);
-    camera.position.set(-207, y + 4.4, -22);
-    camera.lookAt(-213, y + 9, -50);
-  } else if (shot === "macky") {
-    const y = world.elevationAt(-168, -78);
-    camera.position.set(-168, y + 5, -78);
-    camera.lookAt(-160, y + 11, -130);
-  } else if (shot === "portico") {
-    const y = world.elevationAt(-60, -8);
-    camera.position.set(-60, y + 2.8, -8);
-    camera.lookAt(-30, y + 6.4, -1);
-  } else if (shot) {
-    const y = world.elevationAt(-104, -4);
-    camera.position.set(-104, y + 2.4, -4);
-    camera.lookAt(-31, y + 5.2, -1);
-  } else {
+  window.addEventListener("resize", resize);
+  resize();
+
+  const clock = new Clock();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const flight = addSwifts(world.scene);
+  let strideZoom = 0;
+  let shadowAge = 0;
+
+  let treeX = Infinity,
+    treeZ = Infinity;
+  let ready = false;
+  const { sun, scene } = world;
+
+  if (new URLSearchParams(location.search).has("inspect")) {
+    Object.assign(window, {
+      campusVisit: walker.teleport,
+      campusSnapshot: () => ({
+        headNdc: walker.position
+          .clone()
+          .setY(walker.position.y + 1.85)
+          .project(camera).y,
+        feetNdc: walker.position.clone().project(camera).y,
+        ...walker.position,
+        yaw: walker.yaw,
+        pitch: walker.pitch,
+        speed: walker.speed,
+        avatar: walker.showAvatar,
+        distance: walker.distance,
+        airborne: walker.airborne,
+        jumpHeight: walker.jumpHeight,
+        triangles: renderer.info.render.triangles,
+        draws: renderer.info.render.calls,
+      }),
+    });
+  }
+
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.1);
+    if (navigation.panel.open && ready) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    navigation.update(dt, performance.now());
+    const feet = walker.position;
+    if (!shot && !reduced.matches) breezeTime.value += dt;
+    flight(breezeTime.value);
+    world.updateFlag();
+    // A subtle widening at a sprint eases back out as the runner coasts.
+    const desired = reduced.matches ? 0 : Math.max(0, Math.min(1, (walker.speed - 2) / 3.4)) * 2.6;
+    strideZoom += (desired - strideZoom) * (1 - Math.exp(-4 * dt));
+    const fov = (camera.aspect < 0.85 ? 67 : 52) + strideZoom;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    people.update(dt, feet.x, feet.z);
+    // Fix the light projection between tree batches to avoid shimmering.
+    const moved = (feet.x - treeX) ** 2 + (feet.z - treeZ) ** 2 > 36;
+    if (moved) {
+      treeX = feet.x;
+      treeZ = feet.z;
+      world.compact(treeX, treeZ);
+      sun.position.set(treeX - 120, feet.y - walker.jumpHeight + 76, treeZ + 53);
+      sun.target.position.set(treeX, feet.y - walker.jumpHeight + 6, treeZ);
+      sun.target.updateMatrixWorld();
+      sun.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+    }
     walker.placeCamera(camera, world);
+    canopyFocus.value.copy(feet).y += 0.95;
+    student.group.visible = walker.showAvatar;
+    student.group.position.copy(feet);
+    student.group.rotation.y = walker.yaw;
+    student.animate(dt, walker.speed, walker.jumpHeight);
+    // A stationary avatar only needs occasional leaf and pedestrian
+    // shadow refreshes. Keep the runner, takeoff and landing in sync.
+    shadowAge += dt;
+    sun.shadow.needsUpdate = moved || walker.airborne || walker.speed > 0.02 || shadowAge >= 1 / 24;
+    if (sun.shadow.needsUpdate) shadowAge = 0;
+    if (!ready && !error) captureQuad(renderer, world);
+    people.cull(world.cull(camera));
+    renderer.render(scene, camera);
+    navigation.afterRender();
+    if (!ready && !error) {
+      ready = true;
+      loading.hidden = true;
+      Object.assign(window, { __campusReady: true });
+    }
+    if (!shot) requestAnimationFrame(frame);
   }
-  renderer.render(world.scene, camera);
-  frames += 1;
-  if (frames === 4) {
-    (window as unknown as { __campusReady?: boolean }).__campusReady = true;
-  }
-  requestAnimationFrame(frame);
+  manager.onLoad = () => requestAnimationFrame(frame);
 }
-
-frame();
-
-function makeAvatar(): Group {
-  const group = new Group();
-  group.name = "walker";
-  const cloth = new MeshStandardMaterial({ color: new Color(0x3e4c5c), roughness: 0.8, metalness: 0 });
-  const body = new Mesh(new CylinderGeometry(0.28, 0.32, 1.15, 8), cloth);
-  body.position.y = 0.85;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  const head = new Mesh(new SphereGeometry(0.18, 8, 6), cloth);
-  head.position.y = 1.58;
-  head.castShadow = true;
-  group.add(body, head);
-  return group;
+try {
+  start();
+} catch (cause) {
+  failed();
+  console.error(cause);
 }

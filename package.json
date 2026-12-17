@@ -1,12 +1,14 @@
 {
-  "name": "anywhere-arcade",
+  "name": "cu-boulder-sim",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "offline": "npm run build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "check": "tsc --noEmit && node --experimental-strip-types src/worlds/boulder/main-campus/core/check.ts && node --experimental-strip-types src/worlds/boulder/main-campus/landscape/check.ts && node --experimental-strip-types src/worlds/boulder/main-campus/grounds/validate.ts && node --experimental-strip-types src/worlds/boulder/main-campus/umc-farrand/check.ts"
+    "check:browser": "node scripts/verify.cjs",
+    "check": "tsc --noEmit && node --experimental-strip-types --test src/motion.test.ts src/visibility.test.ts && node --experimental-strip-types src/worlds/boulder/main-campus/core/check.ts && node --experimental-strip-types src/worlds/boulder/main-campus/landscape/check.ts && node --experimental-strip-types src/worlds/boulder/main-campus/grounds/validate.ts && node --experimental-strip-types src/worlds/boulder/main-campus/umc-farrand/check.ts"
   },
   "dependencies": {
     "three": "^0.170.0"

@@ -1,0 +1,479 @@
+import { grassVisibility, type Volumes } from "./visibility.ts";
+import { eastSkyline, paintPerimeter, paintCrossing, perimeterRoads } from "./perimeter.ts";
+import { paintBridgeAprons } from "./varsitySite.ts";
+import { breezeTime, breezeVertex } from "./breeze.ts";
+import {
+  BufferGeometry,
+  DataTexture,
+  DoubleSide,
+  Float32BufferAttribute,
+  FloatType,
+  MeshLambertMaterial,
+  RedFormat,
+  CanvasTexture,
+  Mesh,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  RepeatWrapping,
+  SRGBColorSpace,
+  TextureLoader,
+  type Texture,
+  type Vector3,
+} from "three";
+import type { GeoCollection, LineProps, PlazaProps } from "./worlds/boulder/main-campus/grounds/types.ts";
+import { materialForSurface } from "./worlds/boulder/main-campus/grounds/materials.ts";
+import type { TreeInstance } from "./worlds/boulder/main-campus/landscape/types.ts";
+
+type Elevation = (x: number, z: number) => number;
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+// Sample at the centres of the USGS cells. Ease onto one level terrace at
+// the library so the complete stair width meets the ground at the same Y.
+export function continuousHeight(cellHeight: Elevation, cell: number): Elevation {
+  function interpolate(x: number, z: number) {
+    const x0 = (Math.floor(x / cell - 0.5) + 0.5) * cell;
+    const z0 = (Math.floor(z / cell - 0.5) + 0.5) * cell;
+    const u = (x - x0) / cell,
+      v = (z - z0) / cell;
+    const row = (sz: number) => cellHeight(x0, sz) * (1 - u) + cellHeight(x0 + cell, sz) * u;
+    return row(z0) * (1 - v) + row(z0 + cell) * v;
+  }
+  const level = interpolate(-36.5, -1);
+  const macky = interpolate(-163.46, -119.56);
+  const grade: Elevation = (x, z) => {
+    // Franklin Field shares its north edge with the practice facility.
+    // Keep the pitch level, step down two parking stories under the hall
+    // and rejoin the sampled hillside toward Stadium Drive and Folsom.
+    if (x > 441 && z < 60) {
+      const blend = ease(clamp((x - 441) / 27)) * ease(clamp((60 - z) / 20)) * ease(clamp((z + 261) / 47));
+      const grade = -11 - 6.4 * ease(clamp((-87 - z) / 117));
+      return grade + (interpolate(x, z) - grade) * (1 - blend);
+    }
+    if (x > -124 && x < 46 && z > -319 && z < -231) {
+      // Hold the Hillside Road frontage above the drop toward Boulder Creek.
+      const bench = ease(clamp(Math.min((x + 124) / 27, (46 - x) / 33, (-231 - z) / 23, (z + 319) / 43)));
+      const y = interpolate(x, z);
+      return y + (-8.6 - 0.019 * x - y) * bench;
+    }
+    const amount = ease(clamp(Math.max((Math.abs(x + 34) - 9) / 12, (Math.abs(z + 1) - 15) / 12)));
+    const auditorium = ease(clamp(Math.max((Math.abs(x + 163) - 35) / 13, (Math.abs(z + 120) - 7) / 15)));
+    const y = level + (interpolate(x, z) - level) * amount;
+    // Ease down toward Baker’s recessed south court on the same grade used by the walker.
+    const court = ease(clamp(Math.min((13.5 - Math.abs(x - 258.5)) / 5, (232 - z) / 8, (z - 211) / 6)));
+    return macky + (y - macky) * auditorium - 1.05 * court;
+  };
+
+  // Sample the exact triangles used by campusSurface and lawnBlades.
+  // On Baker’s recessed court the continuous grade alone can put a foot
+  // 30 cm below a triangle spanning the change of slope.
+  return (x, z) => {
+    if (x % 3 === 0 && z % 3 === 0) return grade(x, z);
+    const a = Math.floor(x / 3) * 3;
+    const b = Math.floor(z / 3) * 3;
+    const u = (x - a) / 3;
+    const v = (z - b) / 3;
+    const upper = u + v <= 1;
+    const y = upper ? grade(a, b) : grade(a + 3, b + 3);
+    return y + (grade(a + 3, b) - y) * (upper ? u : 1 - v) + (grade(a, b + 3) - y) * (upper ? v : 1 - u);
+  };
+}
+
+// Preserve 3 m vertex spacing and the existing USGS-aligned lattice.
+const left = -432,
+  top = -360,
+  span = 1008;
+
+/**
+ * Keep the local 3×3 average wherever the USGS-backed ground data reaches.
+ * Beyond Broadway some blocks have no samples even 96 metres away. Extend
+ * neighboring grades in simultaneous passes instead of dropping to y = 0.
+ */
+export function interpolateCells(samples: Map<string, number>, cell: number): Elevation {
+  const x0 = Math.floor(left / cell) - 2;
+  const z0 = Math.floor(top / cell) - 2;
+  const size = Math.ceil(span / cell) + 5;
+  const heights = new Float64Array(size * size).fill(NaN);
+  let holes: number[] = [];
+  for (let i = 0; i < heights.length; i++) {
+    const ix = x0 + (i % size);
+    const iz = z0 + Math.floor(i / size);
+    let sum = 0,
+      count = 0;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const sample = samples.get(`${ix + dx},${iz + dz}`);
+        if (sample === undefined) continue;
+        sum += sample;
+        count++;
+      }
+    }
+    if (count) heights[i] = sum / count;
+    else holes.push(i);
+  }
+  const previous = new Float64Array(heights.length);
+  while (holes.length) {
+    previous.set(heights);
+    const remaining: number[] = [];
+    for (const i of holes) {
+      let sum = 0,
+        count = 0;
+      const x = i % size;
+      for (let dx = Math.max(-x, -1); dx <= Math.min(size - 1 - x, 1); dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const sample = previous[i + dx + dz * size];
+          if (!Number.isFinite(sample)) continue;
+          sum += sample;
+          count++;
+        }
+      }
+      if (count) heights[i] = sum / count;
+      else remaining.push(i);
+    }
+    if (remaining.length === holes.length) throw new Error("No elevation samples on campus");
+    holes = remaining;
+  }
+  // Sparse north-edge cells alternate between bridge and ravine levels.
+  // Taper into a five-cell weighted average beyond Sewall and the Rec.
+  // Keep the surveyed core and the entrances below the bluff untouched.
+  previous.set(heights);
+  for (let row = 0; row < size && (row + z0 + 0.5) * cell < -216; row++) {
+    const blend = ease(clamp((-216 - (row + z0 + 0.5) * cell) / 29));
+    for (let col = 0; col < size; col++) {
+      let sum = 0,
+        weight = 0;
+      for (let z = Math.max(0, row - 2); z <= Math.min(size - 1, row + 2); z++) {
+        for (let x = Math.max(0, col - 2); x <= Math.min(size - 1, col + 2); x++) {
+          const w = (3 - Math.abs(z - row)) * (3 - Math.abs(x - col));
+          sum += previous[z * size + x] * w;
+          weight += w;
+        }
+      }
+      const i = row * size + col;
+      heights[i] += blend * (sum / weight - heights[i]);
+    }
+  }
+  const index = (v: number, origin: number) => Math.max(0, Math.min(size - 1, Math.floor(v / cell) - origin));
+  return (x, z) => heights[index(x, x0) + size * index(z, z0)];
+}
+
+/** Packed orthographic map. Red is path coverage, green is pavement
+ * reflectance, blue stores contact shadows, including under tree crowns. */
+export function groundsMap(
+  roads: GeoCollection<LineProps>,
+  plazas: GeoCollection<PlazaProps>,
+  mobile: boolean,
+  fields: number[][][],
+) {
+  const size = mobile ? 2048 : 4096;
+  const scale = size / span;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#0000ff";
+  ctx.fillRect(0, 0, size, size);
+  ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+  ctx.lineJoin = ctx.lineCap = "round";
+  function trace(line: number[][]) {
+    ctx.beginPath();
+    for (const [x, z] of line) ctx.lineTo(x, z);
+  }
+  function paint(surface: string, kind: string) {
+    const material = materialForSurface(surface, kind);
+    return "rgb(255," + parseInt(material.color.slice(3, 5), 16) + ",255)";
+  }
+  // A small green-channel offset marks the shorter, broadly striped
+  // field turf. Draw paths last so the field cannot cover paving.
+  for (const outline of fields) {
+    trace(outline);
+    ctx.fillStyle = "#0030ff";
+    ctx.fill();
+  }
+  paintPerimeter(ctx, trace);
+  // The perimeter includes full versions of several campus-clipped ways.
+  const extended = new Set(perimeterRoads.map(({ id }) => "way/" + id));
+  for (const { geometry, properties: p } of roads.features) {
+    if (p.tunnel || p.osm_id === "way/46198142" || p.footway === "crossing" || extended.has(p.osm_id))
+      continue;
+    trace(geometry.coordinates as number[][]);
+    ctx.lineWidth = p.width_m;
+    ctx.strokeStyle = paint(p.surface, p.class);
+    ctx.stroke();
+  }
+  for (const { geometry, properties: p } of plazas.features) {
+    trace((geometry.coordinates as number[][][])[0]);
+    ctx.fillStyle = paint(p.surface, p.class);
+    ctx.fill();
+  }
+  for (const { line, width, kind } of perimeterRoads) {
+    if (kind !== "crossing") continue;
+    trace(line);
+    paintCrossing(ctx, width);
+  }
+  for (const { geometry, properties: p } of roads.features) {
+    if (p.tunnel || p.footway !== "crossing" || extended.has(p.osm_id)) continue;
+    trace(geometry.coordinates as number[][]);
+    paintCrossing(ctx, p.width_m);
+  }
+  ctx.fillStyle = paint("concrete", "path");
+  paintBridgeAprons(ctx);
+  // Paved court between Cristol and the UMC.
+  ctx.fillRect(-89, 135, 45, 36);
+  ctx.fillRect(-43.1, -14.3, 16.2, 26.6);
+  // Short entrance apron between the mapped walk and Baker's south doors.
+  ctx.fillRect(256.35, 221.28, 4.3, 28.5);
+  ctx.fillRect(247, 221.5, 23, 10.5);
+  // Main entrance aprons at C4C and the Recreation Center.
+  ctx.fillRect(489, 437, 26, 12);
+  ctx.fillRect(87, -98.35, 27, 8.5);
+  // Extend the OSM walks through the Hellems aisle, across the Farrand
+  // court, and up to the south doors of Imig Music.
+  ctx.fillRect(-164, 149.65, 2.88, 26.5);
+  ctx.fillRect(-169.5, 146.5, 13.88, 5.6);
+  ctx.fillRect(396, 296.1, 31, 3.8);
+  ctx.fillRect(152, 338, 21, 7);
+  // Pave the ATLAS corner and the CASE lobby returns to meet the walks.
+  ctx.fillRect(89.1, 98.5, 10.4, 4.7);
+  ctx.fillRect(95.7, 101.6, 3.7, 8.1);
+  ctx.fillRect(37.1, 277.1, 10.6, 6.2);
+  ctx.fillRect(43.9, 252.8, 6.4, 5.1);
+  ctx.fillRect(-82.2, 238.6, 4.5, 4.5);
+  ctx.fillRect(-3, -179.3, 6, 10.6);
+  ctx.fillRect(-67, -204.58, 9, 4.15);
+  ctx.fillRect(306, 26, 62, 14);
+  ctx.fillRect(-180, -120, 35, 9);
+  // Follow the crosswalk axis up to the three portals of Macky.
+  ctx.fillRect(-165.3, -115, 5.5, 13);
+  ctx.fillRect(-85, 238, 39, 11.12);
+  ctx.fillRect(-64, 247, 4.5, 4.6);
+  const bitmap = ctx.getImageData(0, 0, size, size).data;
+  function onPaving(x: number, z: number) {
+    if (x < left || z < top || x >= left + span || z >= top + span) return false;
+    const i = Math.floor((z - top) * scale) * size + Math.floor((x - left) * scale);
+    return bitmap[4 * i] > 96;
+  }
+  function finish(trees: TreeInstance[], rings: { x: number; z: number }[][]) {
+    ctx.globalCompositeOperation = "multiply";
+    for (const { x, z, crown } of trees) {
+      if (x < left || z < top || x >= left + span || z >= top + span) continue;
+      const r = crown * 1.28;
+      const shadow = ctx.createRadialGradient(x, z, 0, x, z, r);
+      shadow.addColorStop(0, "#ffff38");
+      shadow.addColorStop(0.19, "#ffffa6");
+      shadow.addColorStop(1, "#ffffff");
+      ctx.fillStyle = shadow;
+      ctx.fillRect(x - r, z - r, 2 * r, 2 * r);
+    }
+    for (const ring of rings) {
+      trace(ring.map(({ x, z }) => [x, z]));
+      ctx.closePath();
+      for (const width of [4, 2, 0.8]) {
+        ctx.strokeStyle = "#ffffce";
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    }
+    const map = new CanvasTexture(canvas);
+    map.flipY = false;
+    map.anisotropy = 8;
+    return map;
+  }
+  return { onPaving, finish };
+}
+
+export function campusSurface(elevationAt: Elevation, mask: Texture, loader: TextureLoader) {
+  const grid = new PlaneGeometry(span, span, span / 3, span / 3);
+  grid.rotateX(-Math.PI / 2);
+  grid.translate(left + span / 2, 0, top + span / 2);
+  const points = grid.getAttribute("position");
+  // The eight outer rows are beyond even a fully extended camera plus
+  // its grass patch. Stretch only these rows into the haze, avoiding a
+  // visible cut at the east limit without another ground draw or grid.
+  const apron = [0, 3, 6, 12, 24, 60, 144, 360, 900];
+  const extend = (p: number) => {
+    const tail = span - 24;
+    if (p < 24) return 24 - apron[Math.round((24 - p) / 3)];
+    if (p > tail) return tail + apron[Math.round((p - tail) / 3)];
+    return p;
+  };
+  const uv = grid.getAttribute("uv");
+  for (let i = 0; i < points.count; i++) {
+    const x = extend(points.getX(i) - left),
+      z = extend(points.getZ(i) - top);
+    points.setXYZ(i, left + x, elevationAt(left + x, top + z), top + z);
+    uv.setXY(i, x / span, 1 - z / span);
+  }
+  grid.computeVertexNormals();
+  const tile = (id: string) => {
+    const texture = loader.load("./textures/" + id + ".webp");
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 8;
+    return texture;
+  };
+  const grass = tile("grass"),
+    paving = tile("paving");
+  const material = new MeshStandardMaterial({ map: mask, roughness: 0.96 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.grass = { value: grass };
+    shader.uniforms.paving = { value: paving };
+    shader.fragmentShader =
+      "uniform sampler2D grass, paving;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+      vec2 uv = vec2(vMapUv.x, 1.0-vMapUv.y);
+      vec2 p = uv * ${span}.0 + vec2(${left}.0,${top}.0);
+      vec3 m = texture2D(map,uv).rgb;
+      // Let the clipped map dissolve into the grass beyond the last survey row.
+      vec2 outside = abs(uv - .5);
+      m = mix(m,vec3(0.,0.,1.),smoothstep(.5,.508,max(outside.x,outside.y)));
+      // The mapped Colorado Avenue continues east across Folsom beyond
+      // the mask. Carry the asphalt through the distant scenery without
+      // enlarging the entire contact and path texture.
+      if (p.x > 567.) {
+        float avenue = abs(p.y-51.2)-7.1;
+        float folsom = abs(p.x-573.)-5.425;
+        float edgeRoad = min(avenue,folsom);
+        float blend = smoothstep(567.,576.,p.x)*(1.-smoothstep(730.,830.,p.x));
+        blend *= 1.-smoothstep(265.,357.,abs(p.y-51.2));
+        m = mix(m, vec3(1.,0.22,1.), blend*(1.-smoothstep(-.28,.28,edgeRoad)));
+      }
+      float edge = clamp(fwidth(m.r),0.045,0.45);
+      float paved = smoothstep(.48-edge,.48+edge,m.r);
+      vec3 closeup = texture2D(grass, p / 3.2).rgb;
+      vec3 broad = texture2D(grass, mat2(.8,-.6,.6,.8)*p / 22.).rgb;
+      // Subtle mowing bands across the quad. Use the two existing turf
+      // samples for warm, drier patches instead of repeating another tile.
+      float mow = 1.+.072*tanh(3.*sin(p.y*1.64+p.x*.12));
+      float field = smoothstep(.03,.18,m.g-m.r);
+      mow=mix(mow,.94+.095*tanh(5.*sin(p.x*.55)),field);
+      float lightness = dot(closeup,vec3(.9,2.7,.4)) * (.67 + 1.6 * broad.g);
+      float dry = smoothstep(.13,.36,broad.r*.68 + closeup.r*.32);
+      vec3 turf = mix(vec3(.091,.202,.039),vec3(.135,.223,.055),dry) * lightness * mow;
+      turf = mix(turf, vec3(.58,.61,.51), .85*smoothstep(.19,.72,m.g-m.r));
+      turf *= 1.-.34*smoothstep(.04,.45,m.r);
+      vec3 stone = texture2D(paving, p/5.).rgb;
+      float value = m.g/max(m.r,.01);
+      // Keep asphalt cooler and lighter than cast shadows. Fine aggregate
+      // breaks up the large stretches of road without another texture.
+      vec3 asphalt = vec3(.070,.075,.084) * (.73 + .74*stone.g + .72*closeup.g);
+      vec3 path = mix(asphalt, stone * (value*value*3.1), smoothstep(.29,.49,value));
+      diffuseColor.rgb *= mix(turf,path,paved)*m.b;
+    `,
+      );
+  };
+  const surface = new Mesh(grid, material);
+  surface.add(eastSkyline(elevationAt));
+  surface.name = "core-ground";
+  surface.receiveShadow = true;
+  return surface;
+}
+
+/** Keep one patch of cut grass around the viewer. The patch wraps in world
+ * space, with zero height at the seam so turning or walking never slides it.
+ * Sample the terrain triangles directly for the foot of each tuft. */
+export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, mobile: boolean) {
+  const points = surface.geometry.getAttribute("position");
+  const heights = new Float32Array(points.count);
+  for (let i = 0; i < points.count; i++) heights[i] = points.getY(i);
+  const size = surface.geometry.parameters.widthSegments + 1;
+  const elevation = new DataTexture(heights, size, size, RedFormat, FloatType);
+  elevation.needsUpdate = true;
+  const positions = [],
+    colors = [],
+    centers = [];
+  let seed = 734;
+  const random = () => (seed = Math.imul(48271, seed) >>> 0) / 4294967296;
+  const reach = 7;
+  const count = mobile ? 9000 : 20000;
+  for (let i = 0; i < count; i++) {
+    const x = random() * 2 * reach,
+      z = random() * 2 * reach;
+    const shade = 0.74 + random() * 0.7;
+    for (let j = 0; j < 3; j++) {
+      const a = random() * Math.PI * 2;
+      const dx = Math.sin(a),
+        dz = Math.cos(a);
+      const h = 0.026 + 0.052 * random();
+      const r = 0.006 + random() * 0.006;
+      positions.push(-dz * r, -0.009, dx * r, dz * r, -0.009, -dx * r, dx * h * 0.54, h, dz * h * 0.54);
+      for (const brightness of [0.44, 0.47, 1.53]) {
+        const k = brightness * shade;
+        colors.push(0.133 * k, 0.207 * k, 0.047 * k);
+        centers.push(x, z);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("center", new Float32BufferAttribute(centers, 2));
+  const blades = new MeshLambertMaterial({ side: DoubleSide, vertexColors: true });
+  blades.onBeforeCompile = (shader) => {
+    shader.uniforms.breezeTime = breezeTime;
+    shader.uniforms.heights = { value: elevation };
+    shader.uniforms.paths = { value: surface.material.map };
+    shader.vertexShader =
+      breezeVertex +
+      `
+      uniform sampler2D heights, paths;
+      attribute vec2 center;
+      float ground(vec2 coords) {
+        vec2 cell = coords * ${size - 1}.0;
+        ivec2 ij = ivec2(floor(cell));
+        vec2 f = fract(cell);
+        ivec2 side = f.x+f.y < 1. ? ivec2(0) : ivec2(1);
+        vec2 weights = side.x == 0 ? f : 1. - f.yx;
+        return texelFetch(heights,ij+side,0).r*(1.-weights.x-weights.y)
+          + texelFetch(heights,ij+ivec2(1,0),0).r*weights.x
+          + texelFetch(heights,ij+ivec2(0,1),0).r*weights.y;
+      }
+    ` +
+      shader.vertexShader
+        .replace("#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.,1.,0.);")
+        .replace(
+          "#include <begin_vertex>",
+          `
+        vec2 offset = mod(center-cameraPosition.xz+${reach}.0,${reach * 2}.0)-${reach}.0;
+        vec2 root = cameraPosition.xz+offset;
+        vec2 coords = (root-vec2(${left}.0,${top}.0))/${span}.0;
+        vec3 mask = texture2D(paths,coords).rgb;
+        float size = (1.-smoothstep(3.5,7.,length(offset)))*(1.-smoothstep(.22,.48,mask.r));
+        size *= 1.-.56*smoothstep(.03,.18,mask.g-mask.r);
+        vec3 transformed = vec3(root.x,ground(coords),root.y)+position*size;
+        // Only the tip bends. The seam fade, paving mask and roots stay put.
+        if (position.y > 0. && size > 0. && breezeTime > 0.) {
+          vec2 gust = campusBreeze(root);
+          float flex = position.y * size;
+          transformed.xz += gust * flex * .27;
+          transformed.y -= dot(gust, gust) * flex * .04;
+        }
+        vColor *= mask.b;
+      `,
+        );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_begin>",
+      "#include <normal_fragment_begin>\nnormal *= faceDirection;",
+    );
+  };
+  const mesh = new Mesh(geometry, blades);
+  mesh.name = "cut-grass";
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  const cull = grassVisibility(geometry, reach);
+  function update(view: Volumes, eye: Vector3) {
+    // All roots lie on triangles between these grid vertices, even on the bluff.
+    let low = Infinity,
+      high = -Infinity;
+    for (let z = Math.floor((eye.z - top - reach) / 3); z <= Math.ceil((eye.z - top + reach) / 3); z++) {
+      for (let x = Math.floor((eye.x - left - reach) / 3); x <= Math.ceil((eye.x - left + reach) / 3); x++) {
+        const y = heights[z * size + x];
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+    }
+    cull(view, eye, low, high);
+  }
+  return { mesh, update };
+}
