@@ -1,60 +1,6 @@
-import {
-  addWalls,
-  addBox,
-  addHip,
-  addDoors,
-  pushBay,
-  type Facade,
-  type Bucket,
-  type Pt,
-} from "./buildings.ts";
+import { addWalls, addDoors, elevation, roof, type Facade, type Pt } from "./facade.ts";
 
 // Companion halls along Farrand Field and the north side of Regent.
-// Local +u follows the outline. Local +d points into the courtyard.
-export function elevation(f: Facade, x: number, z: number, base: number, ax: number, az: number) {
-  const point = (u: number, h: number, d: number) => ({
-    x: x + ax * u + az * d,
-    y: base + h,
-    z: z + az * u - ax * d,
-  });
-  function course(
-    bucket: Bucket,
-    u: number,
-    h: number,
-    depth: number,
-    w: number,
-    height: number,
-    thick: number,
-  ) {
-    addBox(
-      bucket,
-      point(u - w / 2, h, depth - thick),
-      { x: w * ax, y: 0, z: w * az },
-      { x: 0, y: height, z: 0 },
-      { x: az * thick, y: 0, z: -ax * thick },
-    );
-  }
-  function light(u: number, h: number, w: number, height: number, d = 0) {
-    const bay = (list: Facade["glass"], depth: number, width: number, size: number, thickness: number) => {
-      const p = point(u, h + height / 2, d + depth);
-      pushBay(list, p.x, p.y, p.z, ax, az, -az, ax, width, size, thickness);
-    };
-    bay(f.recesses, 0.025, w + 0.22, height + 0.21, 0.16);
-    bay(f.glass, 0.116, w, height, 1);
-  }
-  return { point, course, light };
-}
-
-export function roof(f: Facade, x: number, z: number, w: number, d: number, h: number, rise: number) {
-  const ring = [
-    { x: x - w / 2, z: z - d / 2 },
-    { x: x + w / 2, z: z - d / 2 },
-    { x: x + w / 2, z: z + d / 2 },
-    { x: x - w / 2, z: z + d / 2 },
-  ];
-  addHip(f.tile, ring, h, rise, 0.64);
-}
-
 // The four wing ends are separate roofs. Filling a concave H-shaped ring
 // with one roof fan would cover the building's open courts.
 function twinWings(f: Facade, x: number, z: number, top: number, cheyenne: boolean) {

@@ -1,5 +1,4 @@
-import { addWalls, addBox, addDoors, type Bucket, type Facade } from "./buildings.ts";
-import { elevation, roof } from "./residences.ts";
+import { addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
 
 // Use the mapped shell shared by the map and walker. The short service
 // connection between JILA and Duane sits on an internal party wall.

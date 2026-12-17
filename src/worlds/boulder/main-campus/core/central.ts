@@ -8,7 +8,7 @@ import {
   pushBay,
   type Bucket,
   type Facade,
-} from "./buildings.ts";
+} from "./facade.ts";
 
 export function central(f: Facade): boolean {
   switch (f.building.name) {
