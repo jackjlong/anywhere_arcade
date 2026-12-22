@@ -73,7 +73,36 @@ async function slowLoad(browser, url, output) {
   }
 }
 
+// A frozen frame cannot rely on later animation updates to upload the
+// visible tree instances. The top-left canopy should obscure the blue sky.
+async function openingFrame(browser, url, output) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(url + "?shot=quad&inspect");
+    await playable(page);
+    const png = await page.screenshot({ path: path.join(output, "opening.png") });
+    const canopy = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = data;
+      await image.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(image, 0, 0, 300, 150, 0, 0, 300, 150);
+      const pixels = ctx.getImageData(0, 0, 300, 150).data;
+      let leaves = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 1] > pixels[i + 2] + 10) leaves++;
+      }
+      return leaves / (pixels.length / 4);
+    }, "data:image/png;base64," + png.toString("base64"));
+    console.log("Opening canopy fraction", canopy);
+    assert(canopy > 0.4, "Missing foreground canopy in the first campus frame");
+  } finally {
+    await page.close();
+  }
+}
+
 module.exports = async function recovery(browser, url, output, snapshot) {
+  await openingFrame(browser, url, output);
   for (const kind of ["style", "script", "webgl", "asset", "context"]) {
     const phone = kind === "context";
     const page = await browser.newPage(

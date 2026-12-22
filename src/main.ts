@@ -129,8 +129,14 @@ function start() {
     if (!startup.ready) captureQuad(renderer, world);
     people.cull(world.cull(camera));
     renderer.render(scene, camera);
+    if (!startup.ready) {
+      // The library reflection's shadow pass uploaded the unculled instance
+      // buffers. Draw once more with the player's visible subset before
+      // revealing the scene, including views that never animate (?shot).
+      renderer.render(scene, camera);
+      startup.reveal();
+    }
     navigation.afterRender();
-    if (!startup.ready) startup.reveal();
   }
 
   function frame() {

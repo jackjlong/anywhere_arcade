@@ -7,6 +7,8 @@ A missing script previously left the loading screen up indefinitely. A missing t
 - [Startup and controls](https://github.com/jackjlong/anywhere_arcade/commit/558ec4f) keep input disabled until the first frame. The screen reports image progress, offers a retry on slow loads and distinguishes missing resources from graphics problems. Retry starts a fresh walk.
 - [WebKit checks](https://github.com/jackjlong/anywhere_arcade/commit/e90aa80) verified recovery after a missing module, stylesheet or terrain image, unavailable WebGL 2 and a simulated graphics interruption with the offline map open. A delayed terrain download finished without a reload.
 
+The first frame also revealed missing foreground trees that returned on the next draw. The simulator now draws the scene a second time after the library reflection pass before revealing it. A frozen Norlin Quad view reproduces the problem without the fix and shows the canopy with it.
+
 See the [recovery screen](docs/recovery.jpg) and [verification procedure](docs/DEVELOPMENT.md#checking-startup-failures).
 
 ## December 16, 2026 · Walking guide
