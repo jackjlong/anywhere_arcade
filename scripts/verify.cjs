@@ -21,7 +21,10 @@ async function verify(browser, url, output) {
       }
     });
     page.setDefaultTimeout(60000);
-    await page.goto(location + "?inspect");
+    await navigate(page, location);
+  };
+  const navigate = async (page, location, shot) => {
+    await page.goto(location + "?inspect" + (shot ? "&shot=" + shot : ""));
     await page.waitForFunction(
       () =>
         window.__campusReady || document.querySelector("#loading")?.dataset.failure,
@@ -30,6 +33,11 @@ async function verify(browser, url, output) {
     );
     assert(await page.evaluate(() => window.__campusReady), errors.join("\n"));
   };
+  if (process.env.BENCHMARK) {
+    await require("./benchmark.cjs")(browser, pathToFileURL(path.resolve(snapshot)).href, output, ready, navigate);
+    assert.deepEqual(errors, []);
+    return;
+  }
   const save = (p, name) => p.screenshot({ path: path.join(output, name + ".jpg"), quality: 95 });
   const state = (p) => p.evaluate(() => window.campusSnapshot());
   async function visit(page, x, z, yaw, pitch = 0.06) {
