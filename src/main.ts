@@ -69,6 +69,7 @@ function start() {
   if (new URLSearchParams(location.search).has("inspect")) {
     Object.assign(window, {
       campusVisit: walker.teleport,
+      campusGround: () => ({ rings: world.rings, trunks: world.trunks, walks: world.walks }),
       campusSnapshot: () => ({
         headNdc: walker.position
           .clone()

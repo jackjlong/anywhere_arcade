@@ -47,6 +47,15 @@ async function verify(browser, url, output) {
     assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify(pose));
     return pose;
   }
+  if(process.env.CROSS_CAMPUS){
+    const page=await browser.newPage();
+    await ready(page,pathToFileURL(path.resolve(snapshot)).href);
+    const ground=await page.evaluate(()=>window.campusGround());
+    await page.close();
+    const {trial}=await import("./cross-campus.mjs");
+    fs.writeFileSync(path.join(output,"walk.json"),JSON.stringify(trial(ground),null,2));
+    assert.deepEqual(errors,[]);return;
+  }
   if(process.env.DISTRICTS){
     for(const portrait of [false,true]){
       const page=await browser.newPage({viewport:portrait?{width:390,height:844}:{width:1440,height:900},deviceScaleFactor:portrait?2:1,hasTouch:portrait,reducedMotion:"reduce"});
@@ -669,6 +678,9 @@ async function verify(browser, url, output) {
       await save(page, id);
       console.log(id, await page.locator("#place").textContent());
     }
+    await page.click("#map");
+    // The last stop is in the northern research district. Return to the core map.
+    await page.locator("#stops button").first().click();
     await page.click("#map");
     const box = await page.locator("#plan").boundingBox();
     await page.mouse.click(
