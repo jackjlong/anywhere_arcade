@@ -17,6 +17,7 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
   TextureLoader,
+  Uint8BufferAttribute,
   type Texture,
   type Vector3,
 } from "three";
@@ -281,6 +282,15 @@ export function groundsMap(
   return { onPaving, finish };
 }
 
+// Ease the west lawn into the adjoining walks. Use world coordinates so
+// both the continuous turf and the moving patch of blades share the edge.
+const quadLawn = /* glsl */ `
+  float quadLawn(vec2 p) {
+    vec2 edge = smoothstep(vec2(69., 21.), vec2(83., 32.), abs(p - vec2(-120., -1.)));
+    return (1. - edge.x) * (1. - edge.y);
+  }
+`;
+
 export function campusSurface(elevationAt: Elevation, mask: Texture, loader: TextureLoader) {
   const grid = new PlaneGeometry(span, span, span / 3, span / 3);
   grid.rotateX(-Math.PI / 2);
@@ -318,7 +328,7 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
     shader.uniforms.grass = { value: grass };
     shader.uniforms.paving = { value: paving };
     shader.fragmentShader =
-      "uniform sampler2D grass, paving;\n" +
+      quadLawn + "uniform sampler2D grass, paving;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -351,6 +361,12 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
       float lightness = dot(closeup,vec3(.9,2.7,.4)) * (.67 + 1.6 * broad.g);
       float dry = smoothstep(.13,.36,broad.r*.68 + closeup.r*.32);
       vec3 turf = mix(vec3(.091,.202,.039),vec3(.135,.223,.055),dry) * lightness * mow;
+      // The library lawn has a close cut. Broader passes across the
+      // approach and softer highlights keep the 3.2 m tile from sparkling.
+      float quad = quadLawn(p);
+      float cut = 1. + .095 * tanh(2.6 * sin(p.x * .96 + p.y * .19 + broad.g * .48));
+      vec3 lawn = mix(vec3(.067,.159,.033), vec3(.131,.209,.049), dry);
+      turf = mix(turf, lawn * (.39 + .54 * lightness) * cut, quad);
       turf = mix(turf, vec3(.58,.61,.51), .85*smoothstep(.19,.72,m.g-m.r));
       turf *= 1.-.34*smoothstep(.04,.45,m.r);
       vec3 stone = texture2D(paving, p/5.).rgb;
@@ -400,14 +416,16 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
       positions.push(-dz * r, -0.009, dx * r, dz * r, -0.009, -dx * r, dx * h * 0.54, h, dz * h * 0.54);
       for (const brightness of [0.44, 0.47, 1.53]) {
         const k = brightness * shade;
-        colors.push(0.133 * k, 0.207 * k, 0.047 * k);
+        // Linear colors fit in [0, 0.5]. Store at twice their value
+        // for precision, then restore the scale in the vertex shader.
+        colors.push(Math.round(0.133 * k * 510), Math.round(0.207 * k * 510), Math.round(0.047 * k * 510));
         centers.push(x, z);
       }
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("color", new Uint8BufferAttribute(colors, 3, true));
   geometry.setAttribute("center", new Float32BufferAttribute(centers, 2));
   const blades = new MeshLambertMaterial({ side: DoubleSide, vertexColors: true });
   blades.onBeforeCompile = (shader) => {
@@ -416,9 +434,11 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
     shader.uniforms.paths = { value: surface.material.map };
     shader.vertexShader =
       breezeVertex +
+      quadLawn +
       `
       uniform sampler2D heights, paths;
       attribute vec2 center;
+      varying float lawnBounce;
       float ground(vec2 coords) {
         vec2 cell = coords * ${size - 1}.0;
         ivec2 ij = ivec2(floor(cell));
@@ -441,7 +461,16 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
         vec3 mask = texture2D(paths,coords).rgb;
         float size = (1.-smoothstep(3.5,7.,length(offset)))*(1.-smoothstep(.22,.48,mask.r));
         size *= 1.-.56*smoothstep(.03,.18,mask.g-mask.r);
-        vec3 transformed = vec3(root.x,ground(coords),root.y)+position*size;
+        // Bend neighboring tips toward the same side and spread the
+        // three blades of a tuft. Keep the maximum extent under 12 cm.
+        float quad = quadLawn(root);
+        vec3 blade = position;
+        blade.xz *= 1. + .4 * quad;
+        if (position.y > 0.) {
+          blade.y *= 1. + .32 * quad;
+          blade.xz += vec2(.38, .15) * position.y * quad;
+        }
+        vec3 transformed = vec3(root.x,ground(coords),root.y)+blade*size;
         // Only the tip bends. The seam fade, paving mask and roots stay put.
         if (position.y > 0. && size > 0. && breezeTime > 0.) {
           vec2 gust = campusBreeze(root);
@@ -449,13 +478,21 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
           transformed.xz += gust * flex * .27;
           transformed.y -= dot(gust, gust) * flex * .04;
         }
-        vColor *= mask.b;
+        vec3 tip = vec3(.24,.334,.086);
+        vec3 base = vec3(.091,.162,.036);
+        vColor = mix(.5 * vColor, position.y > 0. ? tip : base, .68 * quad) * mask.b;
+        lawnBounce = .14 * quad;
       `,
         );
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <normal_fragment_begin>",
-      "#include <normal_fragment_begin>\nnormal *= faceDirection;",
-    );
+    // Match the indirect light on the underlying turf in canopy shade.
+    shader.fragmentShader =
+      "varying float lawnBounce;\n" +
+      shader.fragmentShader
+        .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal *= faceDirection;")
+        .replace(
+          "#include <opaque_fragment>",
+          "outgoingLight += diffuseColor.rgb * lawnBounce;\n#include <opaque_fragment>",
+        );
   };
   const mesh = new Mesh(geometry, blades);
   mesh.name = "cut-grass";

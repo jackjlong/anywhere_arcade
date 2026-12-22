@@ -12,6 +12,7 @@ import {
   InstancedBufferAttribute,
   Matrix4,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Sphere,
@@ -26,6 +27,7 @@ import {
   dynamicVisibility,
   instanceVisibility,
 } from "./visibility.ts";
+import { lawnBlades } from "./terrain.ts";
 import { waterLevel } from "./varsitySite.ts";
 
 function setup() {
@@ -339,4 +341,24 @@ test("wrapped grass retains every blade in view across grid seams, slopes and tu
     }
   }
   assert(saved);
+});
+
+test("mobile turf retains three tapered blades per root with packed, unclipped colors", () => {
+  const plane = new Mesh(new PlaneGeometry(6, 6, 2, 2), new MeshStandardMaterial());
+  const { geometry } = lawnBlades(plane, true).mesh;
+  const color = geometry.getAttribute("color");
+  const center = geometry.getAttribute("center");
+  const position = geometry.getAttribute("position");
+  assert.equal(position.count, 9000 * 9);
+  assert.equal(color.count, position.count);
+  assert(color.normalized && color.array instanceof Uint8Array);
+  assert.equal(color.array.byteLength, position.count * 3);
+  for (let i = 0; i < position.count; i += 3) {
+    const root = i - (i % 9);
+    assert.equal(center.getX(i), center.getX(root));
+    assert.equal(center.getY(i), center.getY(root));
+    assert(position.getY(i) < 0 && position.getY(i + 2) > 0);
+    const green = color.getY(i + 2) * 0.5;
+    assert(green > color.getY(i) * 0.5 && green >= 0.23 && green <= 0.46);
+  }
 });
