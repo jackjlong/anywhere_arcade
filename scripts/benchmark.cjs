@@ -115,14 +115,17 @@ module.exports = async function benchmark(browser, url, output, ready, navigate)
         const canvas = document.querySelector("#view");
         return {
           viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
-          canvas: [canvas.width, canvas.height], touch: navigator.maxTouchPoints > 0,
+          canvas: [canvas.width, canvas.height], maxTouchPoints: navigator.maxTouchPoints,
+          coarsePointer: matchMedia("(pointer: coarse)").matches,
         };
       });
       assert.deepEqual(profile.viewport, [width, height]);
       assert.equal(profile.dpr, dpr);
+      assert.equal(profile.coarsePointer, phone);
       results.profiles[name] = profile;
       if (phone) await page.tap("#walk");
       else await page.click("#walk");
+      assert.equal(await page.isVisible("#jump"), phone);
       await save("controls");
       await page.waitForSelector("#dragHint", { state: "hidden" });
       profile.trials = [];
