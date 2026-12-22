@@ -43,7 +43,7 @@ export function buildFacadeBatches(elevationAt: Facade["elevationAt"]): FacadeBa
     trim: new Bucket(),
     doors: new Bucket(),
   };
-  const batches: FacadeBatches = { ...materials, glass: [], recesses: [], frames: [], columns: [] };
+  const batches: FacadeBatches = { ...materials, glass: [], recesses: [], frames: [] };
   const buckets = Object.values(materials);
   for (const building of coreBuildings) {
     // Standalone landmarks already provide their own walls and windows.

@@ -6,6 +6,8 @@ import { Bucket } from "./facade.ts";
 import { buildFacadeBatches } from "./buildings.ts";
 import perimeter from "../../../../../data/processed/boulder/main-campus/core/perimeter.json" with { type: "json" };
 import { sites, districtWalls, surfaces } from "../../../../districts.ts";
+import { oldMainDetails } from "../../../../oldMain.ts";
+import { advance } from "../../../../motion.ts";
 import { continuousHeight, interpolateCells } from "../../../../terrain.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -160,6 +162,33 @@ for (const bays of [batches.glass, batches.frames, batches.recesses]) {
   if (!bays.length || bays.some((bay) => !Object.values(bay).every(Number.isFinite)))
     errors.push("invalid facade instances");
 }
+// Walk both Old Main stairs to the mapped thresholds, check a sideways
+// approach into each handrail and return along the same centerline.
+const hall = all.find((b) => b.role === "old-main")!;
+const ground = (_x: number, z: number) => 2 + z * 0.025;
+const stairs = oldMainDetails(ground);
+const grade = stairs.walk(ground);
+const site = { rings: [...stairs.rings, hall.ring.map(([x, z]) => ({ x, z }))], nearTrunks: [] };
+for (const door of hall.entrances) {
+  const side = door.z < -60 ? -1 : 1;
+  const walker = { x: door.x, z: door.z + side * 6 };
+  let previous = grade(walker.x, walker.z);
+  for (let i = 0; i < 60; i++) {
+    const v = { x: 0, z: -side };
+    advance(walker, { ...v }, v, 0.1, site);
+    const current = grade(walker.x, walker.z);
+    if (!Number.isFinite(current) || Math.abs(current - previous) > 0.14) errors.push("Old Main stair gap");
+    previous = current;
+  }
+  if (Math.abs(walker.z - door.z) > 0.55 || previous < ground(door.x, door.z) + 1)
+    errors.push("Old Main door unreachable");
+  const lateral = { ...walker };
+  advance(lateral, { x: 1, z: 0 }, { x: 1, z: 0 }, 3, site);
+  if (lateral.x - door.x > 1.5) errors.push("Old Main rail crossed");
+  advance(walker, { x: 0, z: side }, { x: 0, z: side }, 6, site);
+  if (grade(walker.x, walker.z) !== ground(walker.x, walker.z)) errors.push("Old Main stair exit blocked");
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);

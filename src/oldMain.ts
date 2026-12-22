@@ -3,7 +3,6 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -14,17 +13,18 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import { coreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
+import { coreBuildings } from "./worlds/boulder/main-campus/core/footprints.ts";
 
 /**
- * Old Main, matched to the existing hip, porch and tower. The Gothic caps,
+ * Old Main, seen from the south quad and Macky Drive. The Gothic caps,
  * louvres and slate crest follow CU Alumni's 2023 Old Main Renovation photo.
  * Heights and bay proportions are visual estimates.
  */
 export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
   const group = new Group();
   group.name = "old-main-details";
-  const ring = coreBuildings.find((b) => b.role === "old-main")!.ring;
+  const core = coreBuildings.find((b) => b.role === "old-main")!;
+  const ring = core.ring;
   group.position.y = Math.min(...ring.map(([x, z]) => elevationAt(x, z)));
   const brick = 0x9e4431,
     darkBrick = 0x84372a,
@@ -39,7 +39,17 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
   const angles = new Quaternion();
   const up = new Vector3(0, 1, 0);
   const normal = new Vector3(0, 0, 1);
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, tilt = 0, yaw = 0) {
+  function box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    tilt = 0,
+    yaw = 0,
+  ) {
     angles.setFromAxisAngle(up, yaw).multiply(new Quaternion().setFromAxisAngle(normal, tilt));
     const transform = new Matrix4().compose(new Vector3(x, y, z), angles, new Vector3(w, h, d));
     boxes.push({ transform, color });
@@ -105,62 +115,63 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
     bar(0, spring + r * 0.36, 0.098, 0.045, r * 0.73, 0.048, iron);
   }
 
-  // Slate skin offset above the original hip, retaining all surveyed jogs.
-  const cx = -212.65214,
-    cz = -59.4358;
-  const inset = Math.min(...ring.map(([x, z]) => Math.hypot(x - cx, z - cz))) * 0.45;
+  // Slate hip following the mapped wall returns.
+  const roofX = -212.65214,
+    roofZ = -59.4358;
+  const inset = Math.min(...ring.map(([x, z]) => Math.hypot(x - roofX, z - roofZ))) * 0.45;
   const roof = [...ring].reverse().map(([x, z]) => {
-    const len = Math.hypot(x - cx, z - cz),
-      nx = (x - cx) / len,
-      nz = (z - cz) / len;
+    const len = Math.hypot(x - roofX, z - roofZ),
+      nx = (x - roofX) / len,
+      nz = (z - roofZ) / len;
     return {
-      low: [x + nx * 0.81, 11.054, z + nz * 0.81] as Pt,
-      high: [x - nx * inset, 14.89, z - nz * inset] as Pt,
+      low: [x + nx * 0.81, 13.525, z + nz * 0.81] as Pt,
+      high: [x - nx * inset, 15.88, z - nz * inset] as Pt,
     };
   });
   for (let i = 0; i < roof.length; i++) {
     const a = roof[i],
       b = roof[(i + 1) % roof.length];
     face(a.low, b.low, b.high, a.high, slate);
-    face(a.high, b.high, [cx, 14.9, cz], [cx, 14.9, cz], slate);
+    face(a.high, b.high, [roofX, 15.88, roofZ], [roofX, 15.88, roofZ], slate);
   }
 
-  // Trace the surveyed south walls at the original bay centers. Add the third
-  // storey, sandstone hood moulds, muntins and the corbels below the eaves.
-  for (const i of [1, 4, 5, 6, 7, 8, 9, 11, 12, 14, 0]) {
+  // CU's northeast and southeast views show paired hoods under a corbel
+  // course, with elongated chapel windows on the east half of the south wall.
+  const bays: [number, number[]][] = [
+    [0, [0.16, 0.26, 0.46, 0.56, 0.76, 0.86]],
+    [1, [0.16, 0.27, 0.61, 0.72]],
+    [4, [0.33, 0.44, 0.71, 0.82]],
+    [5, [0.5]],
+    [6, [0.37, 0.63]],
+    [7, [0.5]],
+    [8, [0.36, 0.64]],
+    [9, [0.5]],
+    [11, [0.29, 0.46]],
+    [12, [0.53, 0.7]],
+    [14, [0.39, 0.59]],
+  ];
+  for (const [i, fractions] of bays) {
     const [x, z] = ring[i],
       [x1, z1] = ring[(i + 1) % ring.length];
     const dx = x1 - x,
       dz = z1 - z,
       len = Math.hypot(dx, dz);
     const yaw = Math.atan2(-dz, dx);
-    const wide = Math.abs(dx) < Math.abs(dz) * 0.55 && len > 8;
-    const gap = wide ? 3.4 : 2.9;
-    const count = Math.max(1, Math.round((len - gap) / (wide ? 4.55 : 3.7)));
-    for (let bay = 0; bay < count; bay++) {
-      const t = (gap / 2 + ((bay + 0.5) * (len - gap)) / count) / len;
-      if (wide) {
-        for (const sill of [1.13, 4.68, 7.91])
-          gothic(
-            x + t * dx - (0.486 * dz) / len,
-            sill,
-            z + t * dz + (0.486 * dx) / len,
-            1.91,
-            sill > 7 ? 2.35 : 3.17,
-            false,
-            yaw,
-          );
-        continue;
+    for (const t of fractions) {
+      const u = x + t * dx - (0.068 * dz) / len;
+      const v = z + t * dz + (0.068 * dx) / len;
+      if (i >= 4 && i <= 6) {
+        gothic(u, 2.52, v, 1.11, 5.59, false, yaw);
+      } else {
+        for (const sill of [2.54, 6.14]) gothic(u, sill, v, 1.03, 2.52, false, yaw);
       }
-      for (const sill of [1.09, 4.49, 7.82]) {
-        gothic(x + t * dx - (0.215 * dz) / len, sill, z + t * dz + (0.215 * dx) / len, 1.23, 2.43, false, yaw);
-      }
+      gothic(u, 9.49, v, 1.03, 2.79, false, yaw);
     }
     for (let j = 0.29; j < len; j += 0.56) {
       box(
-        x + (j * dx) / len - (0.11 * dz) / len,
-        10.16,
-        z + (j * dz) / len + (0.11 * dx) / len,
+        x + (j * dx - 0.11 * dz) / len,
+        12.63,
+        z + (j * dz + 0.11 * dx) / len,
         0.29,
         0.41,
         0.25,
@@ -169,81 +180,190 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
         yaw,
       );
     }
-    box(x + dx / 2 - (0.09 * dz) / len, 0.81, z + dz / 2 + (0.09 * dx) / len, len, 0.18, 0.25, stone, 0, yaw);
+    box(x + dx / 2 - (0.09 * dz) / len, 1.84, z + dz / 2 + (0.09 * dx) / len, len, 0.18, 0.25, stone, 0, yaw);
+  }
+  for (const [x, z] of [
+    [-227, -54],
+    [-227, -65],
+    [-220, -65],
+    [-200, -52],
+    [-198, -55],
+    [-201, -64],
+  ]) {
+    box(x, 15.4, z, 0.7, 3.81, 0.78, brick);
+    box(x, 17.25, z, 0.86, 0.19, 0.94, stone);
   }
 
-  // Raised entrance bay above the retained portico and panelled blue doors.
-  const door = -213.15;
-  box(door, 9.53, -50.15, 5.5, 7.96, 6.35, darkBrick);
-  for (let row = 0; row < 61; row++) {
-    for (let col = 0; col < 19; col++) {
-      const hue = [0x9f4533, 0xad513c, 0xa44c36, 0x99402d][(row * 13 + col * 7 + row * col) % 4];
-      box(door - 2.73 + col * 0.295 + (row % 2) * 0.147, 5.72 + row * 0.128, -46.97, 0.286, 0.118, 0.082, hue);
+  // Each mapped entry has its own tower. CU's Sundance venues photo shows
+  // the short south cap behind the taller flag tower on the north side.
+  const doors = core.entrances;
+  const north = doors.find((d) => d.kind === "yes")!;
+  const south = doors.find((d) => d.kind === "main")!;
+  const northWidth = 5.66;
+  const cx = north.x,
+    cz = north.z + northWidth / 2;
+  const rings: { x: number; z: number }[][] = [];
+  const threshold = 1.98;
+  const flights = [north, south].map((entry) => {
+    const { x, z } = entry;
+    const isSouth = entry === south;
+    const side = isSouth ? 1 : -1;
+    const count = isSouth ? 7 : 11;
+    const landing = 1.24;
+    const tread = 0.34;
+    const length = landing + count * tread;
+    const foot = elevationAt(x, z + side * length) - group.position.y;
+    const rise = (threshold - foot) / count;
+    const half = isSouth ? 1.38 : 1.85;
+    const wall = (d: number) => z + side * d;
+    const yaw = isSouth ? 0 : Math.PI;
+    const width = isSouth ? 3.34 : northWidth;
+    const shaftZ = z - (side * width) / 2;
+    const top = isSouth ? 18.27 : 19.6;
+    const tile = 0x514843;
+    const blue = 0x394d62;
+    // The buttresses return to the lower wall on both sides of the entry.
+    box(x, 7.17, shaftZ, width, 14.5, width + 0.16, brick);
+    if (!isSouth) {
+      // Capped brick teeth at the transition from the square entry to the drum.
+      for (let k = -2; k <= 2; k++) {
+        box(x + k * 0.88, 14.35, wall(0.11), 0.44, 0.73, 0.3, brick);
+        box(x + k * 0.88, 14.75, wall(0.11), 0.48, 0.09, 0.34, stone);
+      }
     }
-  }
-  for (const s of [-1, 1]) {
-    const x = door + 2.69 * s;
-    box(x, 9.69, -46.86, 0.46, 8.22, 0.58, brick);
-    for (const y of [6.23, 9.23, 12.25, 13.83]) box(x, y, -46.86, 0.56, 0.14, 0.71, stone);
-    for (const sill of [6.28, 9.42]) gothic(door + s * 0.906, sill, -46.9, 1.13, 2.67);
-    box(door + s * 0.543, 1.72, -48.21, 1.064, 2.68, 0.135, 0x374a5b);
-    box(door + s * 1.21, 1.706, -48.22, 0.25, 2.83, 0.38, stone);
-    for (const y of [0.89, 2.14]) {
-      box(door + s * 0.533, y, -48.128, 0.831, y < 1 ? 0.64 : 1.57, 0.053, 0x253443);
-      box(door + s * 0.533, y, -48.09, 0.751, y < 1 ? 0.54 : 1.47, 0.041, y < 1 ? slate : glass);
+    for (const s of [-1, 1]) {
+      const edge = x + s * (width / 2 - 0.16);
+      box(edge, 7.27, wall(0.07), 0.42, 14.53, 0.37, darkBrick);
+      for (const y of [1.94, 6.06, 9.54, 14.57]) box(edge, y, wall(0.08), 0.54, 0.13, 0.52, stone);
+      for (const y of [6.12, 9.65]) {
+        if (isSouth && s === 1) continue;
+        gothic(
+          x + (isSouth ? 0 : s * 0.89),
+          y,
+          wall(0.15),
+          isSouth ? 1.02 : 0.92,
+          y > 9 ? 3.09 : 2.63,
+          false,
+          yaw,
+        );
+      }
     }
-    box(door + s * 0.121, 1.43, -48.035, 0.054, 0.334, 0.046, 0xc49f63);
-    box(door + s * 0.625, 3.53, -48.23, 1.643, 0.29, 0.38, stone, -s * 0.635);
-    face([door, 3.06, -48.15], [door + 1.13 * s, 3.06, -48.15], [door, 3.95, -48.15], [door, 3.95, -48.15], frame);
-    for (const off of [1.65, 4.95]) {
-      box(door + s * off, 4.61, -45.95, 0.871, 0.275, 0.871, stone);
+    // North door has paired pointed blue leaves. South has a single
+    // rectangular light over a recessed foot panel.
+    if (!isSouth) gothic(x, threshold, wall(0.16), 1.9, 3.44, false, yaw);
+    const leaves = isSouth ? 1 : 2;
+    for (let j = 0; j < leaves; j++) {
+      const u = x + (j - (leaves - 1) / 2) * 0.953;
+      box(u, threshold + 1.36, wall(0.283), 0.935, 2.72, 0.102, blue);
+      box(u, threshold + 0.42, wall(0.34), 0.74, 0.53, 0.027, frame);
+      box(u, threshold + 0.42, wall(0.36), 0.64, 0.44, 0.027, blue);
+      box(u, threshold + 1.77, wall(0.35), 0.753, 1.65, 0.056, isSouth ? frame : slate);
+      box(u + (j ? -0.36 : 0.36), threshold + 0.94, wall(0.43), 0.054, 0.34, 0.066, 0xc49f63);
     }
-    box(door + s * 9, 14.85, -57, 0.88, 3.06, 1.27, brick);
-    box(door + s * 9, 16.39, -57, 1.065, 0.18, 1.448, stone);
-  }
-  for (let i = -3; i <= 3; i++) {
-    box(door + i * 0.735, 13.58, -46.975, 0.424, 0.57, 0.381, brick);
-    box(door + i * 0.735, 13.866, -46.975, 0.507, 0.1, 0.42, stone);
-  }
-  box(door, 5.63, -46.83, 12.79, 0.207, 3.727, slate);
-  for (let i = -17; i <= 17; i++) box(door + i * 0.349, 5.4, -45.446, 0.181, 0.185, 0.17, stone);
-
-  // Wrap the existing square tower and pyramid in an octagonal slate mansard.
-  for (let side = 0; side < 4; side++) {
-    const a = (side * Math.PI) / 2;
-    gothic(cx + Math.sin(a) * 3.22, 15.96, cz + Math.cos(a) * 3.22, 1.29, 2.67, true, a);
-  }
-  function octagon(top: number, bottom: number, y: number, height: number, color: number) {
-    const geometry = new CylinderGeometry(top, bottom, height, 8, 1, false, Math.PI / 8);
-    const mesh = new Mesh(geometry, new MeshStandardMaterial({ color, roughness: 0.82 }));
-    mesh.position.set(cx, y, cz);
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  octagon(3.13, 5.09, 21.998, 4.82, slate);
-  octagon(3.22, 3.22, 24.47, 0.19, stone);
-  octagon(5.17, 5.17, 19.57, 0.19, iron);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4,
-      sn = Math.sin(a),
-      cs = Math.cos(a);
-    if (i % 2 === 0) {
-      box(cx + sn * 3.91, 21.45, cz + cs * 3.91, 0.829, 1.596, 0.838, slate, 0, a);
-      gothic(cx + sn * 4.31, 20.7, cz + cs * 4.31, 0.69, 1.69, true, a);
+    if (isSouth) box(x, threshold + 2.81, wall(0.25), 1.41, 0.18, 0.36, stone);
+    box(x, threshold / 2, wall(landing / 2), half * 2, threshold, landing, stone);
+    for (let i = 0; i < count; i++) {
+      const y = threshold - i * rise;
+      const v = wall(landing + (i + 0.5) * tread);
+      box(x, y / 2 - 0.14, v, half * 2, y + 0.16, tread, 0xb7987b);
+      box(x, y - 0.031, v, half * 2, 0.062, tread, stone);
     }
-    for (let j = -3; j <= 3; j++) {
-      const leg = j * 0.374;
+    for (const s of [-1, 1]) {
+      const u = x + s * half;
+      const middle = wall(landing + (count * tread) / 2);
+      const slope = Math.atan2(rise, tread);
+      box(u, threshold + 0.87, wall(landing / 2), 0.067, 0.067, landing, iron);
       box(
-        cx + sn * 2.854 + cs * leg,
+        u,
+        threshold + 0.87 - (count * rise) / 2,
+        middle,
+        count * Math.hypot(tread, rise),
+        0.067,
+        0.067,
+        iron,
+        -slope,
+        (-side * Math.PI) / 2,
+      );
+      for (const d of [0.16, landing, length - 0.12]) {
+        const y = threshold - (Math.max(0, d - landing) * rise) / tread;
+        box(u, y + 0.395, wall(d), 0.06, 0.96, 0.06, iron);
+      }
+      rings.push([
+        { x: u - 0.06, z: wall(-0.1) },
+        { x: u + 0.06, z: wall(-0.1) },
+        { x: u + 0.06, z: wall(length) },
+        { x: u - 0.06, z: wall(length) },
+      ]);
+    }
+
+    // Faceted brick drums, louvres and the flared lower lip of each roof.
+    // Keep the faces in the same mesh as the roof and the cast-iron crest.
+    const radius = width * 0.56;
+    function course(bottom: number, high: number, r0: number, r1: number, tint: number) {
+      const pt = (i: number, r: number, y: number): Pt => {
+        const a = ((i + 0.5) * Math.PI) / 4;
+        return [x + r * Math.sin(a), y, shaftZ + r * Math.cos(a)];
+      };
+      for (let i = 0; i < 8; i++)
+        face(pt(i, r0, bottom), pt(i + 1, r0, bottom), pt(i + 1, r1, high), pt(i, r1, high), tint);
+    }
+    course(13.9, top, radius, radius, brick);
+    course(top - 0.22, top, radius, radius * 1.13, stone);
+    const crown = isSouth ? 19.48 : 24.38;
+    course(top, top + 0.4, radius * 1.13, radius, tile);
+    course(top + 0.4, crown, radius, radius * 0.78, slate);
+    course(crown, crown + 0.16, radius * 0.81, radius * 0.81, stone);
+    course(crown + 0.16, crown + 0.16, radius * 0.81, 0, slate);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const sn = Math.sin(a),
+        cs = Math.cos(a);
+      if (!isSouth && i % 2) continue;
+      const dist = radius * 0.94;
+      gothic(x + sn * dist, 15.22, shaftZ + cs * dist, isSouth ? 0.63 : 0.91, isSouth ? 2.34 : 3.44, true, a);
+      if (isSouth) continue;
+      box(x + sn * 2.58, 21.46, shaftZ + cs * 2.58, 0.84, 1.54, 0.71, slate, 0, a);
+      gothic(x + sn * 2.92, 20.71, shaftZ + cs * 2.92, 0.69, 1.69, true, a);
+    }
+    return { x, z, side, half, length, landing, rise, tread };
+  });
+
+  function walk(base: typeof elevationAt) {
+    return (x: number, z: number) => {
+      const ground = base(x, z);
+      if (Math.abs(x - cx) > 2.2 || z < north.z - 5.3 || z > south.z + 4) return ground;
+      for (const f of flights) {
+        const run = (z - f.z) * f.side;
+        if (Math.abs(x - f.x) > f.half || run < 0 || run > f.length + f.tread / 2) continue;
+        // Interpolate between tread centers. Ease the final half-tread
+        // into the local grass or pavement, including the cross slope.
+        const step = Math.max(0, (run - f.landing) / f.tread - 0.5);
+        const height = group.position.y + threshold - step * f.rise;
+        const weight = Math.min(1, 0.5 + (f.length - run) / f.tread);
+        return ground + weight * Math.max(0, height - ground);
+      }
+      return ground;
+    };
+  }
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const sn = Math.sin(a),
+      cs = Math.cos(a);
+    const r = 2.28;
+    for (let j = -3; j <= 3; j++) {
+      const leg = j * 0.31;
+      box(
+        cx + sn * r + cs * leg,
         24.94,
-        cz + cs * 2.854 - sn * leg,
+        cz + cs * r - sn * leg,
         0.037,
         Math.abs(j) === 3 ? 1.213 : 0.788,
         0.04,
         iron,
       );
     }
-    box(cx + sn * 2.854, 25.279, cz + cs * 2.854, 2.374, 0.056, 0.056, iron, 0, a);
+    box(cx + sn * r, 25.279, cz + cs * r, 1.92, 0.056, 0.056, iron, 0, a);
   }
   box(cx, 27.663, cz, 0.084, 6.5, 0.084, stone);
   box(cx, 30.954, cz, 0.166, 0.163, 0.166, 0xc1923a);
@@ -274,20 +394,24 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
         Math.PI / 4,
       );
     }
-  const forms = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.75 }), boxes.length);
+  const forms = new InstancedMesh(
+    new BoxGeometry(),
+    new MeshStandardMaterial({ roughness: 0.75 }),
+    boxes.length,
+  );
   boxes.forEach(({ transform, color }, i) => {
     forms.setMatrixAt(i, transform);
     forms.setColorAt(i, new Color(color));
   });
   const panels = new BufferGeometry();
-  panels.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  const vertices = new Float32BufferAttribute(positions, 3);
+  panels.setAttribute("position", vertices);
   panels.setAttribute("color", new Float32BufferAttribute(colors, 3));
   panels.computeVertexNormals();
   const surfaces = new Mesh(panels, new MeshStandardMaterial({ vertexColors: true, side: DoubleSide }));
   forms.castShadow = forms.receiveShadow = surfaces.castShadow = surfaces.receiveShadow = true;
   // Move the stripes and star positions together, with zero displacement
   // on the hoist. The same updated geometry supplies the shadow pass.
-  const vertices = panels.getAttribute("position");
   const starPose = new Matrix4();
   function wave(x: number, y: number) {
     const t = (x - cx) / 2.84;
@@ -305,6 +429,10 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
     for (let i = startOfCloth; i < vertices.count; i++) {
       vertices.setZ(i, positions[i * 3 + 2] + wave(vertices.getX(i), vertices.getY(i)));
     }
+    // All architecture is static. A culled frame can leave ranges pending,
+    // so replace the previous identical range before submitting the flag.
+    vertices.clearUpdateRanges();
+    vertices.addUpdateRange(startOfCloth * 3, (vertices.count - startOfCloth) * 3);
     vertices.needsUpdate = true;
     for (let i = startOfStars; i < boxes.length; i++) {
       starPose.copy(boxes[i].transform);
@@ -312,8 +440,10 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
       e[14] += wave(e[12], e[13]);
       forms.setMatrixAt(i, starPose);
     }
+    forms.instanceMatrix.clearUpdateRanges();
+    forms.instanceMatrix.addUpdateRange(startOfStars * 16, (boxes.length - startOfStars) * 16);
     forms.instanceMatrix.needsUpdate = true;
   };
   group.add(forms, surfaces);
-  return { group, updateFlag };
+  return { group, updateFlag, walk, rings };
 }

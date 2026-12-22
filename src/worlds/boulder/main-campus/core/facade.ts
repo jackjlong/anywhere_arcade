@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, type Matrix4 } from "three";
+import { BufferGeometry, Float32BufferAttribute } from "three";
 import type { CoreBuilding } from "./footprints.ts";
 
 interface Pt {
@@ -37,7 +37,6 @@ export interface FacadeBatches {
   glass: Bay[];
   recesses: Bay[];
   frames: Bay[];
-  columns: Matrix4[];
 }
 
 export interface Facade extends FacadeBatches {

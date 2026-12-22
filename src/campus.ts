@@ -323,18 +323,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const grass = lawnBlades(field, mobile,ground.outer);
   scene.add(field, grass.mesh);
   rings.push(...terrace.rings, ...mackyTurrets);
-  // Old Main's portico columns stand outside its surveyed wall.
-  for (const offset of [-4.95, -1.65, 1.65, 4.95]) {
-    const center = -213.15 + offset;
-    rings.push(
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([a, b]) => ({ x: center + 0.41 * a, z: -45.95 + 0.41 * b })),
-    );
-  }
+  const oldMain = oldMainDetails(elevationAt);
+  rings.push(...oldMain.rings);
 
   const buildings = createCoreBuildings(elevationAt);
   lake.finish(buildings);
@@ -347,7 +337,6 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     createFolsom(elevationAt, buildings),
   ];
   scene.add(...landmarks);
-  const oldMain = oldMainDetails(elevationAt);
   scene.add(buildings, oldMain.group);
 
   const umc = createUmc(buildings, elevationAt);
@@ -469,7 +458,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     scene,
     sun,
     daylight,
-    elevationAt: lake.walk(terrace.elevationAt),
+    elevationAt: oldMain.walk(lake.walk(terrace.elevationAt)),
     // The boom can swing over the water while feet stay behind the rails.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
     rings: [...rings,...banks, ...lake.rings, ...courts.rings, ...southObstacles],

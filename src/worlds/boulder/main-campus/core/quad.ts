@@ -1,4 +1,3 @@
-import { Matrix4, Quaternion, Vector3 } from "three";
 import {
   type Bucket,
   type Pt,
@@ -8,14 +7,12 @@ import {
   addCornice,
   addHip,
   addSouthGable,
-  addPyramid,
   mass,
   clipX,
   clipZ,
   addOpenings,
   addDoors,
   square,
-  centroid,
 } from "./facade.ts";
 
 export function quad(f: Facade): boolean {
@@ -33,7 +30,6 @@ export function quad(f: Facade): boolean {
     recesses,
     glass,
     frames,
-    columns,
   } = f;
   if (building.role === "norlin") {
     // The west terrace replaces the generic extrusion up to the returns.
@@ -55,11 +51,10 @@ export function quad(f: Facade): boolean {
       mains.filter((door) => door.x > 0),
     );
   } else if (building.role === "old-main") {
-    mass(buff, tile, trim, ring, y0, 11, 3.8);
-    addOpenings(ring, y0, y0 + 10.2, mains, recesses, glass);
-    addDoors(doors, ring, y0, mains);
-    addOldMainPorch(buff, trim, tile, columns, y0);
-    addOldMainTower(buff, tile, trim, doors, ring, y0);
+    // Old Main's towers, both entries and all three floors of windows share
+    // the local datum in oldMain.ts. A second sash pass overlaps the arches.
+    addWalls(buff, ring, y0 - 0.45, y0 + 13.45);
+    addCornice(trim, ring, y0 + 13.45);
   } else if (building.role === "macky") {
     addMacky(rose, tile, trim, doors, ring, y0);
     for (let i = 0; i < ring.length; i++) {
@@ -94,102 +89,6 @@ export function eatonTower({ walls, trim, tile, doors, datum }: Facade) {
       { x: 0, y: 0, z: 1.8 },
     );
   }
-}
-
-function addOldMainPorch(walls: Bucket, trim: Bucket, tile: Bucket, columns: Matrix4[], y0: number) {
-  const doorX = -213.15;
-  const wallZ = -48.55;
-  const depth = 3.15;
-  const width = 12.2;
-  const x0 = doorX - width / 2;
-  const base = y0 + 0.06;
-  addBox(
-    walls,
-    { x: x0, y: base, z: wallZ },
-    { x: width, y: 0, z: 0 },
-    { x: 0, y: 0.32, z: 0 },
-    { x: 0, y: 0, z: depth },
-  );
-  for (let step = 0; step < 2; step++) {
-    addBox(
-      walls,
-      { x: doorX - 2.4, y: base - 0.16 * (2 - step), z: wallZ + depth + step * 0.55 },
-      { x: 4.8, y: 0, z: 0 },
-      { x: 0, y: 0.16, z: 0 },
-      { x: 0, y: 0, z: 0.6 },
-    );
-  }
-  const shaftH = 4.15;
-  const matrix = new Matrix4();
-  const quat = new Quaternion();
-  const scale = new Vector3(0.38, shaftH, 0.38);
-  const pos = new Vector3();
-  const count = 4;
-  for (let i = 0; i < count; i++) {
-    const x = x0 + 1.15 + (i * (width - 2.3)) / (count - 1);
-    pos.set(x, base + 0.32 + shaftH / 2, wallZ + depth - 0.55);
-    matrix.compose(pos, quat, scale);
-    columns.push(matrix.clone());
-    addBox(
-      trim,
-      { x: x - 0.48, y: base + 0.32, z: wallZ + depth - 1.05 },
-      { x: 0.96, y: 0, z: 0 },
-      { x: 0, y: 0.22, z: 0 },
-      { x: 0, y: 0, z: 0.96 },
-    );
-    addBox(
-      trim,
-      { x: x - 0.5, y: base + 0.54 + shaftH, z: wallZ + depth - 1.08 },
-      { x: 1, y: 0, z: 0 },
-      { x: 0, y: 0.28, z: 0 },
-      { x: 0, y: 0, z: 1 },
-    );
-  }
-  const beamY = base + 0.54 + shaftH + 0.28;
-  addBox(
-    trim,
-    { x: x0, y: beamY, z: wallZ + 0.15 },
-    { x: width, y: 0, z: 0 },
-    { x: 0, y: 0.48, z: 0 },
-    { x: 0, y: 0, z: depth - 0.05 },
-  );
-  addBox(
-    tile,
-    { x: x0 - 0.25, y: beamY + 0.48, z: wallZ },
-    { x: width + 0.5, y: 0, z: 0 },
-    { x: 0, y: 0.16, z: 0 },
-    { x: 0, y: 0, z: depth + 0.35 },
-  );
-}
-
-function addOldMainTower(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring: Pt[], y0: number) {
-  const c = centroid(ring);
-  const s = 6.2;
-  const foot = y0 + 10.4;
-  const top = y0 + 19.6;
-  addBox(
-    walls,
-    { x: c.x - s / 2, y: foot, z: c.z - s / 2 },
-    { x: s, y: 0, z: 0 },
-    { x: 0, y: top - foot, z: 0 },
-    { x: 0, y: 0, z: s },
-  );
-  addCornice(trim, square(c, s), top);
-  addPyramid(tile, square(c, s), top, 4.6, 0.4);
-  addBox(
-    doors,
-    { x: c.x + s / 2 - 0.04, y: foot + 2.2, z: c.z - 0.55 },
-    { x: 0.16, y: 0, z: 0 },
-    { x: 0, y: 2.4, z: 0 },
-    { x: 0, y: 0, z: 1.1 },
-  );
-  addBox(
-    doors,
-    { x: c.x - 0.55, y: foot + 2.2, z: c.z + s / 2 - 0.04 },
-    { x: 1.1, y: 0, z: 0 },
-    { x: 0, y: 2.4, z: 0 },
-    { x: 0, y: 0, z: 0.16 },
-  );
 }
 
 // Octagonal stair towers straddle the corners of Macky's recessed entrance.

@@ -5,7 +5,6 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
   BufferGeometry,
-  CylinderGeometry,
   DoubleSide,
   FrontSide,
   Group,
@@ -124,7 +123,7 @@ function addMesh(group: Group, name: string, bucket: Bucket, material: MeshStand
 
 /** Submit shared draws in stable material order, including the unique Norlin entrance. */
 export function renderBatches(batches: FacadeBatches, elevationAt: Facade["elevationAt"]): Group {
-  const { walls, buff, rose, slate, tile, trim, doors, glass, frames, recesses, columns } = batches;
+  const { walls, buff, rose, slate, tile, trim, doors, glass, frames, recesses } = batches;
   const group = new Group();
   group.name = "main-campus-buildings";
 
@@ -151,17 +150,6 @@ export function renderBatches(batches: FacadeBatches, elevationAt: Facade["eleva
   addInstances(group, "window-frames", recessGeo, standard(TRIM), frames, true);
   addInstances(group, "window-recesses", recessGeo, standard({ ...TRIM, color: 0xc7b49e }), recesses, true);
   addInstances(group, "window-bays", windows.geometry, windows.material, glass, false);
-
-  if (columns.length) {
-    const shaft = new CylinderGeometry(1, 1.06, 1, 12);
-    const mesh = new InstancedMesh(shaft, standard(TRIM), columns.length);
-    mesh.name = "old-main-porch-columns";
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    columns.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
-    mesh.instanceMatrix.needsUpdate = true;
-    group.add(mesh);
-  }
 
   return group;
 }
