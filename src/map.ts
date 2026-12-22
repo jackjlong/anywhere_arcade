@@ -1,3 +1,4 @@
+import buildingCodes from "../data/processed/boulder/codes.json" with { type: "json" };
 import { sites as districts, surfaces, works, extent, width, depth } from "./districts.ts";
 import { basinRing } from "./trumbo.ts";
 import { historicRings } from "./historic.ts";
@@ -32,7 +33,7 @@ export const stops = [
   { id: "kittredge", title: "Kittredge", x: 724, z: 688, yaw: -1.14, pitch: 0.07 },
   { id: "law", title: "Wolf Law", x: 707, z: 781, yaw: -2.88, pitch: 0.24 },
   { id: "creek", title: "Code Talker Hall", x: 106, z: -439, yaw: 0, pitch: 0.27 },
-  { id: "east", title: "Aerospace", x: 2300, z: -86, yaw: -0.32, pitch: 0.15 },
+  { id: "east", title: "Aerospace", x: 2314, z: -83, yaw: -0.025, pitch: 0.15 },
   { id: "seec", title: "SEEC", x: 2366, z: -86, yaw: -1.57, pitch: 0.16 },
   { id: "village", title: "Williams Village", x: 1706, z: 1144, yaw: 0.99, pitch: 0.3 },
   { id: "cinc", title: "CINC", x: 2045, z: -940, yaw: 0, pitch: 0.13 },
@@ -282,6 +283,7 @@ export function campusMap(
     centerZ = 105;
   const field = document.querySelector<HTMLInputElement>("#lookup")!;
   const matches = document.querySelector<HTMLElement>("#matches")!;
+  const codes = new Map(Object.entries(buildingCodes).map(([code, name]) => [name, code.toLowerCase()]));
   const landmarks = sites.map((building) => {
     const { name, ring } = building;
     const path = new Path2D();
@@ -290,6 +292,7 @@ export function campusMap(
       for (const [x, z] of outline) path.lineTo(x, z);
       path.closePath();
     }
+    const code = codes.get(name) ?? "";
     const initials = name
       .split(/\s+/)
       .map((part) => part[0])
@@ -297,8 +300,9 @@ export function campusMap(
     return {
       path,
       building,
+      code,
       initials: initials.toLowerCase(),
-      terms: (name + " " + initials + " " + (building.aliases ?? "")).toLowerCase(),
+      terms: (name + " " + code + " " + initials + " " + (building.aliases ?? "")).toLowerCase(),
     };
   });
   let selected: Landmark | undefined;
@@ -438,8 +442,9 @@ export function campusMap(
     matches.hidden = !query;
     // Exact names and campus shorthand win over partial names. In
     // particular, "stadium" should find Folsom before its ticket office.
-    function rank({ building, initials }: (typeof landmarks)[number]) {
+    function rank({ building, initials, code }: (typeof landmarks)[number]) {
       const name = building.name.toLowerCase();
+      if (code === query) return -1;
       if (name === query) return 0;
       if (initials === query || building.aliases?.toLowerCase().split(" ").includes(query)) return 1;
       return name.startsWith(query) ? 2 : 3;

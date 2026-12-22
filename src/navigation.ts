@@ -99,6 +99,15 @@ export function setupNavigation(
     walker.toggleView();
     play(true);
   };
+  function toggleLandmarks() {
+    const hide = !el("bearing").hidden;
+    el("radarButton").hidden = el("bearing").hidden = hide;
+    el("landmarks").textContent = (hide ? "Show" : "Hide") + " minimap and location";
+  }
+  el("landmarks").onclick = () => {
+    toggleLandmarks();
+    resume();
+  };
   el("reset").onclick = () => go(stops[0]);
   el("map").onclick = el("radarButton").onclick = map;
   el("help").onclick = () => {
@@ -157,6 +166,7 @@ export function setupNavigation(
         event.preventDefault();
         go(stops[0]);
       } else if (code === "Escape") menu();
+      else if (code === "KeyH" && playing) toggleLandmarks();
       else if (code === "KeyM") map();
       else if (code === "KeyP") el("photo").click();
       else if (
@@ -175,11 +185,11 @@ export function setupNavigation(
     if (playing) guide.update();
     const { x, z } = walker.position;
     if (playing && now - lastMap > 65) {
-      draw.radar();
+      if (!el("radarButton").hidden) draw.radar();
       lastMap = now;
       const sector = Math.round((-walker.yaw * 4) / Math.PI);
       direction.textContent = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((sector % 8) + 8) % 8];
-      nearby.textContent = placeName(x, z);
+      if (!el("bearing").hidden) nearby.textContent = placeName(x, z);
     }
   }
   return { panel, update, afterRender };

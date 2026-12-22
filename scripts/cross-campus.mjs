@@ -6,13 +6,15 @@ import { walkingGrid, followRoute } from "../src/wayfinding/routes.ts";
 import { sites } from "../src/districts.ts";
 import { coreBuildings } from "../src/worlds/boulder/main-campus/core/footprints.ts";
 
-export function trial(ground) {
+export function trial(ground, everyBuilding = false) {
   const grid = walkingGrid(ground);
   const p = { x: -100.75, z: -1.12 },
     v = { x: 0, z: 0 };
   const world = { rings: ground.rings, nearTrunks: [] };
   const results = [];
-  for (const name of [
+  const spawn = { ...p };
+  const buildings = [...coreBuildings, ...sites.filter((b) => b.name)];
+  const loop = [
     "Old Main",
     "Macky Auditorium",
     "Varsity Lake",
@@ -31,8 +33,13 @@ export function trial(ground) {
     "Aerospace Engineering Sciences Building",
     "Sustainability, Energy and Environment Community",
     "Norlin Library",
-  ]) {
-    const place = [...coreBuildings, ...sites].find((b) => b.name === name) ?? { name, ring: [] };
+  ].map((name) => buildings.find((b) => b.name === name) ?? { name, ring: [] });
+  for (const place of everyBuilding ? buildings : loop) {
+    const { name } = place;
+    if (everyBuilding) {
+      Object.assign(p, spawn);
+      v.x = v.z = 0;
+    }
     const goal = destination(place, p);
     if (!goal) throw Error("Missing destination " + name);
     const guide = followRoute(grid, goal);
@@ -54,12 +61,11 @@ export function trial(ground) {
       distance += d;
     }
     console.log("Walk", name, Math.round(distance), "m");
-    results.push({ name, metres: Math.round(distance), end: { ...p } });
+    results.push({ name, target: goal.target, metres: Math.round(distance), end: { ...p } });
   }
   // A separate planning check from spawn catches inaccessible shared
   // walls. It does not exercise motion to every door.
-  const spawn = { x: -100.75, z: -1.12 };
-  const buildings = [...coreBuildings, ...sites.filter((b) => b.name)];
+  if (everyBuilding) return results;
   const missed = buildings.filter((place) => {
     const end = destination(place, spawn);
     return !end || !grid.route(spawn, end);

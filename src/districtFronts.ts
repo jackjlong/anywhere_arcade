@@ -44,11 +44,11 @@ export function entranceFront(id: number, ground: (x: number, z: number) => numb
   } else if (id === 99613171) {
     // SEEC, west atrium with two strips of skylights and paired gables.
     const { at, panel, canopy } = wall(2397.76, -88.21, 0.164, 0.986);
-    panel(0xa58270, -14, 14, 4.1, 10.5, 1.24, -0.13);
-    canopy(14, 3.86, 1.44);
+    panel(0xa58270, -14, 14, 4.1, 10.5, 3.3, 0.2);
+    canopy(14, 3.86, 3.35);
     for (let i = -14; i < 14; i++) {
       for (const low of [4.78, 7.82]) {
-        const depth = (h: number) => 1.34 - ((h - 4.1) * 1.37) / 6.4;
+        const depth = (h: number) => 3.36 - ((h - 4.1) * 3.1) / 6.4;
         panel(0x213143, i + 0.05, i + 0.95, low, low + 1.96, depth(low), depth(low + 1.96));
       }
     }
@@ -69,7 +69,9 @@ export function entranceFront(id: number, ground: (x: number, z: number) => numb
   } else if (id === -12098405) {
     // Wolf Law's stone piers, red tiled roof and narrow vertical windows.
     const { panel, at } = wall(723.2, 805.68, -1, 0.006);
+    panel(0xc69776, -18.1, 18.1, 13.2, 14.4, 0.17);
     panel(0xb85837, -18.1, 18.1, 14.4, 17.35, 0.34, -5);
+    for (const u of [-18.1, 18.1]) face(0xbc906e, at(u, 14.4, 0.34), at(u, 17.35, -5), at(u, 14.4, -5));
     for (let i = -5; i <= 5; i++) {
       const u = i * 3.45;
       panel(0xd2a57c, u - 0.62, u + 0.62, -0.7, 14.4, 0.28);

@@ -304,7 +304,13 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const bottom = suspended ? max + 5.2 : min - 3;
     // The Hillside houses face uphill toward campus. Keep their first
     // windows just above street grade even where the rear falls 8 m.
-    const grade = ring[0][1] < -259 ? Math.max((min + max) / 2, max - 1.15) : (min + max) / 2;
+    const midpoint = (min + max) / 2;
+    // Tie bespoke roofs to the same threshold as their facade. Averaging
+    // uphill and downhill grades can open a gap under the roofline.
+    let grade = ring[0][1] < -259 ? Math.max(midpoint, max - 1.15) : midpoint;
+    if (id === -12098405) grade = ground(723.2, 805.68);
+    if (id === 99613171) grade = ground(2397.76, -88.21);
+    if (id === 734712836) grade = ground(2315.63, -122.42);
     const east = ring[0][0] > 560;
     const story =
       id === -12098405

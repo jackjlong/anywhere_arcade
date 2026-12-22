@@ -55,6 +55,10 @@ async function verify(browser, url, output) {
     await page.close();
     const { trial } = await import("./cross-campus.mjs");
     fs.writeFileSync(path.join(output, "walk.json"), JSON.stringify(trial(ground), null, 2));
+    if (process.env.EVERY_BUILDING) {
+      const walks = trial(ground, true);
+      fs.writeFileSync(path.join(output, "buildings.json"), JSON.stringify(walks, null, 2));
+    }
     assert.deepEqual(errors, []);
     return;
   }
@@ -74,6 +78,11 @@ async function verify(browser, url, output) {
       await page.click("#mapScale");
       await save(page, prefix + "all");
       await page.click(".close");
+      if (portrait) {
+        await page.tap("#help");
+        await page.tap("#landmarks");
+      } else await page.keyboard.press("h");
+      assert(await page.isHidden("#bearing") && await page.isHidden("#radarButton"));
       for (const [i, id] of [
         "quad",
         "portico",
@@ -107,6 +116,7 @@ async function verify(browser, url, output) {
         await save(page, prefix + id);
       }
       for (const [name, x, z, yaw, pitch] of [
+        ["engineering-passage", 796, 156, 1.57, 0.17],
         ["bridge-19", 97, -294, 0, 0.12],
         ["bridge-east", 1714, -305, 0.32, 0.1],
         ["north-main", -213, -100, Math.PI, 0.23],
@@ -117,6 +127,8 @@ async function verify(browser, url, output) {
         await visit(page, x, z, yaw, pitch);
         await save(page, prefix + name);
       }
+      await page.keyboard.press("h");
+      assert(await page.isVisible("#bearing") && await page.isVisible("#radarButton"));
       await page.close();
     }
     assert.deepEqual(errors, []);
@@ -650,6 +662,17 @@ async function verify(browser, url, output) {
       document.querySelector("#mapLabel").textContent.includes("University Memorial Center"),
     );
     await save(page, "lookup");
+    const codes = require("../data/processed/boulder/codes.json");
+    const misses = await page.evaluate((entries) => {
+      const field = document.querySelector("#lookup");
+      return entries.filter(([code, name]) => {
+        field.value = code.toLowerCase();
+        field.dispatchEvent(new Event("input"));
+        return document.querySelector("#matches button")?.textContent !== name;
+      });
+    }, Object.entries(codes));
+    assert.deepEqual(misses, []);
+    console.log("Building code lookups", Object.keys(codes).length);
     for (const [term, name] of [
       ["Varsity Bridge", "Varsity Lake"],
       ["Sewall Hall", "Sewall Hall"],
