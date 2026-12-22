@@ -1,5 +1,14 @@
 # CU Boulder Sim history
 
+## December 21, 2026 · Startup and recovery
+
+A missing script previously left the loading screen up indefinitely. A missing terrain image showed WebGL advice and still allowed the map shortcut. Both failures were reproduced in WebKit on the December 16 build.
+
+- [Startup and controls](https://github.com/jackjlong/anywhere_arcade/commit/558ec4f) keep input disabled until the first frame. The screen reports image progress, offers a retry on slow loads and distinguishes missing resources from graphics problems. Retry starts a fresh walk.
+- [WebKit checks](https://github.com/jackjlong/anywhere_arcade/commit/e90aa80) verified recovery after a missing module, stylesheet or terrain image, unavailable WebGL 2 and a simulated graphics interruption with the offline map open. A delayed terrain download finished without a reload.
+
+See the [recovery screen](docs/recovery.jpg) and [verification procedure](docs/DEVELOPMENT.md#checking-startup-failures).
+
 ## December 16, 2026 · Walking guide
 
 The map now offers **Walk here** alongside the twelve instant viewpoints. A search or outline selection previews a destination. Confirming it keeps the student in place. A gold arrow and the minimap point to a fixed exterior target until arrival, cancellation, reset or a viewpoint jump.

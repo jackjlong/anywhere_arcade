@@ -14,6 +14,16 @@ Walk the University of Colorado Boulder main campus in a third-person simulator 
 
 Choose **Explore campus** to begin.
 
+### If the campus does not open
+
+During a slow start you can wait for the remaining images. After 15 seconds the screen also offers **Try again**. It reloads the page and starts a new walk. Your current position and walking pin will be lost.
+
+- **WebGL 2 unavailable** means the browser could not start 3D graphics. Close other graphics-heavy tabs or try a device with WebGL 2 support.
+- **Missing campus image** means a terrain or texture file did not load. Check the connection for the hosted version. For offline play, reopen an intact standalone file.
+- **[Graphics interrupted](docs/recovery.jpg)** can appear during a walk. Press **Enter** or tap **Try again** to restart.
+
+### Controls
+
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | Move | WASD or arrows | Drag on the left |

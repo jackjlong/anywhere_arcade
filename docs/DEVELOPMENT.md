@@ -12,6 +12,14 @@ Vite replaces `dist/` on each build. Never use a generated HTML file as source.
 4. `src/visibility.ts` limits geometry for the camera and sun. Check shadows, reflections and the transition between visible building ranges when changing it.
 5. `src/navigation.ts` connects the menu, controls and map. `src/map.ts` owns search, projections and the two north-up maps. `src/postcard.ts` produces the saved view.
 
+### Startup and recovery
+
+The small script in `index.html` runs independently of the application bundle. It can offer a reload if the module never starts. Minimal inline styling keeps the action readable without the site CSS. When serving the static build, preserve these inline blocks and the relative paths. If a host enforces a content security policy, account for the exact inline blocks in that build.
+
+`src/startup.ts` controls the status text, retry focus and whether the campus can receive input. The canvas, controls and dialog start inert. The window keyboard handlers also check this state. `src/main.ts` counts completed image requests and releases the controls after the first rendered frame. A 15-second delay offers a choice to wait or reload. It does not cancel pending requests.
+
+A failed image can still trigger the loading manager’s completion callback. Preserve the first error and prevent both late completion and queued animation callbacks from revealing a broken scene. Losing the WebGL context also closes the dialog. Retry reloads the same URL and creates a fresh renderer and walk.
+
 ### Walking destinations
 
 `src/wayfinding/destination.ts` picks an exterior point in local metres. Check modeled collision boundaries before adding an approach. The bearing is clockwise from north on the map. Adding camera yaw gives the on-screen direction. No path graph is used.
@@ -50,6 +58,16 @@ npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
 ```
 
 The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+
+### Checking startup failures
+
+Run this separately after the production build using the same WebKit installation.
+
+```sh
+RECOVERY_ONLY=1 npm run check:browser -- "$PWD/checks.local/recovery" "dist/CU Boulder Sim.html"
+```
+
+The runner returns one 404 for each of the stylesheet, module and terrain image in separate sessions. It also simulates unavailable WebGL 2 and dispatches a context loss event with the offline map open. Each case checks disabled gameplay, a retry, a rendered avatar and a working map. A final check holds the terrain request past the retry prompt and then lets it finish. The event test leaves the host graphics device alone. GitHub Actions runs the source and packaging checks. These browser checks run locally.
 
 ## Coordinating a change
 
