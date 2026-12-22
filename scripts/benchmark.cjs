@@ -111,6 +111,37 @@ async function measure(page, name, profile, route) {
   console.log(name, profile.resources);
 }
 
+// Separate visual check for the shadow map after the opening reflection.
+// Advance the scene clock by one shadow refresh per pose, then hold the
+// animation still while WebKit captures it. Never run this in timing trials.
+async function shadows(page, url, ready, save) {
+  await page.addInitScript(() => {
+    let time = 0;
+    performance.now = () => time;
+    window.advanceScene = () => { time += 50; };
+  });
+  await ready(page, url);
+  await page.addStyleTag({ content: "#hud { display: none !important }" });
+  for (const [id, ...pose] of [
+    ["east", -100.75, -1.12, -Math.PI / 2, 0.06],
+    ["turn", -100.75, -1.12, Math.PI / 2, 0.06],
+    ["return", -100.75, -1.12, -Math.PI / 2, 0.06],
+    ["lawn", -76, -1.12, -Math.PI / 2, 0.06],
+    ["oblique", -58, -29, -2, 0.19],
+    ["terrace", -44, -1, 1.57, 0.075],
+    ["bridge", -280, -102.32, 1.15034, -0.025],
+  ]) {
+    const state = await page.evaluate(async (pose) => {
+      window.campusVisit(...pose);
+      window.advanceScene();
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      return window.campusSnapshot();
+    }, pose);
+    assert(state.avatar && state.triangles > 1000 && Math.abs(state.yaw - pose[2]) < 0.01);
+    await save(id);
+  }
+}
+
 module.exports = async function benchmark(browser, url, output, ready, navigate) {
   const route = { startX: -100.75, z: -1.12, warmup: 10, metres: 32 };
   const results = { webkit: browser.version(), route, profiles: {} };
@@ -126,6 +157,11 @@ module.exports = async function benchmark(browser, url, output, ready, navigate)
     });
     const save = (id) => page.screenshot({ path: path.join(output, name + "-" + id + ".png") });
     try {
+      if (process.env.BENCHMARK === "shadows") {
+        await shadows(page, url, ready, save);
+        assert.deepEqual(requests, []);
+        continue;
+      }
       await ready(page, url);
       const profile = await page.evaluate(() => {
         const canvas = document.querySelector("#view");
