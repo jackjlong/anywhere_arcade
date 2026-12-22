@@ -6,7 +6,7 @@ import { mackyWalk, mackyRails, mackyTurrets } from "./quad.ts";
 import { Bucket } from "./facade.ts";
 import { buildFacadeBatches } from "./buildings.ts";
 import perimeter from "../../../../../data/processed/boulder/main-campus/core/perimeter.json" with { type: "json" };
-import { sites, districtWalls, surfaces } from "../../../../districts.ts";
+import { sites, ringOf, surfaces } from "../../../../districts.ts";
 import { oldMainDetails } from "../../../../oldMain.ts";
 import { advance } from "../../../../motion.ts";
 import { continuousHeight, interpolateCells } from "../../../../terrain.ts";
@@ -99,17 +99,20 @@ for (const { id, ring } of [perimeter.field, perimeter.pitch, ...perimeter.parki
   if (ring.length < 3 || !ring.flat().every(Number.isFinite)) errors.push("invalid area way/" + id);
 }
 // The former backdrop is now included in the solid district geometry.
-const ids = new Set(sites.map(s=>s.id));
+const ids = new Set(sites.map((s) => s.id));
 for (const { id } of shells) {
   if (all.some((b) => b.id === "way/" + id) || !ids.has(id)) errors.push("unmatched district way/" + id);
 }
-for(const [i,b] of sites.entries()){
-  const wall=districtWalls[i];
-  if(wall.length<3||!wall.every(p=>Number.isFinite(p.x+p.z))||!(b.levels>0))errors.push("invalid district site "+b.id);
-  for(const e of b.entrances)if(!wall.some(p=>Math.hypot(p.x-e.x,p.z-e.z)<.1))errors.push("off-wall entrance "+b.id);
+for (const b of sites) {
+  const wall = ringOf(b.ring);
+  if (wall.length < 3 || !wall.every((p) => Number.isFinite(p.x + p.z)) || !(b.levels > 0))
+    errors.push("invalid district site " + b.id);
+  for (const e of b.entrances)
+    if (!wall.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < 0.1)) errors.push("off-wall entrance " + b.id);
 }
-for(const way of surfaces.streets){
-  if(way.line.length<2||!way.line.flat().every(Number.isFinite)||way.width<=0)errors.push("invalid way/"+way.id);
+for (const way of surfaces.streets) {
+  if (way.line.length < 2 || !way.line.flat().every(Number.isFinite) || way.width <= 0)
+    errors.push("invalid way/" + way.id);
 }
 function obstructed(a: number[], b: number[]) {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 3);

@@ -66,3 +66,10 @@ test("Baker's central stair stays open from the field across Baker Drive", () =>
   advance(p, { ...v }, v, 27 / RUN, world);
   assert(Math.abs(p.z - 223) < 0.01);
 });
+
+test("the Engineering connector leaves its east-west footpath open below", () => {
+  const p = { x: 797, z: 156 };
+  const v = { x: -RUN, z: 0 };
+  advance(p, { ...v }, v, 73 / RUN, world);
+  assert.ok(Math.abs(p.x - 724) < 0.02);
+});

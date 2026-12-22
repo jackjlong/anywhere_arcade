@@ -91,6 +91,10 @@ const sites: Landmark[] = [
       ...b,
       aliases: (
         {
+          "Integrated Teaching and Learning Laboratory": "ITLL",
+          "Gallogly Discovery Learning Center": "DLC",
+          "South Tower": "ECST",
+          "North Tower": "ECNT",
           "Engineering Center Office Tower": "ECOT Engineering Center",
           "Center for Innovation and Creativity": "CINC",
           "Aerospace Engineering Sciences Building": "AERO",

@@ -7,36 +7,64 @@ import { sites } from "../src/districts.ts";
 import { coreBuildings } from "../src/worlds/boulder/main-campus/core/footprints.ts";
 
 export function trial(ground) {
-  const grid=walkingGrid(ground);
-  const p={x:-100.75,z:-1.12}, v={x:0,z:0};
-  const world={rings:ground.rings,nearTrunks:[]};
-  const results=[];
-  for(const name of [
-    "Old Main","Macky Auditorium","Varsity Lake","University Memorial Center","Baker Hall",
-    "Farrand Hall","Engineering Center Office Tower","CU Events Center","Fiske Planetarium","Wolf Law",
-    "Stearns West Hall","Center for Community (C4C)","Folsom Field","Code Talker Hall",
-    "Center for Innovation and Creativity","Aerospace Engineering Sciences Building",
-    "Sustainability, Energy and Environment Community","Norlin Library"
-  ]){
-    const place=[...coreBuildings,...sites].find(b=>b.name===name)??{name,ring:[]};
-    const goal=destination(place,p);
-    if(!goal)throw Error("Missing destination "+name);
-    const guide=followRoute(grid,goal);
-    let distance=0,idle=0;
-    for(let i=0;!bearing(p,goal,0).arrived;i++){
-      if(i%30===0)world.nearTrunks=ground.trunks.filter(t=>Math.abs(t.x-p.x)<10&&Math.abs(t.z-p.z)<10);
-      const cue=guide.update(p);
-      if(cue.direct||idle>30||i>35000)throw Error(JSON.stringify({name,p,goal,cue,i,idle}));
-      const dx=cue.next.x-p.x,dz=cue.next.z-p.z;
-      const factor=RUN/(Math.hypot(dx,dz)||1);
-      const x=p.x,z=p.z;
-      advance(p,v,{x:dx*factor,z:dz*factor},1/30,world);
-      const d=Math.hypot(x-p.x,z-p.z);
-      idle=d<.001?idle+1:0;
-      distance+=d;
+  const grid = walkingGrid(ground);
+  const p = { x: -100.75, z: -1.12 },
+    v = { x: 0, z: 0 };
+  const world = { rings: ground.rings, nearTrunks: [] };
+  const results = [];
+  for (const name of [
+    "Old Main",
+    "Macky Auditorium",
+    "Varsity Lake",
+    "University Memorial Center",
+    "Baker Hall",
+    "Farrand Hall",
+    "Engineering Center Office Tower",
+    "CU Events Center",
+    "Fiske Planetarium",
+    "Wolf Law",
+    "Stearns West Hall",
+    "Center for Community (C4C)",
+    "Folsom Field",
+    "Code Talker Hall",
+    "Center for Innovation and Creativity",
+    "Aerospace Engineering Sciences Building",
+    "Sustainability, Energy and Environment Community",
+    "Norlin Library",
+  ]) {
+    const place = [...coreBuildings, ...sites].find((b) => b.name === name) ?? { name, ring: [] };
+    const goal = destination(place, p);
+    if (!goal) throw Error("Missing destination " + name);
+    const guide = followRoute(grid, goal);
+    let distance = 0,
+      idle = 0;
+    for (let i = 0; !bearing(p, goal, 0).arrived; i++) {
+      if (i % 30 === 0)
+        world.nearTrunks = ground.trunks.filter((t) => Math.abs(t.x - p.x) < 10 && Math.abs(t.z - p.z) < 10);
+      const cue = guide.update(p);
+      if (cue.direct || idle > 30 || i > 35000) throw Error(JSON.stringify({ name, p, goal, cue, i, idle }));
+      const dx = cue.next.x - p.x,
+        dz = cue.next.z - p.z;
+      const factor = RUN / (Math.hypot(dx, dz) || 1);
+      const x = p.x,
+        z = p.z;
+      advance(p, v, { x: dx * factor, z: dz * factor }, 1 / 30, world);
+      const d = Math.hypot(x - p.x, z - p.z);
+      idle = d < 0.001 ? idle + 1 : 0;
+      distance += d;
     }
-    console.log("Walk",name,Math.round(distance),"m");
-    results.push({name,metres:Math.round(distance),end:{...p}});
+    console.log("Walk", name, Math.round(distance), "m");
+    results.push({ name, metres: Math.round(distance), end: { ...p } });
   }
+  // A separate planning check from spawn catches inaccessible shared
+  // walls. It does not exercise motion to every door.
+  const spawn = { x: -100.75, z: -1.12 };
+  const buildings = [...coreBuildings, ...sites.filter((b) => b.name)];
+  const missed = buildings.filter((place) => {
+    const end = destination(place, spawn);
+    return !end || !grid.route(spawn, end);
+  });
+  if (missed.length) throw Error("Unreachable from Norlin: " + missed.map((b) => b.name).join(", "));
+  console.log("Planned from Norlin to", buildings.length, "named building records");
   return results;
 }

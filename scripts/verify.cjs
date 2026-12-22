@@ -47,43 +47,79 @@ async function verify(browser, url, output) {
     assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify(pose));
     return pose;
   }
-  if(process.env.CROSS_CAMPUS){
-    const page=await browser.newPage();
-    await ready(page,pathToFileURL(path.resolve(snapshot)).href);
-    const ground=await page.evaluate(()=>window.campusGround());
+  if (process.env.CROSS_CAMPUS) {
+    const page = await browser.newPage();
+    await ready(page, pathToFileURL(path.resolve(snapshot)).href);
+    const ground = await page.evaluate(() => window.campusGround());
+    if (process.env.EXPORT_GROUND) fs.writeFileSync(path.join(output, "scene.json"), JSON.stringify(ground));
     await page.close();
-    const {trial}=await import("./cross-campus.mjs");
-    fs.writeFileSync(path.join(output,"walk.json"),JSON.stringify(trial(ground),null,2));
-    assert.deepEqual(errors,[]);return;
+    const { trial } = await import("./cross-campus.mjs");
+    fs.writeFileSync(path.join(output, "walk.json"), JSON.stringify(trial(ground), null, 2));
+    assert.deepEqual(errors, []);
+    return;
   }
-  if(process.env.DISTRICTS){
-    for(const portrait of [false,true]){
-      const page=await browser.newPage({viewport:portrait?{width:390,height:844}:{width:1440,height:900},deviceScaleFactor:portrait?2:1,hasTouch:portrait,reducedMotion:"reduce"});
-      const prefix=portrait?"phone-":"";
-      await ready(page,pathToFileURL(path.resolve(snapshot)).href);
+  if (process.env.DISTRICTS) {
+    for (const portrait of [false, true]) {
+      const page = await browser.newPage({
+        viewport: portrait ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+        deviceScaleFactor: portrait ? 2 : 1,
+        hasTouch: portrait,
+        reducedMotion: "reduce",
+      });
+      const prefix = portrait ? "phone-" : "";
+      await ready(page, pathToFileURL(path.resolve(snapshot)).href);
       await page.click("#walk");
       await page.click("#map");
-      await save(page,prefix+"local");
+      await save(page, prefix + "local");
       await page.click("#mapScale");
-      await save(page,prefix+"all");
+      await save(page, prefix + "all");
       await page.click(".close");
-      for(const [i,id] of ["quad","portico","old-main","macky","umc","baker","varsity","sewall","folsom","farrand","rec","c4c","engineering","events","kittredge","law","creek","east","seec","village","cinc"].entries()){
+      for (const [i, id] of [
+        "quad",
+        "portico",
+        "old-main",
+        "macky",
+        "umc",
+        "baker",
+        "varsity",
+        "sewall",
+        "folsom",
+        "farrand",
+        "rec",
+        "c4c",
+        "engineering",
+        "events",
+        "kittredge",
+        "law",
+        "creek",
+        "east",
+        "seec",
+        "village",
+        "cinc",
+      ].entries()) {
         await page.click("#map");
         await page.locator("#stops button").nth(i).click();
         await page.click("#walk");
         await page.waitForTimeout(320);
-        const pose=await state(page);
-        assert(pose.avatar&&pose.triangles>1000);
-        console.log(prefix+id,pose.x,pose.z,pose.y,pose.triangles);
-        await save(page,prefix+id);
+        const pose = await state(page);
+        assert(pose.avatar && pose.triangles > 1000);
+        console.log(prefix + id, pose.x, pose.z, pose.y, pose.triangles);
+        await save(page, prefix + id);
       }
-      for(const [name,x,z,yaw,pitch] of [["north-main",-213,-100,Math.PI,.23],["oblique",-178,-23,.78,.2],["fiske",580,567,-1.57,.13],["stearns",1600,1107,0,.32]]){
-        await visit(page,x,z,yaw,pitch);
-        await save(page,prefix+name);
+      for (const [name, x, z, yaw, pitch] of [
+        ["bridge-19", 97, -294, 0, 0.12],
+        ["bridge-east", 1714, -305, 0.32, 0.1],
+        ["north-main", -213, -100, Math.PI, 0.23],
+        ["oblique", -178, -23, 0.78, 0.2],
+        ["fiske", 580, 567, -1.57, 0.13],
+        ["stearns", 1600, 1107, 0, 0.32],
+      ]) {
+        await visit(page, x, z, yaw, pitch);
+        await save(page, prefix + name);
       }
       await page.close();
     }
-    assert.deepEqual(errors,[]);
+    assert.deepEqual(errors, []);
     return;
   }
   const meters = async (page) => parseInt(await page.textContent("#destinationMeters"), 10);
@@ -619,6 +655,10 @@ async function verify(browser, url, output) {
       ["Sewall Hall", "Sewall Hall"],
       ["stadium", "Folsom Field"],
       ["Farrand Field", "Farrand Field"],
+      ["CINC", "Center for Innovation and Creativity"],
+      ["ECOT", "Engineering Center Office Tower"],
+      ["SEEC", "Sustainability, Energy and Environment Community"],
+      ["Williams Village East", "Onizuka Hall"],
       ["C4C", "Center for Community"],
       ["Rec Center", "CU Student Recreation Center"],
       ["Buff Pool", "Buff Pool"],

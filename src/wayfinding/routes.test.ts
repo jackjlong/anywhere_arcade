@@ -133,3 +133,17 @@ test("the grid reaches the playable edges without wrapping across rows", () => {
   assert.ok(route.every(({ x, z }) => x >= left && x <= right && z >= top && z <= bottom));
   assert.ok(bearing(route.at(-1)!, goal, 0).arrived);
 });
+
+test("leaving the recessed Wolf Law wall finds a safe cell without crossing the wall", () => {
+  const ring = [
+    { x: 677, z: 801.78 },
+    { x: 764, z: 801.78 },
+    { x: 764, z: 875 },
+    { x: 677, z: 875 },
+  ];
+  const local = walkingGrid({ rings: [ring], trunks: [], walks: [] });
+  const route = local.route({ x: 687.7078, z: 801.33632 }, { x: 720, z: 900 });
+  assert.ok(route);
+  assert.ok(route[0].z < 801);
+  assert.ok(route.some(({ x }) => x < 677 || x > 764));
+});

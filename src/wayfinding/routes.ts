@@ -169,10 +169,17 @@ export function walkingGrid(ground: Grounds) {
     for (let x = Math.floor(from.x) - 1; x <= Math.ceil(from.x) + 1; x++)
       for (let z = Math.floor(from.z) - 1; z <= Math.ceil(from.z) + 1; z++) {
         const d = Math.hypot(x - from.x, z - from.z);
+        // A player stepping away from a wall can be 1.5 m from the
+        // first usable cell. Reject seeds across the wall by checking
+        // the midpoint with the same buffer used for route shortcuts.
         if (d <= 1.35) visit(x, z, d);
+        else if (d <= 1.8) {
+          const mid = { x: (from.x + x) / 2, z: (from.z + z) / 2 };
+          if (clear(mid, { x, z })) visit(x, z, d);
+        }
       }
     // Bound work for enclosed pins and disconnected areas.
-    while (costs.size < 60000) {
+    while (costs.size < 175000) {
       const step = queue.next();
       if (!step) break;
       const { x, z, cost } = step;

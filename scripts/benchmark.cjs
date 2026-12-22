@@ -187,6 +187,26 @@ module.exports = async function benchmark(browser, url, output, ready, navigate)
       // The first navigation tick paints the radar and labels together.
       await page.waitForFunction(() => document.querySelector("#nearby").textContent === "Norlin Quad");
       await save("controls");
+      if (process.env.BENCHMARK === "districts") {
+        profile.courses = {};
+        await page.waitForSelector("#dragHint", { state: "hidden" });
+        for (const [area, startX, z] of [
+          ["Norlin", -100.75, -1.12],
+          ["Williams", 1576, 1008.87],
+          ["Aerospace", 2252, -112.1],
+          ["Kittredge", 614, 605.74],
+        ]) {
+          const course = { ...route, startX, z };
+          const { frames, fromX, toX } = await page.evaluate(sprint, course);
+          const summary = summarize(frames);
+          profile.courses[area] = { course, fromX, toX, summary, frames };
+          console.log(name, area, summary);
+          await save(area);
+        }
+        assert.deepEqual(requests, []);
+        fs.writeFileSync(path.join(output, "benchmark.json"), JSON.stringify(results, null, 2) + "\n");
+        continue;
+      }
       if (process.env.BENCHMARK !== "stills") await measure(page, name, profile, route);
       await page.addInitScript(instrument);
       profile.stills = {};

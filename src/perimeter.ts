@@ -1,5 +1,5 @@
 import { entranceFront } from "./districtFronts.ts";
-import { sites, works, rails } from "./districts.ts";
+import { sites, works, rails, engineeringBridge } from "./districts.ts";
 import {
   BufferGeometry,
   Color,
@@ -300,7 +300,8 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const grades = ring.map(([x, z]) => ground(x, z));
     const min = Math.min(...grades);
     const max = Math.max(...grades);
-    const bottom = min - 3;
+    const suspended = id === engineeringBridge;
+    const bottom = suspended ? max + 5.2 : min - 3;
     // The Hillside houses face uphill toward campus. Keep their first
     // windows just above street grade even where the rear falls 8 m.
     const grade = ring[0][1] < -259 ? Math.max((min + max) / 2, max - 1.15) : (min + max) / 2;
@@ -321,7 +322,13 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
                   : 3.28;
     const stage = id === 878376684;
     const seec = id === 99613171;
-    const eave = seec ? grade + 10.5 : stage ? max + 0.6 : grade + levels * story + 1.1;
+    const eave = suspended
+      ? bottom + 4.3
+      : seec
+        ? grade + 10.5
+        : stage
+          ? max + 0.6
+          : grade + levels * story + 1.1;
     const tower = id === 205668779 || id === 205668781;
     const engineering = id >= 205668771 && id <= 205668783;
     const stone = project
@@ -347,6 +354,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     // A flat roof keeps long commercial frontages and the dense
     // Broadway courtyard from folding over their own concave corners.
     const flat =
+      suspended ||
       stage ||
       lab ||
       arena ||
@@ -389,6 +397,11 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
       return [v.x, eave + rise, v.y];
     };
     for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, [])) face(cap, inset(a), inset(b), inset(c));
+    if (suspended) {
+      const under = (i: number): Point => [polygon[i].x, bottom, polygon[i].y];
+      for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, []))
+        face(0x928377, under(a), under(b), under(c));
+    }
     // Shorter, paired lights on the blocks directly across Euclid
     // and Broadway. The distant commercial blocks use single panes.
     const near = [431976854, 210256197, 103498259, 242398221, 242398194, 215702009].includes(id);
@@ -411,6 +424,21 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
         y,
         z + dz * u - (0.09 * dx * winding) / length,
       ];
+      if (suspended) {
+        const panes = Math.max(1, Math.ceil(length / 2));
+        for (let k = 0; k < panes; k++) {
+          const a = (k + 0.04) / panes,
+            b = (k + 0.96) / panes;
+          face(
+            0x465962,
+            point(a, bottom + 0.57),
+            point(b, bottom + 0.57),
+            point(b, eave - 0.4),
+            point(a, eave - 0.4),
+          );
+        }
+        continue;
+      }
       if (stage) continue;
       if (length > 2)
         face(0xd7c5b3, point(0, eave - 0.36), point(1, eave - 0.36), point(1, eave), point(0, eave));

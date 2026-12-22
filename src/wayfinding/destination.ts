@@ -29,6 +29,17 @@ const approaches = new Map<string, Point>([
   ["Dal Ward Athletic Center", { x: 336.25, z: -202.32 }],
   ["Gold Biosciences Building", { x: 236.45, z: 14.62 }],
   ["Champions Center", { x: 448.66, z: -168.61 }],
+  // Exterior approaches for connected wings. A nearest edge or tagged
+  // door can be on a shared interior wall, especially at Engineering.
+  ["Administration Wing", { x: 722.5, z: 156.5 }],
+  ["Civil & Environmental Wing", { x: 724.6, z: 169.4 }],
+  ["Electrical Wing", { x: 724.8, z: 149.6 }],
+  ["North Tower", { x: 682.9, z: 103.3 }],
+  // South Tower has no outside face. Use the shared west lobby.
+  ["South Tower", { x: 632.85, z: 164.82 }],
+  ["Stores & Labs", { x: 701.2, z: 244.3 }],
+  ["Stearns East Hall", { x: 1664.2, z: 1090.7 }],
+  ["Arnett Hall", { x: 842.4, z: 591.9 }],
   ["955 Broadway", { x: 15.59, z: 450.06 }],
 ]);
 
