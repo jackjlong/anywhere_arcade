@@ -6,6 +6,8 @@ const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
 
 async function verify(browser, url, output) {
+  const snapshot = process.argv[3] ?? "dist/CU Boulder Sim.html";
+  if (process.env.RECOVERY_ONLY) return require("./recovery.cjs")(browser, url, output, snapshot);
   const errors = [];
   const ready = async (page, location) => {
     page.on("pageerror", (e) => {
@@ -22,7 +24,7 @@ async function verify(browser, url, output) {
     await page.goto(location + "?inspect");
     await page.waitForFunction(
       () =>
-        window.__campusReady || document.querySelector("#loading")?.textContent.includes("could not load"),
+        window.__campusReady || document.querySelector("#loading")?.dataset.failure,
       null,
       { timeout: 120000 },
     );
@@ -701,7 +703,6 @@ async function verify(browser, url, output) {
     await page.close();
     console.log("Desk movement, zoom, jump, collision, map search and postcard passed.");
   }
-  const snapshot = process.argv[3] ?? "dist/CU Boulder Sim.html";
   assert(fs.existsSync(snapshot));
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },
