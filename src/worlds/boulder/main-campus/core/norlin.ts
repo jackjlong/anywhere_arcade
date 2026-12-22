@@ -84,7 +84,7 @@ function finishMap(finish: Finish) {
   const palette = tile
     ? ["#ba5132", "#a1442e", "#cd623c", "#b95338", "#c05b3e", "#a7482e", "#df8a58"]
     : panels
-      ? ["#cd9577", "#cc9d80", "#d7a786", "#d7ac89", "#bc8d72", "#be937b"]
+      ? ["#d99e79", "#dfae83", "#dcaa87", "#e4b88f", "#c99a84", "#d29c77"]
       : ["#bf9374", "#b9866b", "#ad785d", "#d6af90", "#c39982", "#d3a482", "#bd8c6d", "#a97559"];
   ctx.fillStyle = tile ? "#67372b" : panels ? "#e6c6ab" : "#8a7567";
   ctx.fillRect(0, 0, size, size);
@@ -178,7 +178,7 @@ export function norlinFinishes() {
   const make = (finish: Finish) => {
     const map = finishMap(finish);
     return new MeshStandardMaterial({
-      color: finish === "sandstone" ? 0xded2cd : finish === "tile" ? 0xf7d0c6 : 0xd3c7c0,
+      color: finish === "sandstone" ? 0xded2cd : finish === "tile" ? 0xf7d0c6 : 0xf8e6d6,
       map,
       bumpMap: map,
       bumpScale: finish === "panels" ? 0.04 : 0.095,
@@ -264,6 +264,7 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     box(0x795846, x - 0.13, y - 0.15, z, depth + 0.26, 0.16, width + 0.26);
   }
 
+  const porticoFace = -27.055;
   function windowBay(x: number, y: number, z: number, width: number, height: number, cols: number, rows: number) {
     // Deep limestone jambs project beyond the weathered bronze glazing bars.
     box(shadow, x - 0.041, y, z, 0.055, height, width);
@@ -272,10 +273,17 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     }
     box(limestone, x - 0.138, y + height, z, 0.18, 0.235, width + 0.26);
     box(cap, x - 0.175, y - 0.115, z, 0.19, 0.116, width + 0.29);
-    const tint = new Color().setHex([0x435259, 0x4b5960, 0x536265, 0x596265][Math.floor(random() * 4)]);
+    // Suggest sunlit blinds behind the west reading room grids.
+    // Keep the upper panes darker under the portico and the wings cooler.
+    const portico = x === porticoFace;
+    const palette = portico || y > 13
+      ? [0x78664d, 0x827962, 0x958462, 0x716e5e]
+      : [0x435259, 0x4b5960, 0x536265, 0x596265];
+    const tint = new Color(palette[Math.floor(random() * palette.length)]);
     for (let c = 0; c < cols; c++) {
       for (let r = 0; r < rows; r++) {
-        const color = tint.clone().multiplyScalar(0.56 + (0.55 * r) / rows + 0.25 * random());
+        const light = portico ? (r < rows / 2 ? 1.18 : 0.36) : 0.56 + (0.55 * r) / rows;
+        const color = tint.clone().multiplyScalar(light + 0.25 * random());
         box(
           color.getHex(),
           x - 0.054,
@@ -345,12 +353,12 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     box(cap, foot - 0.075, 1.74, side * 29.4, 5.25, 0.14, 32.94);
   }
 
-  // Seven pairs of lights frame the entrance. The tallest central window sits
-  // directly on the carved limestone door surround.
-  box("panels", -27.055, rise, 0, 0.1, 11.05, 28.1);
-  for (const z of [-12.8, -9.1, -3.4, 0, 3.4, 9.1, 12.8]) {
-    windowBay(-27.055, 6.16, z, 1.44, 5.57, 4, 10);
-    if (z !== 0) windowBay(-27.055, 2.17, z, 1.39, 2.13, 2, 4);
+  // The six side bays sit just outside the pier axes in the west elevation.
+  // The center window sits directly on the carved limestone door surround.
+  box("panels", porticoFace, rise, 0, 0.1, 11.05, 28.1);
+  for (const z of [-13, -8.35, -3, 0, 3, 8.35, 13]) {
+    windowBay(porticoFace, 6.16, z, 1.44, 5.57, 4, 10);
+    if (z !== 0) windowBay(porticoFace, 2.17, z, 1.39, 2.13, 2, 4);
   }
   for (const side of [-1, 1]) {
     box(limestone, -27.34, rise, side * 1.226, 0.32, 4.83, 0.56);
@@ -423,9 +431,9 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
   for (let i = 0; i < treads; i++) {
     const x = foot + i * run;
     const top = ((i + 1) * rise) / treads;
-    box(0x98755f, x + 0.025, -0.33, 0, run - 0.025, top + 0.31, 26);
+    box(0x855e50, x + 0.025, -0.33, 0, run - 0.025, top + 0.31, 26);
     for (let j = 0; j < 13; j++) {
-      const color = new Color(0xa67e66).multiplyScalar(0.88 + 0.16 * random()).getHex();
+      const color = new Color(0xb99077).multiplyScalar(0.85 + 0.22 * random()).getHex();
       box(color, x, top - 0.066, (j - 6) * 2, run, 0.066, 1.994);
     }
   }
@@ -491,7 +499,12 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
       const flower = r < 0.41 && random() < 0.42;
       const y = rise + 1.11 - r * r * 1.79 + random() * 0.14 + (flower ? 0.16 : 0);
       const s = flower ? 0.077 : 0.135;
-      const matrix = new Matrix4().makeScale(s, s, s).setPosition(-31.75 + Math.sin(a) * r, y, z + Math.cos(a) * r);
+      // Let the outer foliage trail down the sides of each pot. Reuse the
+      // same clusters and leave the front clear enough to see the terracotta.
+      const trail = Math.max(0, (r - 0.41) / 0.07) * Math.abs(Math.cos(a));
+      const matrix = new Matrix4()
+        .makeScale(s, s + 0.16 * trail, s)
+        .setPosition(-31.75 + Math.sin(a) * r, y - 0.43 * trail, z + Math.cos(a) * (r + 0.12 * trail));
       flowers.push({
         matrix,
         color: flower ? (random() < 0.7 ? 0xe33420 : 0xffc335) : random() < 0.4 ? 0x839725 : 0x536a20,
@@ -560,7 +573,9 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
   batch(
     "norlin-glass",
     glazing,
-    new BoxGeometry(),
+    // Opaque backing and projecting frames hide the sides. Preserve the
+    // west face of the unit box, including its per-pane reflection angle.
+    new PlaneGeometry().rotateY(-Math.PI / 2).translate(-0.5, 0, 0),
     new MeshStandardMaterial({
       metalness: 0.31,
       roughness: 0.18,
@@ -580,7 +595,7 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
       const tint = [];
       const p = geometry.getAttribute("position");
       for (let i = 0; i < p.count; i++) {
-        const light = p.getY(i) > 7 ? 0.54 : 0.93;
+        const light = p.getY(i) > 7 ? 0.69 : 0.99;
         tint.push(light, light, light);
       }
       geometry.setAttribute("color", new Float32BufferAttribute(tint, 3));
