@@ -16,21 +16,7 @@ import {
 } from "./facade.ts";
 
 export function quad(f: Facade): boolean {
-  const {
-    building,
-    ring,
-    mains,
-    y0,
-    walls,
-    buff,
-    rose,
-    tile,
-    trim,
-    doors,
-    recesses,
-    glass,
-    frames,
-  } = f;
+  const { building, ring, mains, y0, walls, buff, rose, tile, trim, doors, recesses, glass, frames } = f;
   if (building.role === "norlin") {
     // The west terrace replaces the generic extrusion up to the returns.
     const west = clipX(clipX(ring, -16.78, "ge"), 29, "le");
@@ -100,7 +86,84 @@ function octagon(cx: number, cz: number, radius: number) {
 }
 export const mackyTurrets = [-182.75, -142.1].map((x) => octagon(x, -114.8, 2.42));
 
-/** South elevation after the 1952 and present-day Wikimedia Commons views.
+// The published front entrance waypoint is on this landing, ~4 m south
+// of the OSM threshold. Fit the outer ramps behind the two planted beds.
+const mid = -162.45,
+  landing = -114.6,
+  stair = -111.7;
+const half = 5.3,
+  edge = 17.9,
+  height = 0.8,
+  tread = 0.37,
+  stepCount = 5;
+const ramp = height / (edge - half);
+
+export function mackyWalk(base: Facade["elevationAt"]) {
+  const deck = base(-163.46, -119.56) + height;
+  return (x: number, z: number) => {
+    const y = base(x, z),
+      u = Math.abs(x - mid);
+    if (u > edge || z < -119.62 || z > stair + stepCount * tread) return y;
+    if (z <= landing) return deck;
+    if (u > half) return z <= stair ? Math.max(y, deck - ramp * (u - half)) : y;
+    if (z <= stair) return deck;
+    return y + (deck - y) * (1 - (z - stair) / (stepCount * tread));
+  };
+}
+
+function obstacle(x: number, z: number, w: number, d: number) {
+  return [
+    { x, z },
+    { x: x + w, z },
+    { x: x + w, z: z + d },
+    { x, z: z + d },
+  ];
+}
+export const mackyRails = [-1, 1].flatMap((s) => [
+  obstacle(mid + s * 1.81 - 0.035, stair - 0.36, 0.07, stepCount * tread + 0.6),
+  obstacle(mid + (s < 0 ? -edge : half), landing - 0.1, edge - half, 0.2),
+  obstacle(mid + s * half - 0.14, stair - 0.07, 0.28, stepCount * tread + 0.14),
+]);
+
+function mackyCourt(walls: Bucket, trim: Bucket, metal: Bucket, y0: number) {
+  // Shared step and ramp dimensions drive the rendered and walked surfaces.
+  function slab(
+    bucket: Bucket,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    dy = 0,
+    dz = 0,
+  ) {
+    addBox(bucket, { x, y: y0 + y, z }, { x: w, y: dy, z: 0 }, { x: 0, y: h, z: 0 }, { x: 0, y: dz, z: d });
+  }
+  slab(trim, mid - edge, -0.1, -119.62, edge * 2, height + 0.1, landing + 119.62);
+  slab(trim, mid - half, -0.1, landing, half * 2, height + 0.1, stair - landing);
+  for (let i = 0; i < stepCount; i++) {
+    const y = height * (1 - (i + 0.5) / stepCount);
+    slab(walls, mid - half, -0.1, stair + i * tread, half * 2, y + 0.06, tread);
+    slab(trim, mid - half, y - 0.04, stair + i * tread, half * 2, 0.04, tread);
+  }
+  for (const side of [-1, 1]) {
+    const x = mid + side * 1.81;
+    slab(metal, x - 0.035, height + 0.88, stair - 0.36, 0.07, 0.07, 0.36);
+    slab(metal, x - 0.035, height + 0.88, stair, 0.07, 0.07, stepCount * tread, 0, -height);
+    slab(metal, x - 0.035, height, stair - 0.36, 0.07, 0.92, 0.07);
+    slab(metal, x - 0.035, -0.06, stair + stepCount * tread - 0.07, 0.07, 1, 0.07);
+    slab(walls, mid + side * half - 0.14, -0.1, stair - 0.07, 0.28, height + 0.25, stepCount * tread + 0.14);
+    const u = mid + (side < 0 ? -edge : half);
+    slab(trim, u, side < 0 ? -1 : height - 1, landing, edge - half, 1, stair - landing, -side * height);
+    slab(walls, u, -0.1, landing - 0.1, edge - half, height + 0.28, 0.2);
+    slab(metal, u, height + 0.88, landing - 0.03, edge - half, 0.06, 0.06);
+    for (let i = 0; i <= 7; i++)
+      slab(metal, u + (i * (edge - half)) / 7, height, landing - 0.03, 0.06, 0.93, 0.06);
+  }
+}
+
+/** South elevation after CU's Scenic Photo Opportunities and Wikimedia Commons views.
  * All heights and individual tracery dimensions are photographic estimates. */
 function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring: Pt[], y0: number) {
   const body = clipZ(ring, -129, "le");
@@ -109,7 +172,7 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
   const center = clipX(clipX(front, -182.89, "ge"), -142.01, "le");
   addWalls(walls, center, y0 - 2.4, y0 + 22.8);
   addSouthGable(walls, center, y0 + 22.8, 9.3, 0);
-  const mid = -162.45;
+  mackyCourt(walls, trim, doors, y0);
 
   function block(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
     addBox(
@@ -155,6 +218,17 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
       }
     }
   }
+  // Four cusps are visible in the upper lights and over each paired door.
+  function quatrefoil(x: number, y: number, z: number, radius: number) {
+    function point(j: number, border: number) {
+      const a = (j * Math.PI) / 16;
+      const r = radius * (0.82 + 0.18 * Math.cos(4 * a)) + border;
+      return { x: x + r * Math.cos(a), y: y0 + y + r * Math.sin(a), z };
+    }
+    for (let j = 0; j < 32; j++) {
+      trim.face([point(j, 0), point(j + 1, 0), point(j + 1, 0.13), point(j, 0.13)], { x: 0, y: 0, z: 1 });
+    }
+  }
   function opening(
     x: number,
     y: number,
@@ -174,24 +248,16 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
     block(trim, x, y - 0.19, z + 0.25, w + 1.28, 0.28, 0.6);
     const bay = w / count;
     const spring = portal ? h - 0.09 : h - 0.6;
+    if (portal) quatrefoil(x, y + h + 1.36, z + 0.18, 0.51);
+    if (count === 6) {
+      for (const s of [-1, 1]) quatrefoil(x + s * bay, y + h + 1.52, z + 0.18, 0.64);
+    }
     for (let i = 0; i < count; i++) {
       const offset = -r + (i + 0.5) * bay;
       const inner = Math.min(1.48, lift * 0.7);
       arch(trim, x + offset, y + spring, z + 0.15, bay / 2 - 0.07, inner, 0.16);
       if (portal) {
-        // Round tracery in each fanlight.
-        for (let j = 0; j < 24; j++) {
-          const t = (j * Math.PI) / 12;
-          const point = (angle: number, radius: number) => ({
-            x: x + offset + radius * Math.cos(angle),
-            y: y0 + y + h + 0.48 + radius * Math.sin(angle),
-            z: z + 0.17,
-          });
-          trim.face(
-            [point(t, 0.84), point(t, 0.99), point(t + Math.PI / 12, 0.99), point(t + Math.PI / 12, 0.84)],
-            { x: 0, y: 0, z: 1 },
-          );
-        }
+        quatrefoil(x + offset, y + h + 0.48, z + 0.17, 0.89);
         block(trim, x + offset, y, z + 0.04, bay - 0.08, h - 0.5, 0.11);
         for (let j = -3; j <= 3; j++)
           block(trim, x + offset + (j * bay) / 8, y, z + 0.088, 0.055, h - 0.5, 0.08);
@@ -199,12 +265,13 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
         block(doors, x + offset, y, z + 0.136, 0.041, h - 0.5, 0.045);
         for (const s of [-1, 1]) {
           block(doors, x + offset + s * 0.136, y + 0.93, z + 0.17, 0.053, 0.56, 0.095);
-          for (const yy of [0.42, 2.13]) {
-            block(trim, x + offset + s * bay * 0.25, y + yy, z + 0.163, bay * 0.38, 1.38, 0.062);
+          for (const yy of [0.34, 1.83]) {
+            block(trim, x + offset + s * bay * 0.25, y + yy, z + 0.163, bay * 0.38, 1.17, 0.062);
           }
         }
       } else {
-        block(trim, x + offset, y + h * 0.51, z + 0.1, bay, 0.75, 0.19);
+        block(trim, x + offset, y + h * 0.45, z + 0.1, bay, 1.21, 0.19);
+        arch(trim, x + offset, y + h * 0.43, z + 0.123, bay / 2 - 0.08, 0.2, 0.16);
         for (let j = 1; j <= 9; j++) block(walls, x + offset, y + (h * j) / 10, z + 0.02, bay, 0.033, 0.08);
       }
       if (i !== 0) block(trim, x + offset - bay / 2, y, z + 0.15, 0.18, h + 0.1, 0.33);
@@ -213,7 +280,9 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
 
   // Three entry arches and a six-light window between the lancets.
   const face = -119.29;
-  for (const s of [-1, 0, 1]) opening(mid + s * 12.45, 0.09, face, 8.22, 4.52, 2.32, 2, true);
+  for (const s of [-1, 0, 1]) opening(mid + s * 12.45, height, face, 8.22, 4.52 - height, 2.32, 2, true);
+  block(trim, mid, 30.21, face + 0.16, 0.84, 3.59, 0.56);
+  block(trim, mid, 33.76, face + 0.2, 1.12, 0.19, 0.71);
   opening(mid, 9.74, face, 11.26, 9.39, 3.35, 6);
   for (const s of [-1, 1]) opening(mid + s * 12.68, 9.74, face, 2.75, 9.25, 2.23, 1);
   block(trim, mid, 7.74, face + 0.3, 41, 0.25, 0.65);

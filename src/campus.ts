@@ -21,6 +21,7 @@ import { createFolsom, folsomRings } from "./folsom.ts";
 import { createSewall, sewallRings, sewallObstacles, sewallField } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { createBicycles } from "./bicycles.ts";
+import { mackyWalk, mackyRails } from "./worlds/boulder/main-campus/core/quad.ts";
 import { oldMainDetails } from "./oldMain.ts";
 import { addFoothills } from "./foothills.ts";
 import { terraceFurniture } from "./terrace.ts";
@@ -317,14 +318,13 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const furniture = terraceFurniture(elevationAt);
   scene.add(furniture.group);
   rings.push(...furniture.rings);
-  const courts = publicCourts(elevationAt);
+  const courts = publicCourts(mackyWalk(elevationAt));
   scene.add(courts.group);
   const field = campusSurface(elevationAt, ground.finish(trees, [...rings, ...courts.rings]), loader,ground.outer);
   const grass = lawnBlades(field, mobile,ground.outer);
   scene.add(field, grass.mesh);
   rings.push(...terrace.rings, ...mackyTurrets);
   const oldMain = oldMainDetails(elevationAt);
-  rings.push(...oldMain.rings);
 
   const buildings = createCoreBuildings(elevationAt);
   lake.finish(buildings);
@@ -458,10 +458,10 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     scene,
     sun,
     daylight,
-    elevationAt: oldMain.walk(lake.walk(terrace.elevationAt)),
-    // The boom can swing over the water while feet stay behind the rails.
+    elevationAt: oldMain.walk(mackyWalk(lake.walk(terrace.elevationAt))),
+    // The camera can swing over the low stair rails and bridge parapets.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
-    rings: [...rings,...banks, ...lake.rings, ...courts.rings, ...southObstacles],
+    rings: [...rings, ...banks, ...lake.rings, ...oldMain.rings, ...mackyRails, ...courts.rings, ...southObstacles],
     compact,
     cull,
     nearTrunks,

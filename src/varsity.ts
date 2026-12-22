@@ -147,30 +147,33 @@ function bridge() {
     if (color !== undefined) tint(stone, color);
     else stones.push(stone);
   }
-  // Two shallow masonry arches and a central pier as in CU's Varsity Pond
-  // photo (RECCS Connects, October 2022). The voussoirs follow each span.
+  // CU's Scenic Photo Opportunities shoreline view shows uninterrupted
+  // coping above a narrow pier, with radial stones meeting at the spring.
+  const radius = 4.81,
+    rise = 1.64,
+    spring = -2.16;
   const arch = new Shape();
   arch.moveTo(-14, -0.09);
   arch.lineTo(-14, -3.8);
   for (const mid of [-5.2, 5.2]) {
-    arch.lineTo(mid - 4.62, -3.8);
-    arch.lineTo(mid - 4.62, -2.16);
-    arch.absellipse(mid, -2.16, 4.62, 1.52, Math.PI, 0, true, 0);
-    arch.lineTo(mid + 4.62, -3.8);
+    arch.lineTo(mid - radius, -3.8);
+    arch.lineTo(mid - radius, spring);
+    arch.absellipse(mid, spring, radius, rise, Math.PI, 0, true, 0);
+    arch.lineTo(mid + radius, -3.8);
     for (let i = 0; i < 33; i++) {
       const a = (Math.PI * (i + 0.5)) / 33;
       const da = (Math.PI * 0.482) / 33;
       const edge = new Shape();
-      edge.moveTo(mid + 4.62 * Math.cos(a - da), -2.16 + 1.52 * Math.sin(a - da));
+      edge.moveTo(mid + radius * Math.cos(a - da), spring + rise * Math.sin(a - da));
       for (const [angle, offset] of [
         [a + da, 0],
         [a + da, 0.34],
         [a - da, 0.34],
       ]) {
-        edge.lineTo(mid + (4.62 + offset) * Math.cos(angle), -2.16 + (1.52 + offset) * Math.sin(angle));
+        edge.lineTo(mid + (radius + offset) * Math.cos(angle), spring + (rise + offset) * Math.sin(angle));
       }
       const trim = new ExtrudeGeometry(edge, { depth: 3.9, bevelEnabled: false }).translate(0, 0, -1.95);
-      tint(trim, [0xc6a37f, 0xad7f62, 0xbf9978, 0xd3b490][i % 4]);
+      tint(trim, [0xbd937d, 0xa67664, 0xbb8c74, 0xc8a48f][i % 4]);
     }
   }
   arch.lineTo(14, -3.8);
@@ -182,10 +185,6 @@ function bridge() {
     block(i * 1.36, -0.024, 0, 1.35, 0.048, 3.84, i % 2 ? 0xbcb3a3 : 0xc1b7a4);
   }
   for (const side of [-1, 1]) {
-    // Each springing rests on a squared-off stone foundation.
-    const end = side * 9.98;
-    block(end, -2.57, 0, 2.6, 2.08, 4.12);
-    block(end, -1.52, 0, 2.73, 0.15, 4.24, 0xbd9775);
     const z = side * 1.65;
     // Curbed edge and dark bronze grip with short return brackets.
     block(0, 0.065, 1.435 * side, 27.4, 0.13, 0.16, 0xa3876f);
@@ -199,19 +198,21 @@ function bridge() {
       block(i * 1.67, 0.66, 1.37 * side, 0.046, 0.046, 0.17, 0x594534);
       block(i * 1.67, 0.66, 1.43 * side, 0.09, 0.125, 0.025, 0x423629);
     }
-    block(0, 0.41, z, 27.6, 0.84, 0.43);
-    block(0, 0.84, z, 27.6, 0.07, 0.47, 0x806045);
-    for (let i = -14; i < 14; i++) {
-      block(i + 0.5, 0.94, z, 0.985, 0.14, 0.55, i % 3 ? 0xcbb08e : 0xd5b99c);
+    block(0, 0.435, z, 27.6, 0.89, 0.46);
+    // Fine joints between the weathered coping stones. Keep the inside
+    // face on the same 1.42 m line used for foot and shoulder clearance.
+    for (let i = -15; i < 15; i++) {
+      block((i + 0.5) * 0.92, 0.947, z, 0.911, 0.134, 0.49, i % 3 ? 0x967461 : 0xab856c);
     }
-    for (const x of [-13.65, 0, 13.65]) {
-      block(x, 0.52, z, 0.76, 1.08, 0.62);
-      block(x, 1.11, z, 0.86, 0.12, 0.72, 0xcfb498);
-      block(x, 1.19, z, 0.74, 0.045, 0.62, 0xddc4a2);
-    }
-    block(0, -1.57, side * 1.91, 1.04, 3.14, 0.56);
-    block(0, -0.07, side * 1.91, 1.19, 0.16, 0.7, 0xba9871);
+    for (const x of [-13.65, 13.65]) block(x, 0.37, z, 0.71, 0.77, 0.48);
   }
+  // The banner lamp sits behind the inside edge of the west parapet.
+  const lamp = -11.9;
+  tint(new CylinderGeometry(0.055, 0.087, 4.01, 10).toNonIndexed().translate(lamp, 2.98, 1.64), 0x302e2b);
+  tint(new CylinderGeometry(0.38, 0.29, 0.12, 16).toNonIndexed().translate(lamp, 5, 1.64), 0x302e2b);
+  tint(new CylinderGeometry(0.27, 0.19, 0.08, 16).toNonIndexed().translate(lamp, 4.91, 1.64), 0xe6dbc0);
+  for (const y of [3.06, 4.52]) block(lamp - 0.4, y, 1.64, 0.91, 0.034, 0.034, 0x302e2b);
+  block(lamp - 0.44, 3.79, 1.64, 0.65, 1.44, 0.025, 0xd9bb79);
   const shell = mergeGeometries(stones).applyMatrix4(grade);
   projectFinish(shell, "sandstone");
   const sandstone = new Mesh(shell, new MeshStandardMaterial({ color: 0xb48667 }));

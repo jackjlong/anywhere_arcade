@@ -2,6 +2,7 @@
  * The historic-core footprints stay on the surveyed rings.
  * Run: node --experimental-strip-types src/worlds/boulder/main-campus/core/check.ts
  */
+import { mackyWalk, mackyRails, mackyTurrets } from "./quad.ts";
 import { Bucket } from "./facade.ts";
 import { buildFacadeBatches } from "./buildings.ts";
 import perimeter from "../../../../../data/processed/boulder/main-campus/core/perimeter.json" with { type: "json" };
@@ -189,6 +190,27 @@ for (const door of hall.entrances) {
   if (grade(walker.x, walker.z) !== ground(walker.x, walker.z)) errors.push("Old Main stair exit blocked");
 }
 
+// CU's Macky entrance waypoint projects onto the raised landing.
+const macky = all.find((b) => b.role === "macky")!;
+const court = {
+  rings: [...mackyRails, ...mackyTurrets, macky.ring.map(([x, z]) => ({ x, z }))],
+  nearTrunks: [],
+};
+const landing = mackyWalk(() => 0);
+const visitor = { x: -162.39849, z: -109 };
+advance(visitor, { x: 0, z: -1 }, { x: 0, z: -1 }, 6.69823, court);
+if (Math.abs(visitor.z + 115.69823) > 0.01 || landing(visitor.x, visitor.z) < 0.7)
+  errors.push("Macky stair approach blocked");
+for (const s of [-1, 1]) {
+  const approach = { x: -162.45 + s * 19, z: -112.1 };
+  advance(approach, { x: -s, z: 0 }, { x: -s, z: 0 }, 19, court);
+  if (Math.abs(approach.x + 162.45) > 0.5 || landing(approach.x, approach.z) < 0.7)
+    errors.push("Macky ramp blocked");
+  for (let i = 0; i <= 60; i++) {
+    const x = -162.45 + s * (5.3 + 0.21 * i);
+    if (Math.abs(landing(x, -113) - 0.8 * (1 - i / 60)) > 0.01) errors.push("Macky ramp gap");
+  }
+}
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);
