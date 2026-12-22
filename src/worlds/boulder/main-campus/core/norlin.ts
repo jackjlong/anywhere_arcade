@@ -74,6 +74,23 @@ function texture(ctx: CanvasRenderingContext2D) {
   return map;
 }
 
+// Build soft mineral patches once, at several scales, for both rubble and dressed stone.
+function mineralField(width: number, height: number, random: () => number) {
+  const noise = raster(width, height);
+  const source = raster(128, 128);
+  const field = source.createImageData(128, 128);
+  for (let i = 0; i < field.data.length; i += 4) {
+    field.data[i] = field.data[i + 1] = field.data[i + 2] = random() * 255;
+    field.data[i + 3] = 255;
+  }
+  source.putImageData(field, 0, 0);
+  for (const n of [12, 37, 76, 128]) {
+    noise.globalAlpha = n === 12 ? 1 : 0.37;
+    noise.drawImage(source.canvas, 0, 0, n, n, 0, 0, width, height);
+  }
+  return noise.getImageData(0, 0, width, height).data;
+}
+
 type Finish = "sandstone" | "panels" | "tile";
 function finishMap(finish: Finish) {
   const random = randomSequence();
@@ -84,14 +101,21 @@ function finishMap(finish: Finish) {
   const palette = tile
     ? ["#ba5132", "#a1442e", "#cd623c", "#b95338", "#c05b3e", "#a7482e", "#df8a58"]
     : panels
-      ? ["#d99e79", "#dfae83", "#dcaa87", "#e4b88f", "#c99a84", "#d29c77"]
+      ? ["#d7a686", "#e0b48d", "#e0af89", "#e3b992", "#ccaa94", "#dda57d"]
       : ["#bf9374", "#b9866b", "#ad785d", "#d6af90", "#c39982", "#d3a482", "#bd8c6d", "#a97559"];
   ctx.fillStyle = tile ? "#67372b" : panels ? "#e6c6ab" : "#8a7567";
   ctx.fillRect(0, 0, size, size);
+  function panelWidth(remaining: number) {
+    // Leave room for a full block at the end of the row.
+    return remaining < 370 ? remaining : Math.min(remaining - 160, 180 + Math.floor(random() * 130));
+  }
   for (let y = 0; y < size; ) {
     const h = tile ? 64 : panels ? 128 : Math.min(size - y, 12 + Math.floor(random() * 19));
-    for (let x = tile ? 0 : -120; x < size; ) {
-      const w = tile ? 32 : panels ? 154 + Math.floor(random() * 197) : Math.floor(31 + random() * 111);
+    // Stagger the panel joints and end each course exactly where its wrapped block starts.
+    const first = tile ? 0 : panels ? -Math.floor(random() * 180) : -120;
+    const end = panels ? size + first : size;
+    for (let x = first; x < end; ) {
+      const w = tile ? 32 : panels ? panelWidth(end - x) : Math.floor(31 + random() * 111);
       const color = palette[Math.floor(random() * palette.length)];
       const gap = tile ? 0 : panels ? 1.4 : 2.8;
       // Wrap cut blocks across the seam.
@@ -124,7 +148,8 @@ function finishMap(finish: Finish) {
   }
   // Fracture and sediment patterns soften the ashlar courses at eye level.
   if (!tile) {
-    for (let i = 0; i < 9500; i++) {
+    const flecks = panels ? 2400 : 9500;
+    for (let i = 0; i < flecks; i++) {
       ctx.fillStyle = random() < 0.58 ? "#220a0314" : "#fff3db24";
       ctx.fillRect(random() * size, random() * size, 2 + random() * 47, 1 + random() * 4);
     }
@@ -132,23 +157,11 @@ function finishMap(finish: Finish) {
   const data = ctx.getImageData(0, 0, size, size);
   // Layers of low-contrast aggregate at different physical scales soften
   // the machine-straight edges of the irregular sandstone courses.
-  const noise = raster(size, size);
-  const source = raster(128, 128);
-  const field = source.createImageData(128, 128);
-  for (let i = 0; i < field.data.length; i += 4) {
-    field.data[i] = field.data[i + 1] = field.data[i + 2] = random() * 255;
-    field.data[i + 3] = 255;
-  }
-  source.putImageData(field, 0, 0);
-  for (const n of [12, 37, 76, 128]) {
-    noise.globalAlpha = n === 12 ? 1 : 0.37;
-    noise.drawImage(source.canvas, 0, 0, n, n, 0, 0, size, size);
-  }
-  const clouds = noise.getImageData(0, 0, size, size).data;
+  const clouds = mineralField(size, size, random);
   const original = data.data.slice();
   for (let i = 0; i < data.data.length; i += 4) {
     const mineral = clouds[i] - 128;
-    const grain = (random() - 0.5) * (panels ? 24 : 43) + mineral * (panels ? 0.24 : 0.38);
+    const grain = (random() - 0.5) * (panels ? 19 : 43) + mineral * (panels ? 0.15 : 0.38);
     const displacement = tile || panels ? 0 : Math.round(mineral * 0.041 + (random() - 0.5) * 1.42);
     const j = (i + displacement * size * 4 + original.length) % original.length;
     for (let c = 0; c < 3; c++) data.data[i + c] = original[j + c] + grain;
@@ -162,7 +175,7 @@ export function projectFinish(geometry: BufferGeometry, finish: Finish) {
   const p = geometry.getAttribute("position");
   const n = geometry.getAttribute("normal");
   const uv = [];
-  const scale = finish === "tile" ? 6.4 : finish === "panels" ? 5.12 : 5.1;
+  const scale = finish === "tile" ? 6.4 : finish === "panels" ? 5.6 : 5.1;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       y = p.getY(i),
@@ -178,7 +191,7 @@ export function norlinFinishes() {
   const make = (finish: Finish) => {
     const map = finishMap(finish);
     return new MeshStandardMaterial({
-      color: finish === "sandstone" ? 0xded2cd : finish === "tile" ? 0xf7d0c6 : 0xf8e6d6,
+      color: finish === "sandstone" ? 0xded2cd : finish === "tile" ? 0xf7d0c6 : 0xf9ece3,
       map,
       bumpMap: map,
       bumpScale: finish === "panels" ? 0.04 : 0.095,
@@ -206,7 +219,8 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
   const limestone = 0xdacbb2,
     bronze = 0x363432,
     shadow = 0x201e1e,
-    cap = 0xc3ab91;
+    cap = 0xc3ab91,
+    joint = 0xe4bf99;
 
   function box(
     finish: Finish | number,
@@ -229,7 +243,8 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
         matrix.premultiply(new Matrix4().makeRotationY(deviation));
       }
       matrix.setPosition(...center);
-      const stone = finish === limestone || finish === cap || finish === 0xceba9f || (x < landing && y < rise);
+      const stone =
+        finish === limestone || finish === cap || finish === joint || finish === 0xceba9f || (x < landing && y < rise);
       (glass ? glazing : stone ? masonry : fittings).push({ matrix, color: finish });
     } else {
       const geom = new BoxGeometry(depth, height, width);
@@ -431,20 +446,20 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
   for (let i = 0; i < treads; i++) {
     const x = foot + i * run;
     const top = ((i + 1) * rise) / treads;
-    box(0x855e50, x + 0.025, -0.33, 0, run - 0.025, top + 0.31, 26);
+    box(0xab8069, x + 0.025, -0.33, 0, run - 0.025, top + 0.31, 26);
     for (let j = 0; j < 13; j++) {
-      const color = new Color(0xb99077).multiplyScalar(0.85 + 0.22 * random()).getHex();
+      const color = new Color(0xc69b7e).multiplyScalar(0.91 + 0.15 * random()).getHex();
       box(color, x, top - 0.066, (j - 6) * 2, run, 0.066, 1.994);
     }
   }
   // The piers carry six courses of different rose, buff and russet slabs.
   for (const z of piers) {
     for (let i = 0; i < 6; i++) {
-      const color = [0xc99877, 0xd8a588, 0xbb8271, 0xc89a82, 0xcc9674, 0xc08d7f][Math.floor(random() * 6)];
+      const color = [0xd39e7e, 0xd8ab8b, 0xc6947b, 0xcda48d, 0xd79d75, 0xc49b87][Math.floor(random() * 6)];
       const matrix = new Matrix4().makeScale(1.314, 1.755, 1.314);
       matrix.setPosition(-30.95, rise + 1.755 * (i + 0.5), z);
       slabs.push({ matrix, color });
-      box(cap, -31.611, rise + 1.755 * i, z, 1.322, 0.012, 1.322);
+      box(joint, -31.611, rise + 1.755 * i, z, 1.322, 0.012, 1.322);
     }
     box(cap, -31.66, 11.81, z, 1.42, 0.115, 1.42);
     box(limestone, -31.73, 11.925, z, 1.56, 0.145, 1.56);
@@ -545,15 +560,14 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
   edge.addColorStop(1, "#39211330");
   stone.fillStyle = edge;
   stone.fillRect(0, 0, 384, 512);
+  const patches = mineralField(384, 512, random);
   const slabData = stone.getImageData(0, 0, 384, 512);
   for (let i = 0; i < slabData.data.length; i += 4) {
-    const x = (i / 4) % 384,
-      y = Math.floor(i / 1536);
-    const sediment =
-      7 * Math.sin(x * 0.07 + y * 0.119 + 2 * Math.sin(y * 0.092)) +
-      6 * Math.cos(y * 0.14 - x * 0.08 + Math.cos(x * 0.06)) +
-      (random() - 0.5) * 33;
-    for (let c = i; c < i + 3; c++) slabData.data[c] += sediment - 6;
+    // Narrow iron bands follow the edges of the mineral patches.
+    const patch = patches[i] - 128;
+    const vein = Math.max(0, 1 - Math.abs(patch + 28) / 5);
+    const sediment = 0.27 * patch - 12 * vein + (random() - 0.5) * 29 - 5;
+    for (let c = i; c < i + 3; c++) slabData.data[c] += sediment;
   }
   stone.putImageData(slabData, 0, 0);
   const grain = texture(stone);
