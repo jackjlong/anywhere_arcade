@@ -95,6 +95,22 @@ function summarize(frames) {
   };
 }
 
+async function measure(page, name, profile, route) {
+  await page.waitForSelector("#dragHint", { state: "hidden" });
+  profile.trials = [];
+  for (let i = 1; i <= 3; i++) {
+    const { fromX, toX, frames } = await page.evaluate(sprint, route);
+    const summary = summarize(frames);
+    profile.trials.push({ fromX, toX, summary, frames });
+    console.log(name, i, summary);
+  }
+  await page.evaluate(instrument);
+  const { frames, submitted } = await page.evaluate(sprint, route);
+  assert(submitted.offscreenTriangles > 0 && submitted.bufferSubDataBytes > 0);
+  profile.resources = { frames: frames.length, submitted };
+  console.log(name, profile.resources);
+}
+
 module.exports = async function benchmark(browser, url, output, ready, navigate) {
   const route = { startX: -100.75, z: -1.12, warmup: 10, metres: 32 };
   const results = { webkit: browser.version(), route, profiles: {} };
@@ -127,19 +143,7 @@ module.exports = async function benchmark(browser, url, output, ready, navigate)
       else await page.click("#walk");
       assert.equal(await page.isVisible("#jump"), phone);
       await save("controls");
-      await page.waitForSelector("#dragHint", { state: "hidden" });
-      profile.trials = [];
-      for (let i = 1; i <= 3; i++) {
-        const { fromX, toX, frames } = await page.evaluate(sprint, route);
-        const summary = summarize(frames);
-        profile.trials.push({ fromX, toX, summary, frames });
-        console.log(name, i, summary);
-      }
-      await page.evaluate(instrument);
-      const { frames, submitted } = await page.evaluate(sprint, route);
-      assert(submitted.offscreenTriangles > 0 && submitted.bufferSubDataBytes > 0);
-      profile.resources = { frames: frames.length, submitted };
-      console.log(name, profile.resources);
+      if (process.env.BENCHMARK !== "stills") await measure(page, name, profile, route);
       await page.addInitScript(instrument);
       profile.stills = {};
       for (const id of ["quad", "portico", "steps", "west"]) {
