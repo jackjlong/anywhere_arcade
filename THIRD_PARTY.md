@@ -37,3 +37,9 @@ The three WebP textures are compressed versions of [Poly Haven CC0 assets](https
 [Three.js](https://github.com/mrdoob/three.js) powers the renderer.
 The static JavaScript bundle and standalone HTML include these credits and
 the MIT license from the installed Three.js package.
+
+## Additional districts
+
+The files in `data/processed/boulder/districts/` include OpenStreetMap-derived
+geometry © OpenStreetMap contributors, ODbL 1.0, and a separate USGS 3DEP
+height grid. See [district data and reconstruction](docs/DISTRICTS.md).
