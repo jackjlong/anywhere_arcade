@@ -1,5 +1,15 @@
 # CU Boulder Sim history
 
+## December 22, 2026 · Connected campus districts
+
+The [district walk](docs/DISTRICTS.md) extends the ground beyond the old Main Campus limits. The [December extract](https://github.com/jackjlong/anywhere_arcade/commit/edb1ef6) and [shared terrain and guide](https://github.com/jackjlong/anywhere_arcade/commit/06cee30) connect the historic core, southeast Main, north of the creek, Williams Village, East Campus and CINC. CU South remains outside the game. The map has 21 stops. Preview distance is straight-line. On a walk the arrow leads to the next turn and a gold line follows the suggested route.
+
+- [Old Main](https://github.com/jackjlong/anywhere_arcade/commit/dddf2e3), [Macky and Varsity](https://github.com/jackjlong/anywhere_arcade/commit/bfa6de2) gained distinct approaches. The [December plan comparison](https://github.com/jackjlong/anywhere_arcade/commit/e22470f) changed CHAP, Code Talker and Darley. The Baker stair check caught a conflicting shed footprint. The simulator follows the stair shown on CU’s plan.
+- [Route trials](https://github.com/jackjlong/anywhere_arcade/commit/efb325d) caught a failure when walking away from Wolf Law. Testing each destination exposed inaccessible interior walls and a bridge blocking the Engineering courtyard. [The fix](https://github.com/jackjlong/anywhere_arcade/commit/f3608b2) opens the crossing and uses exterior approaches for connected wings.
+- [Search and walking checks](https://github.com/jackjlong/anywhere_arcade/commit/7806851) cover 193 linked building codes. Press H while walking to hide the minimap and location, or use Controls on a phone. The [views](docs/DISTRICTS.md) show the result.
+- 58 tests, four validators and both builds passed. The standalone scene supplied the collision geometry for the 18-leg walk of 11,832 m. Separate runs from Norlin reached 284 named building records, covering 253,525 m summed across rounded distances. Targets included 105 entrances, 44 approaches and 135 edges. These are fixed-step motion tests. They establish reachability in the model from the tested start.
+- Headless WebKit captured all 21 stops, seven further views and two map scales at each viewport. The recovery tests included missing assets, WebGL and context loss and a slow download. JavaScript grew to 3.38 MB before compression. Physical devices and recognition by students remain untested.
+
 ## December 22, 2026 · Afternoon light on Norlin Quad
 
 The [opening view](docs/norlin-quad.jpg) and [portrait walk](docs/walking-guide.jpg) show the first stage of the visual rebuild. The daylight walking view in [Stanford Simulator](https://stanfordsimulator.com/) inspired the warm paths, cooler shade and clear sky. The new [lighting](https://github.com/jackjlong/anywhere_arcade/commit/ddfdcbe) uses CU's existing panorama, buildings and vegetation. The sun direction stays fixed. The atmospheric changes fade out beyond the quad.

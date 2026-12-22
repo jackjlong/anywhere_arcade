@@ -28,7 +28,9 @@ A failed image can still trigger the loading manager’s completion callback. Pr
 
 ### Walking destinations
 
-`src/wayfinding/destination.ts` picks an exterior point in local metres. Check modeled collision boundaries before adding an approach. The bearing is clockwise from north on the map. Adding camera yaw gives the on-screen direction. No path graph is used.
+`src/wayfinding/destination.ts` picks an exterior point in local metres. Check modeled collision boundaries before adding an approach. The bearing is clockwise from north on the map. Adding camera yaw gives the on-screen direction. The map preview uses that bearing. On first confirmation, `src/wayfinding/routes.ts` rasterizes walls, trunks and mapped paths into a one-metre grid. Weighted A* favors paved paths and limits work to 175,000 discovered cells. Line-of-sight checks reduce turns. A detour triggers replanning. A failed plan exposes a direct bearing. The four-metre arrival radius lets the walker stop before a closed facade. The guide can cross lawns and streets.
+
+The outer mesh, routes and collision code use the same east-positive x and south-positive z coordinates as the historic core. See [district coverage and regeneration](DISTRICTS.md). Keep elevated connectors out of ground collision. Inspect their underside and verify a continuous crossing.
 
 `src/wayfinding/guide.ts` keeps the map preview separate from the active pin. Confirming the preview resumes play with the same walker. Only the navigation controller handles resets and viewpoint jumps. Update the guide after movement and paint markers before the numbers and player arrow.
 
@@ -37,6 +39,7 @@ A failed image can still trigger the loading manager’s completion callback. Pr
 | Change | Start here |
 | --- | --- |
 | Buildings, roads, landscape, exterior context | `data/processed/boulder/main-campus/` contains the local records. See [source credits](../THIRD_PARTY.md). |
+| Additional districts | `scripts/districts.py` writes the data. `src/districts.ts` defines terrain sampling, work fences, crossings and planting. `src/perimeter.ts` and `src/districtFronts.ts` build the exterior mesh. |
 | Core buildings | `src/worlds/boulder/main-campus/core/` owns the footprint catalogue, district builders, shared facade parts and render batches. |
 | Grounds, trees, UMC | The sibling `grounds/`, `landscape/` and `umc-farrand/` directories own generation and validation. |
 | Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/folsom.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
@@ -64,6 +67,18 @@ npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
 ```
 
 The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+
+### Verifying the expanded campus
+
+Use a separate output directory for each run. Keep the source checkout and standalone file at the same revision. The cross-campus test reads collision geometry from the loaded game and runs the checkout’s guide and motion functions in Node at a fixed 30 Hz. It does not render the whole walk. The optional per-building sweep resets to the quad before each record. The 18-leg loop preserves position and velocity between destinations.
+
+```sh
+CROSS_CAMPUS=1 EVERY_BUILDING=1 npm run check:browser -- "$PWD/checks.local/walks" "dist/CU Boulder Sim.html"
+DISTRICTS=1 npm run check:browser -- "$PWD/checks.local/districts" "dist/CU Boulder Sim.html"
+BENCHMARK=districts npm run check:browser -- "$PWD/checks.local/timing" "dist/CU Boulder Sim.html"
+```
+
+The district run captures two map scales, every numbered stop and seven extra views on desktop and portrait. For timings, the runner drives one eastbound sprint in each of four districts per viewport, with a 10 m warmup followed by 32 m of sampling. Keep timing runs separate from other graphics workloads. Use multiple matched rounds in both orders for comparisons.
 
 ### Comparing Norlin Quad rendering
 
