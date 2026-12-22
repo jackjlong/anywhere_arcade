@@ -59,6 +59,23 @@ npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
 
 The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
 
+### Comparing Norlin Quad rendering
+
+Build each revision separately and save its portable file outside `dist/`. Use the same runner revision for both files and separate absolute output paths. Close other graphics workloads and run each command to completion before starting the next. The runner uses headless WebKit and blocks HTTP and HTTPS requests from the portable file.
+
+```sh
+BENCHMARK=1 npm run check:browser -- "$PWD/checks.local/before" "$BASELINE_HTML"
+BENCHMARK=1 npm run check:browser -- "$PWD/checks.local/after" "dist/CU Boulder Sim.html"
+```
+
+Each profile starts a fresh page. The portrait viewport is 390 × 844 with touch enabled and device pixel ratio 2. The app caps its drawing ratio at 1.65. Desktop uses 1440 × 900 at ratio 1. Both profiles exercise the same Shift + W input across the lawn, starting at x = −100.75 m and z = −1.12 m facing east. Each of three runs discards 10 m of acceleration and warmup, then samples the next 32 m. The student and pedestrians keep animating. A tap starts portrait play and the runner checks for the Jump button. Movement timing uses keyboard events on both profiles.
+
+- `benchmark.json` contains the actual canvas sizes, raw animation callback intervals, positions, main draw counts and triangles. Compare median, 95th percentile and the fractions over 33 and 50 ms. Check the endpoints and variation across trials.
+- A fourth run measures WebGL calls separately to keep instrumentation out of timing. Divide the submitted totals by its own frame count. On this path the offscreen draws are sun shadows. Startup totals also include the library reflection. Buffer updates measure bytes submitted through WebGL, excluding textures. Allocation, memory residency, power and GPU time require different measurements.
+- `BENCHMARK=stills` captures controls and four frozen views without the sprints. `BENCHMARK=shadows` instead advances the scene clock by 50 ms at each of seven poses, then holds it for a screenshot. This exercises the live shadow pass after turns, a return view, an oblique approach and the lake mirror. Compare each PNG with its counterpart at the same viewport. Never use the controlled clock for timing.
+
+For trees and pedestrians, `dynamicVisibility` puts visible instances first, followed by any others that can cast into the view. Sweeping their bounding spheres along the sunlight preserves shadows from behind the camera. The extra metre covers filtering and normal bias. Uploads include the complete populated portion of each buffer so a turn can expose an already sorted instance. A camera change refreshes the shadow map immediately, which can increase work during stationary turns. The reflection probe and lake retain all local casters.
+
 ### Checking startup failures
 
 Run this separately after the production build using the same WebKit installation.

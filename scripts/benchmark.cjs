@@ -178,6 +178,8 @@ module.exports = async function benchmark(browser, url, output, ready, navigate)
       if (phone) await page.tap("#walk");
       else await page.click("#walk");
       assert.equal(await page.isVisible("#jump"), phone);
+      // The first navigation tick paints the radar and labels together.
+      await page.waitForFunction(() => document.querySelector("#nearby").textContent === "Norlin Quad");
       await save("controls");
       if (process.env.BENCHMARK !== "stills") await measure(page, name, profile, route);
       await page.addInitScript(instrument);
