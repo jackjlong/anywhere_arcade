@@ -67,7 +67,7 @@ members = {w for _, refs in relations.values() for w in refs}
 
 
 def building(ref, t, ns, poly):
-    if ref == -18555106 or not view.intersects(poly) or poly.area < 22 or not poly.is_valid:
+    if ref in (-18555106,206682695) or not view.intersects(poly) or poly.area < 22 or not poly.is_valid:
         return
     if any(existing.geometries[i].intersection(poly).area > poly.area * .35 for i in existing.query(poly)):
         return
@@ -87,6 +87,22 @@ def building(ref, t, ns, poly):
     levels = int(t["building:levels"]) if t.get("building:levels", "").isdigit() else 0
     entrances = [dict(x=nodes[n][0], z=nodes[n][1], kind=doors[n]) for n in ns
                  if doors.get(n) in ("main", "yes") and poly.exterior.distance(Point(nodes[n])) < .1]
+    # December map fit, rounded metres. CHAP's OSM construction envelope
+    # covers staging as well as the structure. Estimate two angled wings.
+    if ref == 1436763895:
+        poly = Polygon([(693,400),(715,369),(727,381),(754,332),
+                        (782,345),(761,381),(741,394),(717,422)])
+    if ref == 1557223791:
+        # Code Talker's built south face extends farther into the courtyard.
+        poly = Polygon([(69,-458),(70,-496),(118,-496),(118,-550),
+                        (151,-550),(151,-534),(135,-534),(130,-484),
+                        (118,-473),(95,-473),(82,-457)])
+    # The four stacked glass connectors between Darley's towers are
+    # elevated, so they must not seal the pedestrian gap at grade.
+    if 1454459190 <= ref <= 1454459193:
+        return
+    if ref in (1331891746, 1331891747):
+        poly = Polygon([(x+2, z+5) for x,z in poly.exterior.coords])
     buildings.append(dict(id=ref, name=name, district=district,
                           levels=floors.get(ref, levels or (3 if poly.area > 700 else 2)),
                           mappedLevels=levels, entrances=entrances,
@@ -124,12 +140,30 @@ for ref, (t, ns) in ways.items():
         primary=15, secondary=12, tertiary=10, service=5, trunk=12, motorway=13).get(h,7)
     if t.get("width","").replace(".","",1).isdigit():
         width = min(24,max(1,float(t["width"])))
+    if ref in (896855306, 665208361, 663976513):
+        width = 3.8
     if t.get("bridge") or t.get("ford"):
         crossings.append(line.buffer(width/2 + .7))
     if box(-366,-259,535,462).contains(line):
         continue
     kind = "crossing" if t.get("footway") == "crossing" else "path" if foot else "road"
     streets.append(dict(id=ref, kind=kind, width=width, line=points(line.simplify(.18))))
+
+# A path terminating at an untagged facade is evidence for an approach,
+# not a surveyed door. Keep only close vertices and mark estimates explicitly.
+ends = STRtree([Point(s["line"][j]) for s in streets if s["kind"] == "path" for j in (0,-1)])
+for b in buildings:
+    if b["entrances"] or not b["name"] or b["id"] == 1436763895:
+        continue
+    candidates = []
+    for x,z in b["ring"]:
+        point = Point(x,z)
+        dist = point.distance(ends.geometries[ends.nearest(point)])
+        if dist <= 1.5:
+            candidates.append((dist,x,z))
+    if candidates:
+        _,x,z = min(candidates)
+        b["entrances"].append(dict(x=x, z=z, kind="estimated"))
 
 # Subtract the crossing decks from the collision and painted shoreline together.
 decks = unary_union(crossings)

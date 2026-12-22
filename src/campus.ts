@@ -1,4 +1,4 @@
-import { surfaces, districtWalls, banks } from "./districts.ts";
+import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
 import { campusDaylight } from "./daylight.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
@@ -103,7 +103,7 @@ export interface CampusWorld {
   updateFlag: () => void;
   nearTrunks: NearTrunk[];
   trunks: NearTrunk[];
-  walks:number[][][];
+  walks: number[][][];
 }
 
 export function createCampus(renderer: WebGLRenderer, manager = new LoadingManager()): CampusWorld {
@@ -239,7 +239,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     });
   }
   // Continue the two lines east of Folsom into the atmospheric haze.
-  // Both remain outside the walking area and clear of the street.
+  // Leave the mapped roadway clear.
   for (let i = 0; i < 10; i++)
     for (const side of [-1, 1]) {
       const x = 591 + i * 14 + scatter() * 2,
@@ -254,8 +254,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
         form: "broadleaf",
       });
     }
-  // A staggered riparian band below Stadium Drive and the bluff. Stays
-  // beyond the walked edge and avoids the mapped approach streets.
+  // A staggered riparian band below Stadium Drive and the bluff.
   for (let i = 0; i < 64; i++) {
     const x = 49 + i * 7.4,
       z = -288 - scatter() * 33;
@@ -320,8 +319,13 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   rings.push(...furniture.rings);
   const courts = publicCourts(mackyWalk(elevationAt));
   scene.add(courts.group);
-  const field = campusSurface(elevationAt, ground.finish(trees, [...rings, ...courts.rings]), loader,ground.outer);
-  const grass = lawnBlades(field, mobile,ground.outer);
+  const field = campusSurface(
+    elevationAt,
+    ground.finish(trees, [...rings, ...courts.rings]),
+    loader,
+    ground.outer,
+  );
+  const grass = lawnBlades(field, mobile, ground.outer);
   scene.add(field, grass.mesh);
   rings.push(...terrace.rings, ...mackyTurrets);
   const oldMain = oldMainDetails(elevationAt);
@@ -461,13 +465,28 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     elevationAt: oldMain.walk(mackyWalk(lake.walk(terrace.elevationAt))),
     // The camera can swing over the low stair rails and bridge parapets.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
-    rings: [...rings, ...banks, ...lake.rings, ...oldMain.rings, ...mackyRails, ...courts.rings, ...southObstacles],
+    rings: [
+      ...rings,
+      ...banks,
+      ...rails.map(ringOf),
+      ...lake.rings,
+      ...oldMain.rings,
+      ...mackyRails,
+      ...courts.rings,
+      ...southObstacles,
+    ],
     compact,
     cull,
     nearTrunks,
-    trunks:trees.filter(t=>t.form==="broadleaf"||t.form==="conifer").map(({x,z,trunk})=>({x,z,r:Math.max(.18,trunk)})),
-    walks:[...roads.features.filter(f=>!f.properties.tunnel&&["path","cycle"].includes(f.properties.class)).map(f=>f.geometry.coordinates as number[][]),
-           ...surfaces.streets.filter(s=>s.kind!=="road").map(s=>s.line)],
+    trunks: trees
+      .filter((t) => t.form === "broadleaf" || t.form === "conifer")
+      .map(({ x, z, trunk }) => ({ x, z, r: Math.max(0.18, trunk) })),
+    walks: [
+      ...roads.features
+        .filter((f) => !f.properties.tunnel && ["path", "cycle"].includes(f.properties.class))
+        .map((f) => f.geometry.coordinates as number[][]),
+      ...surfaces.streets.filter((s) => s.kind !== "road").map((s) => s.line),
+    ],
     updateFlag: oldMain.updateFlag,
   };
 }

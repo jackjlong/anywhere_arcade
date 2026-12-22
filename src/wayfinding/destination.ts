@@ -55,7 +55,7 @@ export function destination(place: Place, from: Point): Destination | undefined 
   for (const door of place.entrances ?? []) {
     const { kind } = door;
     if (kind === "main" || kind === "yes") consider(door, "entrance");
-    else if (!kind) consider(door, "approach");
+    else if (!kind || kind === "estimated") consider(door, "approach");
   }
   if (closest) return closest;
 

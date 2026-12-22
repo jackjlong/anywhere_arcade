@@ -1,11 +1,5 @@
-import {
-  Color,
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
-  Quaternion,
-  Vector3,
-} from "three";
+import { surfaces } from "./districts.ts";
+import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { roads, SPAWN, type CampusWorld } from "./campus.ts";
 import { clearView } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
@@ -50,13 +44,23 @@ const walks: [number, number[]][] = [
   [482555226, [0.17, -0.67]],
   [879412651, [0.32, -0.61]],
   [1278557968, [0.31, -0.76]],
+  // Seed additional groups on mapped sidewalks by the district entrances.
+  ...[
+    28775461, 46371878, 46493391, 211160367, 264632645, 878796410, 58187432, 194217254, 194217255, 194216348,
+    216703115, 216703116, 214006609, 214006610, 214006620, 99613202, 203498311, 203504333, 898163984,
+    74841885, 74841893, 74841896, 74841897, 99445266, 194217259, 203306875, 203361173, 203532383, 203532385,
+    203532415, 74841902,
+  ].map((id, i): [number, number[]] => [id, i % 3 ? [0.16 + (i % 5) * 0.12] : [-0.18, 0.67]]),
 ];
 
 type Point = { x: number; z: number };
 function pathFor(id: number, world: CampusWorld) {
   const feature = roads.features.find((f) => f.properties.osm_id === "way/" + id);
-  if (!feature) return;
-  const points = (feature.geometry.coordinates as number[][]).map(([x, z]) => ({ x, z }));
+  const line =
+    (feature?.geometry.coordinates as number[][] | undefined) ??
+    surfaces.streets.find((s) => s.id === id)?.line;
+  if (!line) return;
+  const points = line.map(([x, z]) => ({ x, z }));
   const lengths = [0];
   for (let i = 1; i < points.length; i++) {
     lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));

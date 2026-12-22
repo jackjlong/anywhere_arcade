@@ -1,4 +1,5 @@
-import { sites, works } from "./districts.ts";
+import { entranceFront } from "./districtFronts.ts";
+import { sites, works, rails } from "./districts.ts";
 import {
   BufferGeometry,
   Color,
@@ -6,6 +7,7 @@ import {
   Float32BufferAttribute,
   Mesh,
   MeshLambertMaterial,
+  Uint8BufferAttribute,
   ShapeUtils,
   Vector2,
 } from "three";
@@ -266,6 +268,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   const positions: number[] = [],
     colors: number[] = [];
   const tint = new Color();
+  const pane: number[] = [];
   const indices: number[] = [],
     ends: number[] = [];
   type Point = [number, number, number];
@@ -274,6 +277,10 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const i = positions.length / 3;
     indices.push(i, i + 1, i + 2);
     if (d) indices.push(i, i + 2, i + 3);
+    // Local corners for a recessed frame and sky gradient on each pane.
+    const window = tint.b > tint.r && tint.b > tint.g;
+    if (window) pane.push(0, 0, 255, 0, 255, 255, 0, 255);
+    else pane.push(0, 0, 0, 0, 0, 0, ...(d ? [0, 0] : []));
     for (const p of d ? [a, b, c, d] : [a, b, c]) {
       positions.push(...p);
       colors.push(tint.r, tint.g, tint.b);
@@ -281,11 +288,13 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   }
 
   for (const { id, ring, levels, district, entrances, name } of sites) {
-    const dorm=/Hall|Stearns|Darley|Court|Kittredge/.test(name);
-    const lab=/Aerospace Engineering|Sustainability|Biotec|Space Science|Wolf Law|Learning Laboratory/.test(name);
-    const arena=id===46938886;
-    const highRise=levels>=6;
-    const project=id===1436763895;
+    const dorm = /Hall|Stearns|Darley|Court|Kittredge/.test(name);
+    const lab = /Aerospace Engineering|Sustainability|Biotec|Space Science|Wolf Law|Learning Laboratory/.test(
+      name,
+    );
+    const arena = id === 46938886;
+    const highRise = levels >= 6;
+    const project = id === 1436763895;
     const xs = ring.map((p) => p[0]),
       zs = ring.map((p) => p[1]);
     const grades = ring.map(([x, z]) => ground(x, z));
@@ -296,16 +305,40 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     // windows just above street grade even where the rear falls 8 m.
     const grade = ring[0][1] < -259 ? Math.max((min + max) / 2, max - 1.15) : (min + max) / 2;
     const east = ring[0][0] > 560;
-    const story = arena ? 5.2 : lab ? 4.4 : dorm ? 3.15 : east ? 3.8 : 3.28;
-    const eave = grade + levels * story + 1.1;
+    const story =
+      id === -12098405
+        ? 3.3
+        : id === 46938901
+          ? 2.15
+          : arena
+            ? 5.2
+            : lab
+              ? 4.4
+              : dorm
+                ? 3.15
+                : east
+                  ? 3.8
+                  : 3.28;
+    const stage = id === 878376684;
+    const seec = id === 99613171;
+    const eave = seec ? grade + 10.5 : stage ? max + 0.6 : grade + levels * story + 1.1;
     const tower = id === 205668779 || id === 205668781;
     const engineering = id >= 205668771 && id <= 205668783;
-    const stone = project ? 0x867569 : arena ? 0x94755d : lab ? 0xc79171 :
-    highRise&&dorm ? (id===1352305804?0xd0aa87:0x9f6046) : tower
-      ? 0xc5b59e
-      : engineering
-        ? 0xb5987c
-        : [0x895747, 0xb48c72, 0xc0a894, 0xa07565][Math.abs(id) % 4];
+    const stone = project
+      ? 0x867569
+      : arena
+        ? 0x94755d
+        : lab
+          ? 0xc79171
+          : highRise && dorm
+            ? id === 1352305804
+              ? 0xd0aa87
+              : 0x9f6046
+            : tower
+              ? 0xc5b59e
+              : engineering
+                ? 0xb5987c
+                : [0x895747, 0xb48c72, 0xc0a894, 0xa07565][Math.abs(id) % 4];
     const lowX = Math.min(...xs),
       highX = Math.max(...xs);
     const lowZ = Math.min(...zs),
@@ -313,10 +346,43 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const distance = Math.min(highX - lowX, highZ - lowZ);
     // A flat roof keeps long commercial frontages and the dense
     // Broadway courtyard from folding over their own concave corners.
-    const flat = lab||arena||highRise||project||id===46938901||ring.length>26||id === 431976854 || id === 1382710922 || (highX < -469 && lowZ < 290);
+    const flat =
+      stage ||
+      lab ||
+      arena ||
+      highRise ||
+      project ||
+      id === 46938901 ||
+      ring.length > 26 ||
+      id === 431976854 ||
+      id === 1382710922 ||
+      (highX < -469 && lowZ < 290);
     const rise = tower || flat ? 0 : Math.min(4.4, distance * 0.14);
     const cap = tower || flat ? 0x68655e : engineering || levels >= 3 ? 0x994d38 : 0x574944;
     const top = new Vector2((lowX + highX) / 2, (lowZ + highZ) / 2);
+    // Fiske's 65-foot projection dome is housed inside a faceted shell.
+    // The radius and center follow the arc in the mapped northeast wall.
+    if (id === 46938901) {
+      const crown = (i: number, j: number): Point => {
+        const a = ((i + (j % 2) * 0.5) * Math.PI) / 12,
+          b = (j * Math.PI) / 14;
+        return [
+          633 + 14 * Math.cos(a) * Math.cos(b),
+          eave - 0.25 + 10.7 * Math.sin(b),
+          565 + 14 * Math.sin(a) * Math.cos(b),
+        ];
+      };
+      for (let j = 0; j < 7; j++)
+        for (let i = 0; i < 24; i++) {
+          const a = crown(i, j),
+            b = crown(i + 1, j),
+            c = crown(i + 1, j + 1),
+            d = crown(i, j + 1);
+          face(0xd2cfc7, a, b, d);
+          if (j < 6) face(0xc5c1b9, b, c, d);
+        }
+    }
+    entranceFront(id, ground, face);
     const polygon = ring.map(([x, z]) => new Vector2(x, z));
     const inset = (i: number): Point => {
       const v = polygon[i].clone().lerp(top, tower || flat ? 0 : 0.34);
@@ -345,47 +411,100 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
         y,
         z + dz * u - (0.09 * dx * winding) / length,
       ];
+      if (stage) continue;
       if (length > 2)
         face(0xd7c5b3, point(0, eave - 0.36), point(1, eave - 0.36), point(1, eave), point(0, eave));
       if (length < 2.3) continue;
-      const spacing = lab ? 3 : dorm?3.3:engineering ? 4.65 : 4.1;
-      const bays = Math.max(1,Math.floor(length / spacing));
-      const doors=entrances.map(({x:ex,z:ez})=>({u:((ex-x)*dx+(ez-z)*dz)/length**2,
-        offset:Math.abs((ex-x)*dz-(ez-z)*dx)/length,y:ground(ex,ez)}))
-        .filter(d=>d.u>=0&&d.u<=1&&d.offset<.12);
-      for(const {u,y} of doors){
-        const half=Math.min(1.28/length,.4);
-        const a=Math.min(1-half,Math.max(half,u));
-        face(0x3b3029,point(a-half,y-.35),point(a+half,y-.35),point(a+half,y+2.9),point(a-half,y+2.9));
-        const glass=(s:number,h:number)=>{
-          const p=point(s,h);p[0]+=.03*dz*winding/length;p[2]-=.03*dx*winding/length;return p;
+      const spacing = lab ? 3 : dorm ? 3.3 : engineering ? 4.65 : 4.1;
+      const bays = Math.max(1, Math.floor(length / spacing));
+      const doors = entrances
+        .map(({ x: ex, z: ez }) => ({
+          u: ((ex - x) * dx + (ez - z) * dz) / length ** 2,
+          offset: Math.abs((ex - x) * dz - (ez - z) * dx) / length,
+          y: ground(ex, ez),
+        }))
+        .filter((d) => d.u >= 0 && d.u <= 1 && d.offset < 0.12);
+      for (const { u, y } of doors) {
+        const half = Math.min(1.28 / length, 0.4);
+        const a = Math.min(1 - half, Math.max(half, u));
+        face(
+          0x3b3029,
+          point(a - half, y - 0.35),
+          point(a + half, y - 0.35),
+          point(a + half, y + 2.9),
+          point(a - half, y + 2.9),
+        );
+        if (district) {
+          const awning = (side: number, h: number, depth: number): Point => {
+            const p = point(a + side * (half + 0.5 / length), y + h);
+            p[0] += (depth * dz * winding) / length;
+            p[2] -= (depth * dx * winding) / length;
+            return p;
+          };
+          const depth = arena || lab ? 2.4 : 1.15;
+          face(0xac9e8d, awning(-1, 3, 0), awning(1, 3, 0), awning(1, 3, depth), awning(-1, 3, depth));
+          face(
+            0xd9c9ad,
+            awning(-1, 3, depth),
+            awning(1, 3, depth),
+            awning(1, 3.24, depth),
+            awning(-1, 3.24, depth),
+          );
+        }
+        const glass = (s: number, h: number) => {
+          const p = point(s, h);
+          p[0] += (0.03 * dz * winding) / length;
+          p[2] -= (0.03 * dx * winding) / length;
+          return p;
         };
-        for(const side of [-1,1]){
-          const l=a+side*half*.08,r=a+side*half*.86;
-          face(0x688184,glass(l,y+.37),glass(r,y+.37),glass(r,y+2.27),glass(l,y+2.27));
+        for (const side of [-1, 1]) {
+          const l = a + side * half * 0.08,
+            r = a + side * half * 0.86;
+          face(0x688184, glass(l, y + 0.37), glass(r, y + 0.37), glass(r, y + 2.27), glass(l, y + 2.27));
         }
       }
-      if(!district&&!near){
-        if(length>5)for(let l=0;l<Math.min(levels,4);l++){
-          const y=grade+1+l*story;
-          face(0x47575b,point(.16,y),point(.84,y),point(.84,y+1.43),point(.16,y+1.43));
-        }
+      if (district && length > 4) {
+        const b = grade + 0.43;
+        face(0xb19c85, point(0, b - 1.8), point(1, b - 1.8), point(1, b), point(0, b));
+      }
+      if (!district && !near) {
+        if (length > 5)
+          for (let l = 0; l < Math.min(levels, 4); l++) {
+            const y = grade + 1 + l * story;
+            face(0x47575b, point(0.16, y), point(0.84, y), point(0.84, y + 1.43), point(0.16, y + 1.43));
+          }
         continue;
       }
-      for (let level = tower||arena ? levels - 1 : 0; level < levels; level++) {
-        const y = grade + (lab?.48:1.1) + level * story;
-        if(lab||highRise||project||arena){
-          face(project?0xccccbd:arena?0x65483a:0xe0c9ad,point(0,y-.46),point(1,y-.46),point(1,y-.2),point(0,y-.2));
+      for (let level = tower || arena ? levels - 1 : 0; level < (seec ? 2 : levels); level++) {
+        const y = grade + (lab ? 0.48 : 1.1) + level * story;
+        if (lab || highRise || project || arena) {
+          face(
+            project ? 0xccccbd : arena ? 0x65483a : 0xe0c9ad,
+            point(0, y - 0.46),
+            point(1, y - 0.46),
+            point(1, y - 0.2),
+            point(0, y - 0.2),
+          );
         }
         for (let k = 0; k < bays; k++) {
-          const gap=lab||project?.045:highRise?.15:.21;
-          const u=(k+gap)/bays,v=(k+1-gap)/bays;
-          if(!level&&doors.some(d=>d.u>u-1.5/length&&d.u<v+1.5/length))continue;
-          if(lab||highRise||project){
-            const h=project?3:lab?3.23:1.7;
-            const mid=(u+v)/2;
-            for(const [a,b] of [[u,mid-.05/length],[mid+.05/length,v]]){
-              face(project?0x413835:(k+level)%4?0x375363:0x637983,point(a,y),point(b,y),point(b,y+h),point(a,y+h));
+          const gap = id === -12098405 ? 0.265 : lab || project ? 0.045 : highRise ? 0.15 : 0.21;
+          const u = (k + gap) / bays,
+            v = (k + 1 - gap) / bays;
+          if (!level && doors.some((d) => d.u > u - 1.5 / length && d.u < v + 1.5 / length)) continue;
+          if (lab || highRise || project) {
+            const h = project ? 3 : lab ? 3.23 : 1.7;
+            const mid = (u + v) / 2;
+            for (const [a, b] of [
+              [u, mid - 0.05 / length],
+              [mid + 0.05 / length, v],
+            ]) {
+              face(
+                project ? 0x413835 : (k + level) % 4 ? 0x375363 : 0x637983,
+                point(a, y),
+                point(b, y),
+                point(b, y + h),
+                point(a, y + h),
+              );
             }
             continue;
           }
@@ -414,7 +533,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
             }
             continue;
           }
-          if (east && x < 612 && level === 0)
+          if (district && !arena)
             face(
               0xd4c6b1,
               point(u - 0.04 / bays, y - 0.2),
@@ -434,18 +553,55 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     }
     ends.push(indices.length);
   }
+  // Pedestrian bridge rails follow the walking surface, including the
+  // curved descent from Stadium Drive. Deck heights are approximate.
+  for (const [a, b, c, d] of rails) {
+    const n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 2);
+    const at = (i: number, h: number, outer = false): Point => {
+      const [x, z] = outer ? d : a,
+        [u, v] = outer ? c : b;
+      const px = x + ((u - x) * i) / n,
+        pz = z + ((v - z) * i) / n;
+      return [px, ground(px, pz) + h, pz];
+    };
+    for (let i = 0; i < n; i++) {
+      for (const h of [0.27, 0.66, 1.1])
+        face(0x583e33, at(i, h), at(i + 1, h), at(i + 1, h + 0.09), at(i, h + 0.09));
+      face(0x98674c, at(i, 1.19), at(i + 1, 1.19), at(i + 1, 1.19, true), at(i, 1.19, true));
+      face(0x493328, at(i, -0.12), at(i + 0.07, -0.12), at(i + 0.07, 1.16), at(i, 1.16));
+    }
+    ends.push(indices.length);
+  }
+  // Four enclosed suspended passages connect the two Darley towers.
+  for (const low of [6, 14, 22, 30]) {
+    const y = ground(1581, 1173) + low;
+    for (const x of [1578, 1582]) {
+      face(0x536673, [x, y, 1167], [x, y, 1179], [x, y + 4, 1179], [x, y + 4, 1167]);
+    }
+    face(0x847366, [1578, y, 1167], [1582, y, 1167], [1582, y, 1179], [1578, y, 1179]);
+    face(0x847366, [1578, y + 4, 1167], [1582, y + 4, 1167], [1582, y + 4, 1179], [1578, y + 4, 1179]);
+  }
+  ends.push(indices.length);
   // Approximate December work perimeters. Match the collision polygons.
-  for(const ring of works){
-    for(let i=0;i<ring.length;i++){
-      const [x,z]=ring[i],[xx,zz]=ring[(i+1)%ring.length];
-      const count=Math.ceil(Math.hypot(xx-x,zz-z)/3);
-      function post(k:number,h:number):Point{
-        const a=x+(xx-x)*k/count,b=z+(zz-z)*k/count;
-        return [a,ground(a,b)+h,b];
+  for (const ring of works) {
+    for (let i = 0; i < ring.length; i++) {
+      const [x, z] = ring[i],
+        [xx, zz] = ring[(i + 1) % ring.length];
+      const count = Math.ceil(Math.hypot(xx - x, zz - z) / 3);
+      function post(k: number, h: number): Point {
+        const a = x + ((xx - x) * k) / count,
+          b = z + ((zz - z) * k) / count;
+        return [a, ground(a, b) + h, b];
       }
-      for(let k=0;k<count;k++){
-        face(0x394641,post(k,-.25),post(k+1,-.25),post(k+1,1.86),post(k,1.86));
-        face(k%3===0?0xe8b64e:0xaba69a,post(k,1.86),post(k+1,1.86),post(k+1,1.98),post(k,1.98));
+      for (let k = 0; k < count; k++) {
+        face(0x394641, post(k, -0.25), post(k + 1, -0.25), post(k + 1, 1.86), post(k, 1.86));
+        face(
+          k % 3 === 0 ? 0xe8b64e : 0xaba69a,
+          post(k, 1.86),
+          post(k + 1, 1.86),
+          post(k + 1, 1.98),
+          post(k, 1.98),
+        );
       }
     }
     ends.push(indices.length);
@@ -478,11 +634,58 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   ends.push(indices.length);
+  geometry.setAttribute("pane", new Uint8BufferAttribute(pane, 2, true));
   geometry.setIndex(indices);
   geometry.userData.buildingEnds = ends;
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }));
+  mesh.material.onBeforeCompile = (shader) => {
+    const vary = "varying vec2 sash; varying vec3 localPoint;\n";
+    shader.vertexShader =
+      vary +
+      "attribute vec2 pane;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+       #include <begin_vertex>
+       sash=pane; localPoint=position;
+    `,
+      );
+    shader.fragmentShader =
+      vary +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `
+       #include <color_fragment>
+       // Vary courses at metre scale and fade joints in the distance.
+       vec3 normalAxis=abs(normalize(cross(dFdx(localPoint),dFdy(localPoint))));
+       float h=localPoint.y*3.7;
+       float u=(normalAxis.x>normalAxis.z?localPoint.z:localPoint.x)*1.48;
+       vec2 stone=vec2(u+floor(h)*.41,h);
+       vec2 edge=abs(fract(stone)-.5);
+       float nearby=1.-smoothstep(42.,135.,length(vViewPosition));
+       float seed=fract(sin(dot(floor(stone),vec2(12.9898,78.233)))*4375.54);
+       float joint=smoothstep(.446,.5,max(edge.x,edge.y));
+       if (sash.x+sash.y>0.) {
+          vec2 frame=abs(sash-.5);
+          float bars=max(smoothstep(.445,.49,max(frame.x,frame.y)),1.-smoothstep(.006,.023,abs(sash.y-.71)));
+          vec3 sky=vec3(.19,.29,.38)*(.26+.74*sash.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb*.75+sky,vec3(.042,.039,.034),bars);
+       } else if(normalAxis.y<.18 && diffuseColor.r>diffuseColor.g*1.25){
+          diffuseColor.rgb*=1.22+nearby*(.35*(seed-.5)-.36*joint);
+       }
+    `,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
+       if(sash.x+sash.y>0.)outgoingLight+=diffuseColor.rgb*.31;
+       #include <opaque_fragment>
+    `,
+        );
+  };
   mesh.name = "Campus districts";
-  mesh.castShadow=mesh.receiveShadow=true;
+  mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }

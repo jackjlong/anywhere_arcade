@@ -222,7 +222,7 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
   };
 }
 
-/** Retain the exact, continuous 3 m grid for feet, grass and shading.
+/** Retain the shared terrain grid for feet, grass and shading.
  * Only the index list changes, and only when a tile enters or leaves view. */
 export function terrainVisibility(geometry: PlaneGeometry) {
   const { widthSegments: w, heightSegments: h } = geometry.parameters;

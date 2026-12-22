@@ -25,7 +25,8 @@ export function createGuide(walker: Walker, beginWalk: () => void, world: Campus
     if (preview) {
       const range = Math.round(bearing(walker.position, preview, walker.yaw).distance);
       const suffix = preview.target === "approach" ? "away" : "to " + preview.target;
-      label.textContent = preview.name + " · " + range + " m " + suffix;
+      const fenced = ["Chemistry and Applied Mathematics", "Farrand Hall"].includes(preview.name);
+      label.textContent = preview.name + " · " + range + " m " + (fenced ? "to construction fence" : suffix);
     } else if (place) label.textContent = place.name + " · Outside walking area";
     else label.textContent = active ? "Walking to " + active.name : "You are near " + nearby;
   }

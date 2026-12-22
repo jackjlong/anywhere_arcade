@@ -1,4 +1,4 @@
-import {districtTrees, extent, width, depth, outerGrade, paintDistricts} from "./districts.ts";
+import { districtTrees, extent, width, depth, outerGrade, paintDistricts } from "./districts.ts";
 import { grassVisibility, type Volumes } from "./visibility.ts";
 import { eastSkyline, paintPerimeter, paintCrossing, perimeterRoads } from "./perimeter.ts";
 import { paintBridgeAprons } from "./varsitySite.ts";
@@ -67,15 +67,18 @@ export function continuousHeight(cellHeight: Elevation, cell: number): Elevation
   };
 
   // Interpolate the actual triangle underfoot on either side of the seam.
-  const sample=(x:number,z:number)=>outerGrade(x,z,grade(x,z));
-  return (x,z)=>{
-    const dx=x<left||x>=left+span?9:3,dz=z<top||z>=top+span?9:3;
-    const a=Math.floor(x/dx)*dx,b=Math.floor(z/dz)*dz;
-    const u=(x-a)/dx,v=(z-b)/dz;
-    if(!u&&!v)return sample(a,b);
-    const upper=u+v<=1;
-    const y=upper?sample(a,b):sample(a+dx,b+dz);
-    return y+(sample(a+dx,b)-y)*(upper?u:1-v)+(sample(a,b+dz)-y)*(upper?v:1-u);
+  const sample = (x: number, z: number) => outerGrade(x, z, grade(x, z));
+  return (x, z) => {
+    const dx = x < left || x >= left + span ? 9 : 3,
+      dz = z < top || z >= top + span ? 9 : 3;
+    const a = Math.floor(x / dx) * dx,
+      b = Math.floor(z / dz) * dz;
+    const u = (x - a) / dx,
+      v = (z - b) / dz;
+    if (!u && !v) return sample(a, b);
+    const upper = u + v <= 1;
+    const y = upper ? sample(a, b) : sample(a + dx, b + dz);
+    return y + (sample(a + dx, b) - y) * (upper ? u : 1 - v) + (sample(a, b + dz) - y) * (upper ? v : 1 - u);
   };
 }
 
@@ -279,24 +282,28 @@ export function groundsMap(
     map.anisotropy = 8;
     return map;
   }
-  const wide=document.createElement("canvas");
-  wide.width=width;wide.height=depth;
-  const far=wide.getContext("2d",{willReadFrequently:true})!;
-  far.fillStyle="#0000ff";far.fillRect(0,0,width,depth);
-  far.translate(-extent.left,-extent.top);
+  const wide = document.createElement("canvas");
+  wide.width = width;
+  wide.height = depth;
+  const far = wide.getContext("2d", { willReadFrequently: true })!;
+  far.fillStyle = "#0000ff";
+  far.fillRect(0, 0, width, depth);
+  far.translate(-extent.left, -extent.top);
   paintDistricts(far);
-  const clean=far.getImageData(0,0,width,depth);
-  const extraTrees=districtTrees(far);
-  far.putImageData(clean,0,0);
-  far.globalCompositeOperation="multiply";
-  for(const {x,z,crown} of extraTrees){
-    const shade=far.createRadialGradient(x,z,0,x,z,crown);
-    shade.addColorStop(0,"#ffff68");shade.addColorStop(1,"#ffffff");
-    far.fillStyle=shade;far.fillRect(x-crown,z-crown,crown*2,crown*2);
+  const clean = far.getImageData(0, 0, width, depth);
+  const extraTrees = districtTrees(far);
+  far.putImageData(clean, 0, 0);
+  far.globalCompositeOperation = "multiply";
+  for (const { x, z, crown } of extraTrees) {
+    const shade = far.createRadialGradient(x, z, 0, x, z, crown);
+    shade.addColorStop(0, "#ffff68");
+    shade.addColorStop(1, "#ffffff");
+    far.fillStyle = shade;
+    far.fillRect(x - crown, z - crown, crown * 2, crown * 2);
   }
   const outer = new CanvasTexture(wide);
-  outer.flipY=false;
-  return { onPaving, finish, outer,extraTrees };
+  outer.flipY = false;
+  return { onPaving, finish, outer, extraTrees };
 }
 
 // Ease the west lawn into the adjoining walks. Use world coordinates so
@@ -318,23 +325,28 @@ const masks = `
     return mix(texture2D(innerPaths,uv).rgb,texture2D(outerPaths,wide).rgb,smoothstep(.495,.5,max(edge.x,edge.y)));
   }
 `;
-const cols=span/3+(width-span)/9,rows=span/3+(depth-span)/9;
-function vertex(i:number, n:number, origin:number, start:number){
-  const k=i-(start-origin)/9;
-  const apron=[0,9,18,27,36,45,165,360,900];
-  const edge=Math.min(i,n-i);
-  const distance=edge<8?apron[8-edge]-9*(8-edge):0;
-  return start+k*3+Math.min(k,0)*6+Math.max(k-span/3,0)*6+(i<n/2?-distance:distance);
+const cols = span / 3 + (width - span) / 9,
+  rows = span / 3 + (depth - span) / 9;
+function vertex(i: number, n: number, origin: number, start: number) {
+  const k = i - (start - origin) / 9;
+  const apron = [0, 9, 18, 27, 36, 45, 165, 360, 900];
+  const edge = Math.min(i, n - i);
+  const distance = edge < 8 ? apron[8 - edge] - 9 * (8 - edge) : 0;
+  return (
+    start + k * 3 + Math.min(k, 0) * 6 + Math.max(k - span / 3, 0) * 6 + (i < n / 2 ? -distance : distance)
+  );
 }
 
-export function campusSurface(elevationAt: Elevation, mask: Texture, loader: TextureLoader, outer:Texture) {
-  const grid = new PlaneGeometry(width,depth,cols,rows);
+export function campusSurface(elevationAt: Elevation, mask: Texture, loader: TextureLoader, outer: Texture) {
+  const grid = new PlaneGeometry(width, depth, cols, rows);
   grid.rotateX(-Math.PI / 2);
-  const points=grid.getAttribute("position"),uv=grid.getAttribute("uv");
-  for(let i=0;i<points.count;i++){
-    const x=vertex(i%(cols+1),cols,extent.left,left),z=vertex(Math.floor(i/(cols+1)),rows,extent.top,top);
-    points.setXYZ(i,x,elevationAt(x,z),z);
-    uv.setXY(i,(x-left)/span,1-(z-top)/span);
+  const points = grid.getAttribute("position"),
+    uv = grid.getAttribute("uv");
+  for (let i = 0; i < points.count; i++) {
+    const x = vertex(i % (cols + 1), cols, extent.left, left),
+      z = vertex(Math.floor(i / (cols + 1)), rows, extent.top, top);
+    points.setXYZ(i, x, elevationAt(x, z), z);
+    uv.setXY(i, (x - left) / span, 1 - (z - top) / span);
   }
   grid.computeVertexNormals();
   const tile = (id: string) => {
@@ -348,11 +360,13 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
     paving = tile("paving");
   const material = new MeshStandardMaterial({ map: mask, roughness: 0.96 });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.outerPaths={value:outer};
+    shader.uniforms.outerPaths = { value: outer };
     shader.uniforms.grass = { value: grass };
     shader.uniforms.paving = { value: paving };
     shader.fragmentShader =
-      masks+quadLawn + "uniform sampler2D grass, paving;\n" +
+      masks +
+      quadLawn +
+      "uniform sampler2D grass, paving;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -412,12 +426,22 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
 /** Keep one patch of cut grass around the viewer. The patch wraps in world
  * space, with zero height at the seam so turning or walking never slides it.
  * Sample the terrain triangles directly for the foot of each tuft. */
-export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, mobile: boolean, outer:Texture|null=surface.material.map) {
+export function lawnBlades(
+  surface: Mesh<PlaneGeometry, MeshStandardMaterial>,
+  mobile: boolean,
+  outer: Texture | null = surface.material.map,
+) {
   const points = surface.geometry.getAttribute("position");
   const heights = new Float32Array(points.count);
   for (let i = 0; i < points.count; i++) heights[i] = points.getY(i);
   const size = surface.geometry.parameters.widthSegments + 1;
-  const elevation = new DataTexture(heights, size, rows+1, RedFormat, FloatType);
+  const elevation = new DataTexture(
+    heights,
+    size,
+    surface.geometry.parameters.heightSegments + 1,
+    RedFormat,
+    FloatType,
+  );
   elevation.needsUpdate = true;
   const positions = [],
     colors = [],
@@ -454,10 +478,11 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
   blades.onBeforeCompile = (shader) => {
     shader.uniforms.breezeTime = breezeTime;
     shader.uniforms.heights = { value: elevation };
-    shader.uniforms.outerPaths={value:outer};
+    shader.uniforms.outerPaths = { value: outer };
     shader.uniforms.paths = { value: surface.material.map };
     shader.vertexShader =
-      masks+breezeVertex +
+      masks +
+      breezeVertex +
       quadLawn +
       `
       uniform sampler2D heights, paths;
@@ -465,7 +490,7 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
       varying float lawnBounce;
       float ground(vec2 coords) {
         vec2 q=coords*${span}.0;
-        vec2 cell=vec2(${(left-extent.left)/9}.0,${(top-extent.top)/9}.0)+q/9.+clamp(q,0.,${span}.0)*(2./9.);
+        vec2 cell=vec2(${(left - extent.left) / 9}.0,${(top - extent.top) / 9}.0)+q/9.+clamp(q,0.,${span}.0)*(2./9.);
         ivec2 ij = ivec2(floor(cell));
         vec2 f = fract(cell);
         ivec2 side = f.x+f.y < 1. ? ivec2(0) : ivec2(1);
@@ -513,7 +538,10 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
     shader.fragmentShader =
       "varying float lawnBounce;\n" +
       shader.fragmentShader
-        .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal *= faceDirection;")
+        .replace(
+          "#include <normal_fragment_begin>",
+          "#include <normal_fragment_begin>\nnormal *= faceDirection;",
+        )
         .replace(
           "#include <opaque_fragment>",
           "outgoingLight += diffuseColor.rgb * lawnBounce;\n#include <opaque_fragment>",
@@ -528,10 +556,12 @@ export function lawnBlades(surface: Mesh<PlaneGeometry, MeshStandardMaterial>, m
     // All roots lie on triangles between these grid vertices, even on the bluff.
     let low = Infinity,
       high = -Infinity;
-    const index=(q:number,start:number,origin:number)=>(q-origin)/9+Math.min(span,Math.max(0,q-start))*2/9;
-    const col=index(eye.x,left,extent.left),row=index(eye.z,top,extent.top);
-    for(let z=Math.floor(row)-3;z<=Math.ceil(row)+3;z++){
-      for(let x=Math.floor(col)-3;x<=Math.ceil(col)+3;x++){
+    const index = (q: number, start: number, origin: number) =>
+      (q - origin) / 9 + (Math.min(span, Math.max(0, q - start)) * 2) / 9;
+    const col = index(eye.x, left, extent.left),
+      row = index(eye.z, top, extent.top);
+    for (let z = Math.floor(row) - 3; z <= Math.ceil(row) + 3; z++) {
+      for (let x = Math.floor(col) - 3; x <= Math.ceil(col) + 3; x++) {
         const y = heights[z * size + x];
         low = Math.min(low, y);
         high = Math.max(high, y);
