@@ -1,3 +1,4 @@
+import { campusDaylight } from "./daylight.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
 import { franklinField, fringeFootprints, perimeterTrees } from "./perimeter.ts";
@@ -23,14 +24,11 @@ import { oldMainDetails } from "./oldMain.ts";
 import { addFoothills } from "./foothills.ts";
 import { terraceFurniture } from "./terrace.ts";
 import {
-  EquirectangularReflectionMapping,
-  FogExp2,
   LoadingManager,
   TextureLoader,
   InstancedMesh,
   Color,
   DirectionalLight,
-  HemisphereLight,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -94,6 +92,7 @@ export interface NearTrunk {
 export interface CampusWorld {
   scene: Scene;
   sun: DirectionalLight;
+  daylight: ReturnType<typeof campusDaylight>;
   elevationAt: (x: number, z: number) => number;
   rings: { x: number; z: number }[][];
   cameraRings: { x: number; z: number }[][];
@@ -115,16 +114,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const loader = new TextureLoader(manager);
   const sky = loader.load("./textures/sky.webp");
   sky.colorSpace = SRGBColorSpace;
-  sky.mapping = EquirectangularReflectionMapping;
-  scene.background = sky;
-  scene.backgroundRotation.y = 2.04;
-  scene.backgroundIntensity = 0.94;
-  scene.fog = new FogExp2(0xc0d3ea, 0.00335);
   scene.environment = outdoorEnvironment(renderer);
   scene.environmentIntensity = 0.46;
-
-  const hemi = new HemisphereLight(0xc7dfff, 0xb99572, 0.54);
-  scene.add(hemi);
 
   const mobile = Math.min(window.innerWidth, window.innerHeight) < 760;
   const sun = new DirectionalLight(0xffdfb5, 3.5);
@@ -144,9 +135,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   scene.add(sun);
   scene.add(sun.target);
 
-  const fill = new DirectionalLight(0xc9d7ea, 0.22);
-  fill.position.set(90, 50, -40);
-  scene.add(fill);
+  const daylight = campusDaylight(scene, renderer, sky, sun);
 
   const lake = createVarsity(buildElevation());
   const elevationAt = lake.terrain;
@@ -474,6 +463,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   return {
     scene,
     sun,
+    daylight,
     elevationAt: lake.walk(terrace.elevationAt),
     // The boom can swing over the water while feet stay behind the rails.
     cameraRings: [...rings, ...courts.tall, ...southLamps],

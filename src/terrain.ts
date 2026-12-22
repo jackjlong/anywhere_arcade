@@ -374,10 +374,21 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
       // Keep asphalt cooler and lighter than cast shadows. Fine aggregate
       // breaks up the large stretches of road without another texture.
       vec3 asphalt = vec3(.070,.075,.084) * (.73 + .74*stone.g + .72*closeup.g);
-      vec3 path = mix(asphalt, stone * (value*value*3.1), smoothstep(.29,.49,value));
+      float concrete = smoothstep(.29,.49,value);
+      vec3 path = mix(asphalt, stone * (value*value*3.1), concrete);
       diffuseColor.rgb *= mix(turf,path,paved)*m.b;
     `,
       );
+    // Give sunlit grass and concrete separate warm tones. Reflected sky
+    // light stays cool in shade. The paved mask excludes road asphalt.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+        vec3 tint = mix(vec3(.29,.22,-.12), vec3(1.08,.17,-.77) * concrete, paved);
+        outgoingLight += reflectedLight.directDiffuse * tint * quad;
+        #include <opaque_fragment>
+      `,
+    );
   };
   const surface = new Mesh(grid, material);
   surface.add(eastSkyline(elevationAt));

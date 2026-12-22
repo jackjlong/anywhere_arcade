@@ -1,3 +1,4 @@
+import { sunOffset } from "./daylight.ts";
 import { canopyFocus } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
 import { breezeTime } from "./breeze.ts";
 import { addSwifts } from "./air.ts";
@@ -109,8 +110,8 @@ function start() {
       treeX = feet.x;
       treeZ = feet.z;
       world.compact(treeX, treeZ);
-      sun.position.set(treeX - 120, feet.y - walker.jumpHeight + 76, treeZ + 53);
       sun.target.position.set(treeX, feet.y - walker.jumpHeight + 6, treeZ);
+      sun.position.copy(sun.target.position).add(sunOffset);
       sun.target.updateMatrixWorld();
       sun.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
@@ -126,7 +127,12 @@ function start() {
     shadowAge += dt;
     sun.shadow.needsUpdate = moved || walker.airborne || walker.speed > 0.02 || shadowAge >= 1 / 24;
     if (sun.shadow.needsUpdate) shadowAge = 0;
-    if (!startup.ready) captureQuad(renderer, world);
+    if (!startup.ready) world.daylight.prepareSky();
+    world.daylight.update(feet.x, feet.z);
+    if (!startup.ready) {
+      captureQuad(renderer, world);
+      world.daylight.installGrade();
+    }
     people.cull(world.cull(camera));
     renderer.render(scene, camera);
     if (!startup.ready) {
