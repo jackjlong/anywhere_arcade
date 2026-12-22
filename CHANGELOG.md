@@ -1,5 +1,24 @@
 # CU Boulder Sim history
 
+## December 21, 2026 · Norlin foliage, lawn and stone
+
+CU’s [west lawn](https://www.colorado.edu/today/sites/default/files/article-thumbnail/norlin_quad353_0.jpg) and [entrance](https://www.colorado.edu/bfa/sites/default/files/styles/large_image_style/public/article-image/norlin_whoknows.jpeg?itok=MiAx3S0y) photos guided this pass. The [opening view](docs/norlin-quad.jpg) keeps the center of the quad open and the west door visible.
+
+- [Trees](https://github.com/jackjlong/anywhere_arcade/commit/a19121e) use smaller leaf clusters along branching twigs. Gaps between the clusters break up the shade beneath the canopy. The opening check measured 88.1% coverage in its fixed sample, down from 90.6%.
+- [Grass](https://github.com/jackjlong/anywhere_arcade/commit/2948547) follows broad mowing passes across the lawn. The blades catch more light in shade. The portrait scene retains 9,000 tufts with three blades each.
+- [Stone](https://github.com/jackjlong/anywhere_arcade/commit/6321aef) varies from rose to buff across the piers. Irregular mineral veins replace the repeating diamond pattern. The wall has staggered joints and the stair risers are closer in tone to the treads.
+
+Packing grass colors across campus reduced opening WebGL buffer uploads by 729,000 bytes in portrait and 1,620,000 on desktop. The new broadleaf pattern adds 256 × 512 texels to the existing texture, about 699,000 bytes with mipmaps at four bytes per texel. These figures exclude driver overhead and do not measure total memory.
+
+[Offline WebKit 26.4 trials](docs/DEVELOPMENT.md#comparing-norlin-quad-rendering) compared 738d60c and 6321aef in both orders on macOS. Each build ran six timed sprints per profile plus two separate WebGL samples. Pooled callback intervals are shown below.
+
+| Profile | Median / p95 / p99, before and after | Intervals over 33 ms, before → after | Opening buffer bytes, before → after |
+| --- | --- | --- | --- |
+| Portrait 390 × 844, DPR 2 | 17 / 18 / 19 ms | 2 of 2,133 → 0 of 2,136 | 37,784,560 → 37,055,560 |
+| Desktop 1440 × 900, DPR 1 | 17 / 18 / 19 ms | 1 of 2,135 → 1 of 2,135 | 41,410,132 → 39,790,132 |
+
+The first portrait comparison moved from 18 to 19 ms at p95. The reverse-order repeat measured 18 ms for both. The longest desktop interval rose from 35 to 42 ms. Physical phones and sustained thermal load remain untested.
+
 ## December 21, 2026 · Norlin Quad rendering
 
 The [west entrance](https://github.com/jackjlong/anywhere_arcade/commit/e1216ed) uses the spacing of the library piers to frame the windows. CU’s [west lawn](https://www.colorado.edu/today/sites/default/files/article-thumbnail/norlin_quad353_0.jpg) and [central facade](https://www.colorado.edu/bfa/sites/default/files/styles/large_image_style/public/article-image/norlin_whoknows.jpeg?itok=MiAx3S0y) photographs guided the sandstone, glazing, steps and planters. Each of 804 glass panes now draws just its exposed face, saving 8,040 triangles whenever the batch is visible.
