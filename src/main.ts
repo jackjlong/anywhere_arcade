@@ -7,28 +7,35 @@ import { Clock, LoadingManager, PerspectiveCamera, WebGLRenderer } from "three";
 import { createCampus } from "./campus.ts";
 import { createWalker } from "./walk.ts";
 import { createStudent } from "./student.ts";
+import { startupScreen } from "./startup.ts";
 import { setupNavigation } from "./navigation.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
-const loading = document.getElementById("loading")!;
+const startup = startupScreen(canvas);
 const shot = new URLSearchParams(location.search).get("shot");
-const manager = new LoadingManager();
-const embedded = document.getElementById("local-assets")?.textContent;
-if (embedded) {
-  const assets: Record<string, string> = JSON.parse(embedded);
-  manager.setURLModifier((url) => assets[url] ?? url);
-}
-let error = false;
-function failed() {
-  error = true;
-  loading.hidden = false;
-  loading.textContent = "Campus could not load. Check WebGL 2 and reload this page.";
-}
-manager.onError = failed;
-canvas.addEventListener("webglcontextlost", failed);
 
 function start() {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  // A failed stylesheet can still have an empty CSSStyleSheet in WebKit.
+  // Check the layout the simulator actually needs, including in the inline build.
+  if (getComputedStyle(canvas).position !== "fixed") {
+    startup.fail("style");
+    return;
+  }
+
+  const context = canvas.getContext("webgl2", { antialias: true, powerPreference: "high-performance" });
+  if (!context) {
+    startup.fail("webgl");
+    return;
+  }
+  const renderer = new WebGLRenderer({ canvas, context, antialias: true });
+  const manager = new LoadingManager();
+  manager.onError = () => startup.fail("asset");
+  manager.onProgress = (_, loaded, total) => startup.progress(loaded, total);
+  const embedded = document.getElementById("local-assets")?.textContent;
+  if (embedded) {
+    const assets: Record<string, string> = JSON.parse(embedded);
+    manager.setURLModifier((url) => assets[url] ?? url);
+  }
   const world = createCampus(renderer, manager);
   const camera = new PerspectiveCamera(52, 1, 0.1, 14500);
   const walker = createWalker(canvas, world);
@@ -38,6 +45,7 @@ function start() {
   const people = createPeople(world);
 
   function resize() {
+    if (startup.failed) return;
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < 0.85 ? 67 : 52;
     camera.updateProjectionMatrix();
@@ -55,7 +63,6 @@ function start() {
 
   let treeX = Infinity,
     treeZ = Infinity;
-  let ready = false;
   const { sun, scene } = world;
 
   if (new URLSearchParams(location.search).has("inspect")) {
@@ -81,12 +88,7 @@ function start() {
     });
   }
 
-  function frame() {
-    const dt = Math.min(clock.getDelta(), 0.1);
-    if (navigation.panel.open && ready) {
-      requestAnimationFrame(frame);
-      return;
-    }
+  function render(dt: number) {
     navigation.update(dt, performance.now());
     const feet = walker.position;
     if (!shot && !reduced.matches) breezeTime.value += dt;
@@ -124,22 +126,33 @@ function start() {
     shadowAge += dt;
     sun.shadow.needsUpdate = moved || walker.airborne || walker.speed > 0.02 || shadowAge >= 1 / 24;
     if (sun.shadow.needsUpdate) shadowAge = 0;
-    if (!ready && !error) captureQuad(renderer, world);
+    if (!startup.ready) captureQuad(renderer, world);
     people.cull(world.cull(camera));
     renderer.render(scene, camera);
     navigation.afterRender();
-    if (!ready && !error) {
-      ready = true;
-      loading.hidden = true;
-      Object.assign(window, { __campusReady: true });
+    if (!startup.ready) startup.reveal();
+  }
+
+  function frame() {
+    if (startup.failed) return;
+    const dt = Math.min(clock.getDelta(), 0.1);
+    try {
+      if (!navigation.panel.open) render(dt);
+    } catch (cause) {
+      startup.fail("scene");
+      console.error(cause);
+      return;
     }
     if (!shot) requestAnimationFrame(frame);
   }
-  manager.onLoad = () => requestAnimationFrame(frame);
+  manager.onLoad = () => {
+    if (!startup.failed) requestAnimationFrame(frame);
+  };
 }
+
 try {
   start();
 } catch (cause) {
-  failed();
+  startup.fail("scene");
   console.error(cause);
 }

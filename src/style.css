@@ -36,12 +36,66 @@ body {
   cursor: grabbing;
 }
 #loading {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 20px;
-  background: #192628;
-  font-weight: 600;
+  z-index: 1;
+  display: flex;
+  overflow: hidden auto;
+  touch-action: auto;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: linear-gradient(#101f29, #20383d 64%, #9b906e);
+}
+.flatirons {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: max(100%, 110vh);
+  height: 30vh;
+  stroke: none;
+  pointer-events: none;
+}
+.loadingContent {
+  position: relative;
+  margin: auto;
+  max-width: 640px;
+  padding-bottom: 9vh;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.loadingBrand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: var(--gold);
+  font-size: 13px;
+  letter-spacing: 3px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+#loadingTitle {
+  margin: 20px 0 14px;
+  font-size: clamp(34px, 6vw, 66px);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+#loadingMessage {
+  max-width: 45ch;
+  margin: 0 auto;
+  color: #e1eae4;
+  font-size: 16px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+#retry {
+  margin: 25px auto 0;
+}
+@media (max-height: 530px) {
+  .loadingContent {
+    padding-bottom: 0;
+  }
+  .flatirons {
+    height: 16vh;
+  }
 }
 #hud {
   pointer-events: none;
@@ -153,7 +207,8 @@ h2 {
 .actions {
   gap: 25px;
 }
-#walk {
+#walk,
+#retry {
   white-space: nowrap;
   height: 52px;
   border: 0;
@@ -166,7 +221,8 @@ h2 {
   font-weight: 650;
   box-shadow: 0 4px 18px #0002;
 }
-#walk:hover {
+#walk:hover,
+#retry:hover {
   background: #ffe09a;
 }
 #walk svg {

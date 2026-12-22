@@ -5,11 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>CU Boulder Sim</title>
     <link rel="icon" href="./mark.svg" />
+    <!-- Keep the recovery action usable even if the stylesheet is unavailable. -->
+    <style>
+      :where(#hud[inert], #view[inert]) { visibility: hidden; }
+      :where(#loading) {
+        position: fixed; inset: 0; overflow: auto; padding: 12vh 8vw;
+        background: #192c32; color: white; text-align: center; font: 16px/1.5 system-ui;
+      }
+      :where(#retry) { padding: 12px 24px; background: #ffd36b; color: #18201e; border-radius: 24px; }
+    </style>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="view" tabindex="0" aria-label="Walk around the University of Colorado Boulder campus"></canvas>
-    <div id="hud">
+    <canvas id="view" inert tabindex="0" aria-label="Walk around the University of Colorado Boulder campus"></canvas>
+    <div id="hud" inert>
       <header>
         <div class="brand">
           <img src="./mark.svg" alt="" width="39" height="30" />
@@ -71,7 +80,7 @@
         >
       </footer>
     </div>
-    <dialog id="panel" aria-labelledby="panelTitle">
+    <dialog id="panel" inert aria-labelledby="panelTitle">
       <button class="close" aria-label="Close">
         <svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></svg>
       </button>
@@ -131,7 +140,48 @@
         <button id="reset">Return to Norlin Quad</button>
       </div>
     </dialog>
-    <div id="loading" role="status"><img src="./mark.svg" alt="" width="60" />Loading Norlin Quad…</div>
+    <div id="loading">
+      <svg class="flatirons" aria-hidden="true" width="0" height="0" viewBox="0 0 1440 300" preserveAspectRatio="none">
+        <path fill="#456061" d="M0 114 84 86 132 92 209 72 360 123 500 104 682 175 764 143 785 148 914 98 966 105 1052 76 1181 114 1302 51 1440 96V300H0Z" />
+        <path fill="#203d41" d="M0 121 104 99 232 14 216 68 201 93 311 49 290 96 364 76 351 113 407 104 389 133 476 151 559 195 653 205 839 144 903 154 980 126 1053 134 1247 82 1440 147V300H0Z" />
+        <path fill="#57716c" d="M104 99 232 14 166 91 0 143ZM175 126 311 49 244 114 98 159ZM263 139 364 76 312 133 212 163ZM329 158 407 104 366 154 285 178Z" />
+        <path fill="#132c32" d="M0 175 177 144 243 152 390 185 453 177 647 232 861 210 1056 161 1167 174 1340 131 1440 109V300H0Z" />
+      </svg>
+      <div class="loadingContent">
+        <div class="loadingBrand"><img src="./mark.svg" alt="" width="40" height="30" />CU Boulder Sim</div>
+        <div role="status" aria-atomic="true">
+          <h2 id="loadingTitle">Norlin Quad</h2>
+          <p id="loadingMessage">Loading campus…</p>
+          <noscript>Enable JavaScript and reopen this page to explore campus.</noscript>
+        </div>
+        <button id="retry" type="button" aria-describedby="loadingTitle loadingMessage" hidden>Try again</button>
+      </div>
+    </div>
+    <!-- This stays outside the module so a missing bundle can still offer a reload. -->
+    <script>
+      {
+        const loading = document.getElementById("loading");
+        const retry = document.getElementById("retry");
+        const message = document.getElementById("loadingMessage");
+        retry.onclick = () => location.reload();
+        document.addEventListener("DOMContentLoaded", () => {
+          if (loading.dataset.started) return;
+          loading.dataset.failure = "script";
+          document.getElementById("loadingTitle").textContent = "Campus did not start";
+          message.textContent = location.protocol === "file:"
+            ? "Open a fresh copy of the standalone file with JavaScript enabled."
+            : "The simulator did not load. Check your connection and try again.";
+          retry.hidden = false;
+          retry.focus();
+        });
+        // A slow load can still succeed. Leave it running until the player chooses to retry.
+        setTimeout(() => {
+          if (loading.hidden || loading.dataset.failure) return;
+          message.textContent = "Loading is taking longer than usual. You can wait or try again.";
+          retry.hidden = false;
+        }, 15000);
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

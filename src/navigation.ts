@@ -139,7 +139,7 @@ export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot:
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      if (canvas.inert || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       const code = event.code;
       if (panel.open) {
         if (event.target instanceof HTMLInputElement) return;

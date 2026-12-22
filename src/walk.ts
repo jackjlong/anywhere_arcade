@@ -114,6 +114,7 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Wal
 
   reset();
   window.addEventListener("keydown", (event) => {
+    if (canvas.inert) return;
     // Browsers can suppress keyup while a system shortcut owns the keyboard.
     if (event.metaKey || event.ctrlKey || event.altKey || event.code === "Escape") {
       stop();
