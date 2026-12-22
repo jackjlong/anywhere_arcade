@@ -835,3 +835,9 @@ dialog:has(#destinations:not([hidden])) {
     transform: translateX(-50%);
   }
 }
+#stops { max-height: 354px; overflow-y: auto; }
+#mapScale { width:auto; padding: 0 12px; height:36px; margin:4px 10px 4px 0; font-size:13px; }
+@media(max-width:720px){
+  #stops { max-height: min(225px, 24dvh); }
+  .mapArea small { display:block; font-size:10px; }
+}

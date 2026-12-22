@@ -52,6 +52,7 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
   const west = westWalls.map(({ min, max }) =>
     wallScreen(new Box3(new Vector3(min.z, min.y, -max.x), new Vector3(max.z, max.y, -min.x))),
   );
+  const eye=new Vector3();
   const lateral = new Vector3();
   function behindLibrary(x: number, y0: number, z0: number, y1: number, z1: number) {
     for (const face of west) if (face.hides(z0, y0, z1, y1, -x)) return true;
@@ -72,6 +73,7 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
       camera.updateMatrixWorld();
       screen?.update(camera.position);
       const { x, y, z } = camera.position;
+      eye.copy(camera.position);
       lateral.set(z, y, -x);
       for (const face of west) face.update(lateral);
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -110,6 +112,8 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
       );
     },
     box(b: Box3) {
+      // Fog transmits less than 0.4% of the surface color beyond 720 m.
+      if(b.distanceToPoint(eye)>720)return false;
       return (
         (lake && reflection.intersectsBox(b)) ||
         (direct.intersectsBox(b) &&

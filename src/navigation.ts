@@ -1,9 +1,15 @@
 import { campusMap, placeName, stops, type Stop } from "./map.ts";
 import { createGuide } from "./wayfinding/guide.ts";
 import { postcard } from "./postcard.ts";
+import type { CampusWorld } from "./campus.ts";
 import type { Walker } from "./walk.ts";
 
-export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot: string | null) {
+export function setupNavigation(
+  canvas: HTMLCanvasElement,
+  walker: Walker,
+  shot: string | null,
+  world: CampusWorld,
+) {
   const el = (id: string) => document.getElementById(id)!;
   const body = document.body;
   const panel = el("panel") as HTMLDialogElement;
@@ -44,7 +50,7 @@ export function setupNavigation(canvas: HTMLCanvasElement, walker: Walker, shot:
     panel.close();
     play(true);
   }
-  const guide = createGuide(walker, resume);
+  const guide = createGuide(walker, resume, world);
   const draw = campusMap(
     el("plan") as HTMLCanvasElement,
     el("radar") as HTMLCanvasElement,

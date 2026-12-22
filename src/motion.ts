@@ -6,10 +6,9 @@ type Point = { x: number; z: number };
 export const WALK = 1.95;
 export const RUN = 5.4;
 export const STICK_RADIUS = 48;
-const BODY_RADIUS = 0.42;
-// The mesh spans x [-432,576], z [-360,648]. The playable rectangle leaves
-// room outside every edge for the full 8 m camera orbit and the near plane.
-export const WALK_LIMITS = { left: -364, right: 535, top: -259, bottom: 462 } as const;
+export const BODY_RADIUS = 0.42;
+// Keep the camera and the moving grass patch on the surveyed mesh.
+export const WALK_LIMITS = {left:-505,right:2720,top:-1100,bottom:1740} as const;
 
 export function thumbstick(dx: number, dy: number) {
   const travel = Math.hypot(dx, dy);
@@ -105,9 +104,35 @@ function wallContact(p: Point, ring: Point[], radius: number) {
   return true;
 }
 
+// Reuse nearby obstacles across the camera boom's 20 cm probes and
+// pedestrian placement. Rings are static for the lifetime of the world.
+const sectors=new WeakMap<Point[][],Map<number,Point[][]>>();
+function localRings(rings:Point[][],p:Point){
+  if(rings.length<500)return rings;
+  const cell=(v:number)=>Math.floor(v/32);
+  let grid=sectors.get(rings);
+  if(!grid){
+    grid=new Map();
+    for(const ring of rings){
+      if(!ring.length)continue;
+      nearby(ring[0],ring,0);
+      const b=bounds.get(ring)!;
+      for(let i=cell(b.left-1);i<=cell(b.right+1);i++)
+        for(let j=cell(b.top-1);j<=cell(b.bottom+1);j++){
+          const key=i+j*4096;
+          const bucket=grid.get(key);
+          if(bucket)bucket.push(ring);
+          else grid.set(key,[ring]);
+        }
+    }
+    sectors.set(rings,grid);
+  }
+  return grid.get(cell(p.x)+cell(p.z)*4096)??[];
+}
+
 function resolve(p: Point, world: Ground, radius: number, rings = world.rings) {
   let hit = false;
-  for (const ring of rings) {
+  for (const ring of localRings(rings,p)) {
     if (nearby(p, ring, radius) && wallContact(p, ring, radius)) hit = true;
   }
   for (const trunk of world.nearTrunks) {

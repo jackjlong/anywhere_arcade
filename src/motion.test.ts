@@ -1,3 +1,4 @@
+import {extent,districtWalls} from "./districts.ts";
 import { parking } from "./parking.ts";
 import { basinRing } from "./trumbo.ts";
 import { fieldThresholds } from "./courts.ts";
@@ -254,6 +255,7 @@ test("every mapped building vertex offers a clear landing and an exit direction"
 
 test("camera and player remain on terrain around buildings crossing every map edge", () => {
   const limits = WALK_LIMITS;
+  const buildings={...empty,rings:[...footprints,...districtWalls]};
   for (let i = 0; i <= 80; i++) {
     const x = limits.left + ((limits.right - limits.left) * i) / 80;
     const z = limits.top + ((limits.bottom - limits.top) * i) / 80;
@@ -271,7 +273,7 @@ test("camera and player remain on terrain around buildings crossing every map ed
       assert(d > 0.1);
       const cx = p.x + Math.sin(yaw) * d,
         cz = p.z + Math.cos(yaw) * d;
-      assert(cx > -432 && cx < 576 && cz > -360 && cz < 648);
+      assert(cx>extent.left&&cx<extent.right&&cz>extent.top&&cz<extent.bottom);
     }
   }
 });

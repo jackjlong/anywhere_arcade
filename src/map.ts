@@ -1,3 +1,4 @@
+import {sites as districts,surfaces,works,extent,width,depth} from "./districts.ts";
 import { basinRing } from "./trumbo.ts";
 import { historicRings } from "./historic.ts";
 import { northRings } from "./north.ts";
@@ -26,6 +27,15 @@ export const stops = [
   { id: "farrand", title: "Farrand Field", x: 316, z: 284, yaw: -1.75, pitch: 0.06 },
   { id: "rec", title: "Recreation Center", x: 116, z: -81, yaw: 0.6, pitch: 0.11 },
   { id: "c4c", title: "Center for Community", x: 496, z: 427.2, yaw: -2.88, pitch: 0.31 },
+  {id:"engineering", title:"Engineering Center",x:583,z:151,yaw:-1.51,pitch:.28},
+  {id:"events", title:"CU Events Center",x:802,z:366,yaw:-2.4,pitch:.19},
+  {id:"kittredge", title:"Kittredge",x:724,z:688,yaw:-1.14,pitch:.07},
+  {id:"law",title:"Wolf Law",x:700,z:777,yaw:Math.PI,pitch:.22},
+  {id:"creek",title:"Code Talker Hall",x:106,z:-439,yaw:0,pitch:.27},
+  {id:"east",title:"Aerospace",x:2309,z:-79,yaw:0,pitch:.15},
+  {id:"seec",title:"SEEC",x:2366,z:-86,yaw:-1.57,pitch:.16},
+  {id:"village",title:"Williams Village",x:1706,z:1144,yaw:.99,pitch:.30},
+  {id:"cinc",title:"CINC",x:2045,z:-940,yaw:0,pitch:.13},
 ];
 export type Stop = (typeof stops)[number];
 
@@ -75,6 +85,19 @@ const sites: Landmark[] = [
       } as Record<string, string>
     )[building.name],
   })),
+  ...districts.filter(b=>b.name).map(b=>({...b,aliases:({
+    "Engineering Center Office Tower":"ECOT Engineering Center",
+    "Aerospace Engineering Sciences Building":"AERO",
+    "Sustainability, Energy and Environment Community":"SEEC",
+    "Sustainability Energy and Environment Laboratories":"SEEL",
+    "Jennie Smoly Caruthers Biotec Building":"BIOT biotechnology",
+    "Ofelia Miramontes and Leonard Baca Education Building":"Fleming MBE",
+    "Code Talker Hall":"Residence One",
+    "Onizuka Hall":"Williams Village East",
+    "Weber Hall":"Bear Creek A",
+    "Space Science Building":"SPSC",
+    "Chemistry and Applied Mathematics":"CHAP"
+  } as Record<string,string>)[b.name]})),
   franklinField,
   { ...sewallHall, extra: [sewallCourt] },
   {
@@ -139,6 +162,15 @@ export function placeName(x: number, z: number) {
   if (x > 25 && x < 79 && z > 213 && z < 317) return "CASE";
   if (x > 128 && x < 207 && z > 338 && z < 357) return "Imig Music";
   if (x > 374 && x < 427 && z > 278 && z < 315) return "Farrand Hall";
+  if(z<-300||x>562||z>515){
+    if(z<-880&&x>1920&&x<2130)return "CU Boulder · CINC";
+    if(x>1450&&z<140&&z>-650)return "East Campus";
+    if(x>1500&&x<2260&&z>960)return "Williams Village";
+    if(x<680&&z<-300&&z>-630)return "North Boulder Creek";
+    if(x>545&&x<800&&z>55&&z<260)return "Engineering Center";
+    if(x>455&&x<1030&&z>555&&z<927)return "Kittredge";
+    return "Boulder";
+  }
   if (x >= 470 && z > -84 && z < 38) return "Franklin Field";
   if (x > 82 && x < 168 && z < -74) return "CU Student Recreation Center";
   if (x > 229 && x < 272 && z < 17 && z > -130) return "Balch Fieldhouse";
@@ -168,11 +200,11 @@ export function campusMap(
 ) {
   // Cache the linework once. Both maps sample the same north-up raster.
   const atlas = document.createElement("canvas");
-  atlas.width = atlas.height = 2048;
+  atlas.width=width; atlas.height=depth;
   const base = atlas.getContext("2d")!;
   base.fillStyle = "#426456";
-  base.fillRect(0, 0, 2048, 2048);
-  base.setTransform(2, 0, 0, 2, 900, 880);
+  base.fillRect(0,0,width,depth);
+  base.translate(-extent.left,-extent.top);
   function fillArea(path: number[][], color: string) {
     base.beginPath();
     for (const [x, z] of path) base.lineTo(x, z);
@@ -181,10 +213,13 @@ export function campusMap(
     base.fill();
   }
   for (const ring of [farrand.ring, sewallField, folsomPitch, franklinField.ring]) fillArea(ring, "#568461");
+  for(const r of surfaces.fields)fillArea(r,"#568461");
+  for(const r of surfaces.water)fillArea(r,"#408eaf");
+  for(const r of surfaces.parking)fillArea(r,"#59685f");
   base.strokeStyle = "#aec1a6";
   base.lineCap = "round";
   const extended = new Set(perimeterRoads.map((r) => "way/" + r.id));
-  for (const { line, width } of perimeterRoads) {
+  for (const { line, width } of [...surfaces.streets,...perimeterRoads]) {
     base.beginPath();
     for (const [x, z] of line) base.lineTo(x, z);
     base.lineWidth = Math.max(0.95, width * 0.75);
@@ -197,6 +232,8 @@ export function campusMap(
     base.lineWidth = Math.max(0.95, properties.width_m * 0.75);
     base.stroke();
   }
+  for(const b of districts)fillArea(b.ring,b.district?"#c69a77":"#79867a");
+  for(const r of works)fillArea(r,"#a76039");
   base.fillStyle = "#c69a77";
   base.strokeStyle = "#573f35";
   base.lineWidth = 0.8;
@@ -221,15 +258,16 @@ export function campusMap(
   base.lineWidth = 4;
   base.strokeStyle = "#f1dbb3";
   base.stroke();
-  const scale = 1.06;
+  const zoom=document.querySelector<HTMLButtonElement>("#mapScale")!;
+  let scale=1.06,centerX=73,centerZ=105;
   const field = document.querySelector<HTMLInputElement>("#lookup")!;
   const matches = document.querySelector<HTMLElement>("#matches")!;
   const landmarks = sites.map((building) => {
     const { name, ring } = building;
     const path = new Path2D();
     for (const outline of [ring, ...(building.extra ?? [])]) {
-      path.moveTo(...project(outline[0][0], outline[0][1]));
-      for (const [x, z] of outline) path.lineTo(...project(x, z));
+      path.moveTo(outline[0][0],outline[0][1]);
+      for (const [x, z] of outline) path.lineTo(x,z);
       path.closePath();
     }
     const initials = name
@@ -245,7 +283,7 @@ export function campusMap(
   });
   let selected: Landmark | undefined;
   function project(x: number, z: number) {
-    return [plan.width / 2 + (x - 73) * scale, plan.height / 2 + (z - 105) * scale] as const;
+    return [plan.width / 2 + (x - centerX) * scale, plan.height / 2 + (z - centerZ) * scale] as const;
   }
   function draw(small: boolean) {
     const canvas = small ? radar : plan;
@@ -257,7 +295,7 @@ export function campusMap(
       oy = cy - z * s;
     ctx.fillStyle = "#426456";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(atlas, ox - 450 * s, oy - 440 * s, 1024 * s, 1024 * s);
+    ctx.drawImage(atlas, ox+extent.left*s,oy+extent.top*s,width*s,depth*s);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "bold 22px system-ui";
@@ -270,11 +308,13 @@ export function campusMap(
       ctx.setLineDash([]);
       const active = landmarks.find((l) => l.building === selected);
       if (active) {
+        ctx.save();
+        ctx.translate(ox,oy);ctx.scale(s,s);
         ctx.fillStyle = "#ffcc5b";
         ctx.fill(active.path, "evenodd");
-        ctx.lineWidth = 5;
+        ctx.lineWidth=5/s;
         ctx.strokeStyle = "#fff";
-        ctx.stroke(active.path);
+        ctx.stroke(active.path);ctx.restore();
       }
     }
     guide.mark(ctx, small, cx, cy, s);
@@ -285,10 +325,11 @@ export function campusMap(
         ctx.strokeStyle = "#392e18";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(px, py, 20, 0, Math.PI * 2);
+        ctx.arc(px, py, scale<1?10:20, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = "#172325";
+        ctx.font=scale<1?"bold 12px system-ui":"bold 22px system-ui";
         ctx.fillText(String(index + 1), px, py);
       }
     }
@@ -317,16 +358,29 @@ export function campusMap(
     const py = ((e.clientY - box.top) * plan.height) / box.height;
     const stop = stops.find((stop) => {
       const [x, y] = project(stop.x, stop.z);
-      return Math.hypot(px - x, py - y) < 24;
+      return Math.hypot(px - x, py - y) < (scale<1?11:24);
     });
     const building = landmarks.find((l) =>
-      plan.getContext("2d")!.isPointInPath(l.path, px, py, "evenodd"),
+      plan.getContext("2d")!.isPointInPath(l.path, (px-plan.width/2)/scale+centerX,(py-plan.height/2)/scale+centerZ, "evenodd"),
     )?.building;
     return { stop, building };
   }
+  function focus(x:number,z:number,all=false){
+    const main=x>-380&&x<535&&z>-300&&z<510;
+    centerX=all?1107:main?73:x;
+    centerZ=all?320:main?105:z;
+    scale=all?.306:1.06;
+    zoom.textContent=all?"Local map":"All campuses";
+  }
+  zoom.onclick=()=>{
+    const [x,z]=selected?.ring[0]??[walker.position.x,walker.position.z];
+    focus(x,z,scale>1);draw(false);
+  };
   function select(building?: Landmark) {
     selected = building;
     const { x, z } = walker.position;
+    if(building)focus(building.ring[0][0],building.ring[0][1]);
+    else focus(x,z);
     guide.select(building, placeName(x, z));
     draw(false);
   }

@@ -1,3 +1,4 @@
+import { surfaces, districtWalls, banks } from "./districts.ts";
 import { campusDaylight } from "./daylight.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
@@ -100,6 +101,8 @@ export interface CampusWorld {
   compact: (x: number, z: number) => void;
   updateFlag: () => void;
   nearTrunks: NearTrunk[];
+  trunks: NearTrunk[];
+  walks:number[][][];
 }
 
 export function createCampus(renderer: WebGLRenderer, manager = new LoadingManager()): CampusWorld {
@@ -306,6 +309,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     if (x >= -40 && Math.abs(z) < 24) entranceTrees.add(specimen);
   }
 
+  trees.push(...ground.extraTrees);
+  rings.push(...districtWalls);
   // The same continuous surface carries both lawns and paths here.
   const landscape = createMainCampusLandscape({ greens, trees, elevationAt, includeLawn: false });
   scene.add(landscape);
@@ -314,8 +319,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   rings.push(...furniture.rings);
   const courts = publicCourts(elevationAt);
   scene.add(courts.group);
-  const field = campusSurface(elevationAt, ground.finish(trees, [...rings, ...courts.rings]), loader);
-  const grass = lawnBlades(field, mobile);
+  const field = campusSurface(elevationAt, ground.finish(trees, [...rings, ...courts.rings]), loader,ground.outer);
+  const grass = lawnBlades(field, mobile,ground.outer);
   scene.add(field, grass.mesh);
   rings.push(...terrace.rings, ...mackyTurrets);
   // Old Main's portico columns stand outside its surveyed wall.
@@ -467,10 +472,13 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     elevationAt: lake.walk(terrace.elevationAt),
     // The boom can swing over the water while feet stay behind the rails.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
-    rings: [...rings, ...lake.rings, ...courts.rings, ...southObstacles],
+    rings: [...rings,...banks, ...lake.rings, ...courts.rings, ...southObstacles],
     compact,
     cull,
     nearTrunks,
+    trunks:trees.filter(t=>t.form==="broadleaf"||t.form==="conifer").map(({x,z,trunk})=>({x,z,r:Math.max(.18,trunk)})),
+    walks:[...roads.features.filter(f=>!f.properties.tunnel&&["path","cycle"].includes(f.properties.class)).map(f=>f.geometry.coordinates as number[][]),
+           ...surfaces.streets.filter(s=>s.kind!=="road").map(s=>s.line)],
     updateFlag: oldMain.updateFlag,
   };
 }

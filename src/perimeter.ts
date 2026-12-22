@@ -1,3 +1,4 @@
+import { sites, works } from "./districts.ts";
 import {
   BufferGeometry,
   Color,
@@ -257,7 +258,7 @@ export function paintCrossing(ctx: CanvasRenderingContext2D, width: number) {
   ctx.restore();
 }
 
-// Context only, across Folsom Street and around the walk boundary. Use
+// Campus districts and surrounding city blocks share one draw. Use
 // mapped outlines and a single vertex-colored batch. The stepped stone
 // towers and low roof pitches follow CU's Engineering Center photo and
 // floor plan (civil.colorado.edu/~balajir/eng_map.pdf). Heights estimated.
@@ -279,7 +280,12 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     }
   }
 
-  for (const { id, ring, levels } of [...perimeter.east, ...perimeter.fringe]) {
+  for (const { id, ring, levels, district, entrances, name } of sites) {
+    const dorm=/Hall|Stearns|Darley|Court|Kittredge/.test(name);
+    const lab=/Aerospace Engineering|Sustainability|Biotec|Space Science|Wolf Law|Learning Laboratory/.test(name);
+    const arena=id===46938886;
+    const highRise=levels>=6;
+    const project=id===1436763895;
     const xs = ring.map((p) => p[0]),
       zs = ring.map((p) => p[1]);
     const grades = ring.map(([x, z]) => ground(x, z));
@@ -290,15 +296,16 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     // windows just above street grade even where the rear falls 8 m.
     const grade = ring[0][1] < -259 ? Math.max((min + max) / 2, max - 1.15) : (min + max) / 2;
     const east = ring[0][0] > 560;
-    const story = east ? 3.8 : 3.28;
+    const story = arena ? 5.2 : lab ? 4.4 : dorm ? 3.15 : east ? 3.8 : 3.28;
     const eave = grade + levels * story + 1.1;
     const tower = id === 205668779 || id === 205668781;
     const engineering = id >= 205668771 && id <= 205668783;
-    const stone = tower
+    const stone = project ? 0x867569 : arena ? 0x94755d : lab ? 0xc79171 :
+    highRise&&dorm ? (id===1352305804?0xd0aa87:0x9f6046) : tower
       ? 0xc5b59e
       : engineering
         ? 0xb5987c
-        : [0x895747, 0xb48c72, 0xc0a894, 0xa07565][id % 4];
+        : [0x895747, 0xb48c72, 0xc0a894, 0xa07565][Math.abs(id) % 4];
     const lowX = Math.min(...xs),
       highX = Math.max(...xs);
     const lowZ = Math.min(...zs),
@@ -306,7 +313,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const distance = Math.min(highX - lowX, highZ - lowZ);
     // A flat roof keeps long commercial frontages and the dense
     // Broadway courtyard from folding over their own concave corners.
-    const flat = id === 431976854 || id === 1382710922 || (highX < -469 && lowZ < 290);
+    const flat = lab||arena||highRise||project||id===46938901||ring.length>26||id === 431976854 || id === 1382710922 || (highX < -469 && lowZ < 290);
     const rise = tower || flat ? 0 : Math.min(4.4, distance * 0.14);
     const cap = tower || flat ? 0x68655e : engineering || levels >= 3 ? 0x994d38 : 0x574944;
     const top = new Vector2((lowX + highX) / 2, (lowZ + highZ) / 2);
@@ -331,16 +338,8 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
       if (length < 0.01) continue;
       face(stone, [x, bottom, z], [xx, bottom, zz], [xx, eave, zz], [x, eave, z]);
       if (rise) face(cap, [x, eave, z], [xx, eave, zz], inset(j), inset(i));
-      // Omit small trim on faces looking away from the walkable area.
-      // The solid shell remains intact even at oblique angles.
-      if (
-        east
-          ? dz * winding > 0.7 * length
-          : ring[0][0] < -364
-            ? dz * winding < -0.25 * length
-            : dx * winding * Math.sign(z) < -0.25 * length
-      )
-        continue;
+      // Nearby academic elevations have individual bays. Residential
+      // context uses continuous recessed bands to limit geometry.
       const point = (u: number, y: number): Point => [
         x + dx * u + (0.09 * dz * winding) / length,
         y,
@@ -348,13 +347,48 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
       ];
       if (length > 2)
         face(0xd7c5b3, point(0, eave - 0.36), point(1, eave - 0.36), point(1, eave), point(0, eave));
-      const spacing = near ? 3.6 : lowX > 645 || highX < -450 ? 6.25 : engineering ? 4.65 : 4.1;
-      const bays = Math.floor(length / spacing);
-      for (let level = tower ? levels - 1 : 0; level < levels; level++) {
-        const y = grade + 1.3 + level * story;
+      if (length < 2.3) continue;
+      const spacing = lab ? 3 : dorm?3.3:engineering ? 4.65 : 4.1;
+      const bays = Math.max(1,Math.floor(length / spacing));
+      const doors=entrances.map(({x:ex,z:ez})=>({u:((ex-x)*dx+(ez-z)*dz)/length**2,
+        offset:Math.abs((ex-x)*dz-(ez-z)*dx)/length,y:ground(ex,ez)}))
+        .filter(d=>d.u>=0&&d.u<=1&&d.offset<.12);
+      for(const {u,y} of doors){
+        const half=Math.min(1.28/length,.4);
+        const a=Math.min(1-half,Math.max(half,u));
+        face(0x3b3029,point(a-half,y-.35),point(a+half,y-.35),point(a+half,y+2.9),point(a-half,y+2.9));
+        const glass=(s:number,h:number)=>{
+          const p=point(s,h);p[0]+=.03*dz*winding/length;p[2]-=.03*dx*winding/length;return p;
+        };
+        for(const side of [-1,1]){
+          const l=a+side*half*.08,r=a+side*half*.86;
+          face(0x688184,glass(l,y+.37),glass(r,y+.37),glass(r,y+2.27),glass(l,y+2.27));
+        }
+      }
+      if(!district&&!near){
+        if(length>5)for(let l=0;l<Math.min(levels,4);l++){
+          const y=grade+1+l*story;
+          face(0x47575b,point(.16,y),point(.84,y),point(.84,y+1.43),point(.16,y+1.43));
+        }
+        continue;
+      }
+      for (let level = tower||arena ? levels - 1 : 0; level < levels; level++) {
+        const y = grade + (lab?.48:1.1) + level * story;
+        if(lab||highRise||project||arena){
+          face(project?0xccccbd:arena?0x65483a:0xe0c9ad,point(0,y-.46),point(1,y-.46),point(1,y-.2),point(0,y-.2));
+        }
         for (let k = 0; k < bays; k++) {
-          const u = (k + 0.19) / bays,
-            v = (k + 0.81) / bays;
+          const gap=lab||project?.045:highRise?.15:.21;
+          const u=(k+gap)/bays,v=(k+1-gap)/bays;
+          if(!level&&doors.some(d=>d.u>u-1.5/length&&d.u<v+1.5/length))continue;
+          if(lab||highRise||project){
+            const h=project?3:lab?3.23:1.7;
+            const mid=(u+v)/2;
+            for(const [a,b] of [[u,mid-.05/length],[mid+.05/length,v]]){
+              face(project?0x413835:(k+level)%4?0x375363:0x637983,point(a,y),point(b,y),point(b,y+h),point(a,y+h));
+            }
+            continue;
+          }
           if (near) {
             const mid = (u + v) / 2;
             const radius = Math.min(0.84 / length, (v - u) / 2);
@@ -400,6 +434,22 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     }
     ends.push(indices.length);
   }
+  // Approximate December work perimeters. Match the collision polygons.
+  for(const ring of works){
+    for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i],[xx,zz]=ring[(i+1)%ring.length];
+      const count=Math.ceil(Math.hypot(xx-x,zz-z)/3);
+      function post(k:number,h:number):Point{
+        const a=x+(xx-x)*k/count,b=z+(zz-z)*k/count;
+        return [a,ground(a,b)+h,b];
+      }
+      for(let k=0;k<count;k++){
+        face(0x394641,post(k,-.25),post(k+1,-.25),post(k+1,1.86),post(k,1.86));
+        face(k%3===0?0xe8b64e:0xaba69a,post(k,1.86),post(k+1,1.86),post(k+1,1.98),post(k,1.98));
+      }
+    }
+    ends.push(indices.length);
+  }
   // Only the central shaft rises eight stories above the ECOT lobby.
   const y = ground(632, 148);
   const ring = [
@@ -432,6 +482,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   geometry.userData.buildingEnds = ends;
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }));
-  mesh.name = "Campus perimeter backdrop";
+  mesh.name = "Campus districts";
+  mesh.castShadow=mesh.receiveShadow=true;
   return mesh;
 }

@@ -22,19 +22,26 @@ test("the pin stays at the selected Norlin entrance as the walker changes sides"
 });
 
 test("ignore service doors, exits and doors beyond the walking boundary", () => {
+  const { right } = WALK_LIMITS;
   const place = {
     name: "Hall",
-    ring: [[530, 0], [540, 0], [540, 10], [530, 10]],
+    ring: [
+      [right - 5, 0],
+      [right + 5, 0],
+      [right + 5, 10],
+      [right - 5, 10],
+    ],
     entrances: [
-      { x: 536, z: 0, kind: "main" },
-      { x: 531, z: 0, kind: "service" },
-      { x: 532, z: 0, kind: "exit" },
-      { x: 530, z: 10, kind: "yes" },
+      { x: right + 1, z: 0, kind: "main" },
+      { x: right - 4, z: 0, kind: "service" },
+      { x: right - 3, z: 0, kind: "exit" },
+      { x: right - 5, z: 10, kind: "yes" },
     ],
   };
-  const from = { x: 534, z: -1 };
-  assert.deepEqual(destination(place, from), { name: "Hall", x: 530, z: 10, target: "entrance" });
-  assert.equal(destination(building("University Terrace"), quad), undefined);
+  const from = { x: right - 1, z: -1 };
+  assert.deepEqual(destination(place, from), { name: "Hall", x: right - 5, z: 10, target: "entrance" });
+  const outside = [[right + 1, 0], [right + 1, 10]];
+  assert.equal(destination({ name: "Beyond campus", ring: outside }, quad), undefined);
 });
 
 test("project to the nearest playable edge, including a clipped diagonal and a repeated point", () => {

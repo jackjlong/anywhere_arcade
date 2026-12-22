@@ -47,6 +47,36 @@ async function verify(browser, url, output) {
     assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify(pose));
     return pose;
   }
+  if(process.env.DISTRICTS){
+    for(const portrait of [false,true]){
+      const page=await browser.newPage({viewport:portrait?{width:390,height:844}:{width:1440,height:900},deviceScaleFactor:portrait?2:1,hasTouch:portrait,reducedMotion:"reduce"});
+      const prefix=portrait?"phone-":"";
+      await ready(page,pathToFileURL(path.resolve(snapshot)).href);
+      await page.click("#walk");
+      await page.click("#map");
+      await save(page,prefix+"local");
+      await page.click("#mapScale");
+      await save(page,prefix+"all");
+      await page.click(".close");
+      for(const [i,id] of ["quad","portico","old-main","macky","umc","baker","varsity","sewall","folsom","farrand","rec","c4c","engineering","events","kittredge","law","creek","east","seec","village","cinc"].entries()){
+        await page.click("#map");
+        await page.locator("#stops button").nth(i).click();
+        await page.click("#walk");
+        await page.waitForTimeout(320);
+        const pose=await state(page);
+        assert(pose.avatar&&pose.triangles>1000);
+        console.log(prefix+id,pose.x,pose.z,pose.y,pose.triangles);
+        await save(page,prefix+id);
+      }
+      for(const [name,x,z,yaw,pitch] of [["north-main",-213,-100,Math.PI,.23],["oblique",-178,-23,.78,.2],["fiske",580,567,-1.57,.13],["stearns",1600,1107,0,.32]]){
+        await visit(page,x,z,yaw,pitch);
+        await save(page,prefix+name);
+      }
+      await page.close();
+    }
+    assert.deepEqual(errors,[]);
+    return;
+  }
   const meters = async (page) => parseInt(await page.textContent("#destinationMeters"), 10);
   async function pin(page, query, touch = false) {
     const before = await state(page);
@@ -81,8 +111,8 @@ async function verify(browser, url, output) {
     assert(Math.abs((await angle()) - (turned.yaw + Math.PI / 2)) < 0.01);
     await page.click("#radarButton");
     await page.fill("#lookup", "1710 Hillside");
-    assert.match(await page.textContent("#mapLabel"), /outside/i);
-    assert(await page.isHidden("#pinDestination"));
+    assert.match(await page.textContent("#mapLabel"), /1710 Hillside/i);
+    assert(await page.isVisible("#pinDestination"));
     await page.fill("#lookup", "no such place");
     assert(await page.isHidden("#pinDestination"));
     await page.keyboard.press("Enter");
@@ -181,8 +211,8 @@ async function verify(browser, url, output) {
     ["music-south", 165, 357, 0.1, 0.32],
     ["music-door", 163, 351, 0.03, 0.39],
     ["music-corner", 204, 357, 1.08, 0.22],
-    ["farrand-court", 396, 297, -1.57, 0.16],
-    ["farrand-door", 418, 298, -1.57, 0.2],
+    ["farrand-fence", 365, 297, -1.57, 0.16],
+    ["farrand-north", 418, 244, Math.PI, 0.2],
     ["woodbury", -122.5, -35, 0.06, 0.2],
     ["guggenheim", -288.3, 93, 0, 0.19],
     ["hellems", -162.57, 73, Math.PI, 0.12],
@@ -240,7 +270,7 @@ async function verify(browser, url, output) {
               ["hellems", -162.57, 77, Math.PI, 109.4],
               ["theatre", -162.57, 169, 0, 150.22],
               ["imig", 159.72, 350, 0, 339.97],
-              ["farrand-hall", 413, 298.08, -Math.PI / 2, 425.62, "x"],
+              ["farrand-hall", 364, 298.08, -Math.PI / 2, 377.58, "x"],
               ["atlas", 92.62, 96, Math.PI, 102.42],
               ["case", 41.35, 290, 0, 278.18],
               ["umc", -60.56, 250, 0, 239.76],
@@ -629,6 +659,7 @@ async function verify(browser, url, output) {
       "farrand",
       "rec",
       "c4c",
+      "engineering","events","kittredge","law","creek","east","seec","village","cinc",
     ];
     for (const [i, id] of stops.entries()) {
       if (i) await page.click("#map");
@@ -743,7 +774,7 @@ async function verify(browser, url, output) {
   const fit = await phone.locator("#panel").evaluate((e) => [e.scrollHeight, e.clientHeight]);
   console.log("Portrait map content, available", fit);
   assert(fit[0] <= fit[1] + 1);
-  assert.equal(await phone.locator("#stops button").count(), 12);
+  assert.equal(await phone.locator("#stops button").count(), 21);
   await phone.locator("#stops button").nth(1).tap();
   assert.equal((await state(phone)).x, -61);
   assert(await phone.locator("#destinationGuide").evaluate((el) => el.hidden));

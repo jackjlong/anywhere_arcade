@@ -5,7 +5,7 @@
 import { Bucket } from "./facade.ts";
 import { buildFacadeBatches } from "./buildings.ts";
 import perimeter from "../../../../../data/processed/boulder/main-campus/core/perimeter.json" with { type: "json" };
-import { WALK_LIMITS } from "../../../../motion.ts";
+import { sites, districtWalls, surfaces } from "../../../../districts.ts";
 import { continuousHeight, interpolateCells } from "../../../../terrain.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -95,15 +95,18 @@ if (new Set(shells.map((s) => s.id)).size !== shells.length) errors.push("duplic
 for (const { id, ring } of [perimeter.field, perimeter.pitch, ...perimeter.parking, ...shells]) {
   if (ring.length < 3 || !ring.flat().every(Number.isFinite)) errors.push("invalid area way/" + id);
 }
-// Every scenery-only shell lies entirely beyond one of the walking edges.
-const { left, right, top, bottom } = WALK_LIMITS;
-for (const { id, ring } of shells) {
-  const outside =
-    ring.every(([x]) => x < left) ||
-    ring.every(([x]) => x > right) ||
-    ring.every(([, z]) => z < top) ||
-    ring.every(([, z]) => z > bottom);
-  if (all.some((b) => b.id === "way/" + id) || !outside) errors.push("backdrop overlaps campus way/" + id);
+// The former backdrop is now included in the solid district geometry.
+const ids = new Set(sites.map(s=>s.id));
+for (const { id } of shells) {
+  if (all.some((b) => b.id === "way/" + id) || !ids.has(id)) errors.push("unmatched district way/" + id);
+}
+for(const [i,b] of sites.entries()){
+  const wall=districtWalls[i];
+  if(wall.length<3||!wall.every(p=>Number.isFinite(p.x+p.z))||!(b.levels>0))errors.push("invalid district site "+b.id);
+  for(const e of b.entrances)if(!wall.some(p=>Math.hypot(p.x-e.x,p.z-e.z)<.1))errors.push("off-wall entrance "+b.id);
+}
+for(const way of surfaces.streets){
+  if(way.line.length<2||!way.line.flat().every(Number.isFinite)||way.width<=0)errors.push("invalid way/"+way.id);
 }
 function obstructed(a: number[], b: number[]) {
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 3);

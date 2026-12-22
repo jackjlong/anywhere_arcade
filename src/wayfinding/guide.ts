@@ -1,7 +1,9 @@
+import { walkingGrid, followRoute } from "./routes.ts";
+import type { CampusWorld } from "../campus.ts";
 import type { Walker } from "../walk.ts";
 import { bearing, destination, type Destination, type Place } from "./destination.ts";
 
-export function createGuide(walker: Walker, beginWalk: () => void) {
+export function createGuide(walker: Walker, beginWalk: () => void, world: CampusWorld) {
   const el = (id: string) => document.getElementById(id)!;
   const label = el("mapLabel");
   const pin = el("pinDestination");
@@ -12,7 +14,8 @@ export function createGuide(walker: Walker, beginWalk: () => void) {
 
   // Browsing other places should never redirect a walk.
   let preview: Destination | undefined;
-  let active: Destination | undefined;
+  let active: (Destination & { course: ReturnType<typeof followRoute> }) | undefined;
+  let grid: ReturnType<typeof walkingGrid> | undefined;
   let timer = 0;
   let lastAngle: number | undefined;
 
@@ -37,8 +40,7 @@ export function createGuide(walker: Walker, beginWalk: () => void) {
 
   function update() {
     if (!active) return;
-    const { distance, relative, arrived } = bearing(walker.position, active, walker.yaw);
-    if (arrived) {
+    if (bearing(walker.position, active, walker.yaw).arrived) {
       guide.dataset.state = "arrived";
       name.textContent = "Arrived · " + active.name;
       meters.textContent = "";
@@ -46,6 +48,10 @@ export function createGuide(walker: Walker, beginWalk: () => void) {
       timer = window.setTimeout(clear, 3000);
       return;
     }
+    const { next, distance, direct } = active.course.update(walker.position);
+    const title = direct ? "Direct · " + active.name : active.name;
+    if (name.textContent !== title) name.textContent = title;
+    const { relative } = bearing(walker.position, next, walker.yaw);
     if (relative !== lastAngle) {
       arrow.style.transform = "rotate(" + relative + "rad)";
       lastAngle = relative;
@@ -57,8 +63,8 @@ export function createGuide(walker: Walker, beginWalk: () => void) {
   pin.onclick = () => {
     if (!preview) return;
     clear();
-    active = preview;
-    name.textContent = active.name;
+    grid ??= walkingGrid(world);
+    active = { ...preview, course: followRoute(grid, preview) };
     guide.dataset.state = "walking";
     guide.hidden = false;
     update();
@@ -84,6 +90,21 @@ export function createGuide(walker: Walker, beginWalk: () => void) {
     const radius = distance * scale;
     ctx.save();
     ctx.translate(cx, cy);
+    // The fixed pin and the bend ahead can lie in different directions.
+    // Leave another search preview uncluttered until it becomes active.
+    if (target === active && active.course.points.length) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (const p of active.course.points)
+        ctx.lineTo((p.x - walker.position.x) * scale, (p.z - walker.position.z) * scale);
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#322708";
+      ctx.lineWidth = small ? 8 : 6;
+      ctx.stroke();
+      ctx.lineWidth = small ? 5 : 3;
+      ctx.strokeStyle = "#ffd36b";
+      ctx.stroke();
+    }
     ctx.rotate(northUp);
     // Leave the north label legible and separate nearby dots from the student.
     const rim = Math.abs(northUp) < 0.3 ? 70 : 92;

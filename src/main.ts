@@ -40,7 +40,7 @@ function start() {
   const world = createCampus(renderer, manager);
   const camera = new PerspectiveCamera(52, 1, 0.1, 14500);
   const walker = createWalker(canvas, world);
-  const navigation = setupNavigation(canvas, walker, shot);
+  const navigation = setupNavigation(canvas, walker, shot, world);
   const student = createStudent(world.elevationAt);
   world.scene.add(student.group);
   const people = createPeople(world);
