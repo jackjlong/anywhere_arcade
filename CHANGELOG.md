@@ -1,5 +1,20 @@
 # CU Boulder Sim history
 
+## December 21, 2026 · Norlin Quad rendering
+
+The [west entrance](https://github.com/jackjlong/anywhere_arcade/commit/e1216ed) uses the spacing of the library piers to frame the windows. CU’s [west lawn](https://www.colorado.edu/today/sites/default/files/article-thumbnail/norlin_quad353_0.jpg) and [central facade](https://www.colorado.edu/bfa/sites/default/files/styles/large_image_style/public/article-image/norlin_whoknows.jpeg?itok=MiAx3S0y) photographs guided the sandstone, glazing, steps and planters. Each of 804 glass panes now draws just its exposed face, saving 8,040 triangles whenever the batch is visible.
+
+The [renderer](https://github.com/jackjlong/anywhere_arcade/commit/2bd75e6) uploads only the populated part of tree and pedestrian buffers. It skips offscreen casters whose shadows cannot reach the view. The opening reflection and lake keep all nearby casters. Turning in place can now refresh shadows more often. Canvas size, shadow resolution, tree density and the opening redraw are unchanged.
+
+[Matched offline sprints](docs/DEVELOPMENT.md#comparing-norlin-quad-rendering) ran in headless WebKit 26.4 on macOS. Each profile covered three timed runs and one separate WebGL measurement per build. Values below compare 33a6847 with e1216ed on the 32 m course after 10 m of warmup.
+
+| View | Median / 95th percentile interval | Shadow triangles per frame | Buffer updates per frame |
+| --- | --- | --- | --- |
+| Portrait 390 × 844, DPR 2 | 17 / 17 → 17 / 17 ms | 390,613 → 275,663 (−29.4%) | 547,293 → 343,908 bytes (−37.2%) |
+| Desktop 1440 × 900, DPR 1 | 17 / 18 → 17 / 17 ms | 407,497 → 315,117 (−22.7%) | 859,271 → 556,628 bytes (−35.2%) |
+
+No interval exceeded 33 ms in 1,068 timed samples per profile per build. These measurements show less submitted work. Physical phone speed, battery life and memory use remain unmeasured. Before the facade changes, 13 of 14 controlled shadow views matched the original pixels exactly. Seven pixels differed in the desktop turn toward the mountains. Both final westward stills matched the baseline.
+
 ## December 21, 2026 · Startup and recovery
 
 A missing script previously left the loading screen up indefinitely. A missing terrain image showed WebGL advice and still allowed the map shortcut. Both failures were reproduced in WebKit on the December 16 build.
