@@ -1,5 +1,20 @@
 # CU Boulder Sim history
 
+## December 22, 2026 · Afternoon light on Norlin Quad
+
+The [opening view](docs/norlin-quad.jpg) and [portrait walk](docs/walking-guide.jpg) show the first stage of the visual rebuild. The daylight walking view in [Stanford Simulator](https://stanfordsimulator.com/) inspired the warm paths, cooler shade and clear sky. The new [lighting](https://github.com/jackjlong/anywhere_arcade/commit/ddfdcbe) uses CU's existing panorama, buildings and vegetation. The sun direction stays fixed. The atmospheric changes fade out beyond the quad.
+
+The renderer shades the sky behind opaque surfaces and grades colors in the existing materials. The eight matched stills retained the same camera poses, triangles and draw counts. The [WebKit checks](https://github.com/jackjlong/anywhere_arcade/commit/d5ca3da) now cross the western boundary in both directions. At the lake bridge the largest pixel difference was one RGB level per channel in either viewport.
+
+[Headless WebKit 26.4 on macOS](docs/DEVELOPMENT.md#comparing-norlin-quad-rendering) compared def7afa with ddfdcbe in both orders. Each build ran nine timed sprints and three separate WebGL measurements per viewport.
+
+| Profile | Mean interval | Median / p95 / p99 | Intervals over 33 ms |
+| --- | --- | --- | --- |
+| Portrait 390 × 844, DPR 2 | 16.672 → 16.709 ms | 17 / 17 / 18 → 17 / 18 / 18 ms | 1 of 3,203 → 4 of 3,196 |
+| Desktop 1440 × 900, DPR 1 | 16.686 → 16.722 ms | 17 / 18 / 19 → 17 / 18 / 19 ms | 2 of 3,200 → 5 of 3,193 |
+
+The portrait p95 rose by 1 ms in each round. The longer pauses varied. In the final uninterrupted round, the longest portrait interval was 39 ms before and 18 ms after. Across all rounds the portrait maximum went from 39 to 58 ms. Opening buffer submissions held at 37,055,560 bytes in portrait and 39,790,132 on desktop. Physical phone speed, heat and battery use remain unmeasured.
+
 ## December 21, 2026 · Norlin foliage, lawn and stone
 
 CU’s [west lawn](https://www.colorado.edu/today/sites/default/files/article-thumbnail/norlin_quad353_0.jpg) and [entrance](https://www.colorado.edu/bfa/sites/default/files/styles/large_image_style/public/article-image/norlin_whoknows.jpeg?itok=MiAx3S0y) photos guided this pass. The [opening view](docs/norlin-quad.jpg) keeps the center of the quad open and the west door visible.
