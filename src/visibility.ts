@@ -46,7 +46,7 @@ export function wallScreen(wall: Box3) {
 
 /** The horizontal mirror sees the same scene reflected across the water.
  * Use both frusta near the lake. The one-off library probe renders before
- * any culling. The shadow pass must retain trees behind the viewer. */
+ * any culling. Offscreen casters can still shadow visible surfaces. */
 export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
   // Rotate west-facing solids to the same (lateral, up, depth) coordinates as the UMC.
   const west = westWalls.map(({ min, max }) =>
@@ -61,19 +61,44 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
   const direct = new Frustum(),
     reflection = new Frustum();
   const view = new Matrix4();
+  const previous = new Matrix4();
+  let initialized = false;
+  let shadowRay: Vector3 | undefined;
   const mirror = new Matrix4().makeScale(1, -1, 1).setPosition(0, 2 * waterLevel, 0);
   let lake = false;
   return {
-    update(camera: Camera) {
+    update(camera: Camera, lightDirection?: Vector3) {
+      shadowRay = lightDirection;
       camera.updateMatrixWorld();
       screen?.update(camera.position);
       const { x, y, z } = camera.position;
       lateral.set(z, y, -x);
       for (const face of west) face.update(lateral);
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      const changed = initialized && !previous.equals(view);
+      previous.copy(view);
+      initialized = true;
       direct.setFromProjectionMatrix(view);
       lake = (camera.position.x + 295) ** 2 + (camera.position.z + 115) ** 2 < 90 ** 2;
       if (lake) reflection.setFromProjectionMatrix(view.multiply(mirror));
+      return changed;
+    },
+    castsIntoView(s: Sphere) {
+      // Keep all casters for the lake mirror. Else sweep the bounding sphere
+      // along the sunlight. Each plane limits when it can enter or leave the
+      // view. One extra metre covers PCF sampling and the normal offset.
+      if (lake || !shadowRay) return true;
+      let enter = 0,
+        exit = Infinity;
+      for (const plane of direct.planes) {
+        const distance = plane.distanceToPoint(s.center) + s.radius + 1;
+        const rate = plane.normal.dot(shadowRay);
+        if (rate > 0) enter = Math.max(enter, -distance / rate);
+        else if (rate < 0) exit = Math.min(exit, -distance / rate);
+        else if (distance < 0) return false;
+        if (enter > exit) return false;
+      }
+      return true;
     },
     sphere(s: Sphere) {
       if (lake && reflection.intersectsSphere(s)) return true;
@@ -108,6 +133,13 @@ export function landmarkVisibility(landmarks: Object3D[]) {
   };
 }
 
+function uploadPrefix(attribute: BufferAttribute | null | undefined, count: number) {
+  if (!attribute || !count) return;
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, count * attribute.itemSize);
+  attribute.needsUpdate = true;
+}
+
 /** Pack the visible subset into the front of the existing GPU buffer.
  * Swapping instead of deleting keeps all transforms available for shadows,
  * a turn in place, or the next mirror pass. Rebuild bounds only on a new
@@ -120,9 +152,11 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
   matrix.setUsage(DynamicDrawUsage);
   mesh.geometry.computeBoundingSphere();
   let total = 0,
-    visible = 0;
+    visible = 0,
+    casters = 0,
+    dirty = false;
   mesh.onBeforeShadow = () => {
-    mesh.count = total;
+    mesh.count = casters;
   };
   mesh.onAfterShadow = () => {
     mesh.count = visible;
@@ -135,9 +169,33 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
       array[b] = temp;
     }
   }
+  function partition(first: number, keep: (s: Sphere) => boolean) {
+    let last = total - 1;
+    while (first <= last) {
+      if (keep(bounds[first])) {
+        first++;
+        continue;
+      }
+      if (!keep(bounds[last])) {
+        last--;
+        continue;
+      }
+      const temp = bounds[first];
+      bounds[first] = bounds[last];
+      bounds[last] = temp;
+      swap(matrix, first, last);
+      if (range) swap(range, first, last);
+      if (mesh.instanceColor) swap(mesh.instanceColor, first, last);
+      first++;
+      last--;
+      dirty = true;
+    }
+    return first;
+  }
   return {
     refresh() {
-      total = visible = mesh.count;
+      total = visible = casters = mesh.count;
+      dirty = true;
       for (let i = 0; i < total; i++) {
         mesh.getMatrixAt(i, transform);
         const shape = (bounds[i] ??= new Sphere());
@@ -146,33 +204,15 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
       }
     },
     cull(view: Volumes) {
-      let first = 0,
-        last = total - 1;
-      let dirty = false;
-      while (first <= last) {
-        if (view.sphere(bounds[first])) {
-          first++;
-          continue;
-        }
-        if (!view.sphere(bounds[last])) {
-          last--;
-          continue;
-        }
-        const temp = bounds[first];
-        bounds[first] = bounds[last];
-        bounds[last] = temp;
-        swap(matrix, first, last);
-        if (range) swap(range, first, last);
-        if (mesh.instanceColor) swap(mesh.instanceColor, first, last);
-        first++;
-        last--;
-        dirty = true;
-      }
-      mesh.count = visible = first;
+      mesh.count = visible = partition(0, view.sphere);
+      casters = mesh.castShadow ? partition(visible, view.castsIntoView) : total;
       if (dirty) {
-        matrix.needsUpdate = true;
-        if (range) range.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        // Upload the full local population so a turn can expose an already
+        // sorted suffix without a swap. Capacity includes the entire campus.
+        uploadPrefix(matrix, total);
+        uploadPrefix(mesh.instanceColor, total);
+        uploadPrefix(range, total);
+        dirty = false;
       }
     },
   };
@@ -335,11 +375,7 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24) {
     mesh.count = visible;
     total = count;
     mesh.visible = total > 0;
-    for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
-      if (!attr || !count) continue;
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(0, count * attr.itemSize);
-      attr.needsUpdate = true;
-    }
+    uploadPrefix(mesh.instanceMatrix, count);
+    uploadPrefix(mesh.instanceColor, count);
   };
 }

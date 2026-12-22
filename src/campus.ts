@@ -408,8 +408,12 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     new Box3(new Vector3(-26.4, y - 2.9, z - 51.4), new Vector3(-26.2, y + 12.25, z + 49.3)),
   ]);
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
+  const sunlight = new Vector3();
   function cull(camera: Camera) {
-    view.update(camera);
+    // Turning or resizing while standing still can reveal new shadows
+    // before the next scheduled refresh. The initial probe keeps all casters.
+    sunlight.subVectors(sun.target.position, sun.position);
+    if (view.update(camera, sunlight)) sun.shadow.needsUpdate = true;
     cullLandmarks(view, sun.shadow.getFrustum());
     for (const batch of treesInView) batch.cull(view);
     grass.update(view, camera.position);
@@ -458,11 +462,6 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       }
       tier.mesh.count = nearCount;
       far.count = farCount;
-      for (const mesh of [tier.mesh, far]) mesh.geometry.getAttribute("treeRange").needsUpdate = true;
-      tier.mesh.instanceMatrix.needsUpdate = true;
-      far.instanceMatrix.needsUpdate = true;
-      if (tier.mesh.instanceColor) tier.mesh.instanceColor.needsUpdate = true;
-      if (far.instanceColor) far.instanceColor.needsUpdate = true;
     }
     for (const batch of treesInView) batch.refresh();
     for (const tree of near) {

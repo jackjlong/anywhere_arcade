@@ -67,6 +67,75 @@ test("turning swaps tree geometry with its color and retains shadow casters", ()
   }
 });
 
+test("a shadow ray can enter the view from outside, including the filter margin", () => {
+  const { camera, view } = setup();
+  camera.fov = 90;
+  camera.updateProjectionMatrix();
+  view.update(camera, new Vector3(1, 0, 0));
+  const tree = new Sphere(new Vector3(-30, 0, -10), 1);
+  assert(!view.sphere(tree));
+  assert(view.castsIntoView(tree));
+  tree.center.x = 30;
+  assert(!view.castsIntoView(tree));
+  tree.center.set(-30, 11.8, -10);
+  assert(view.castsIntoView(tree));
+  tree.center.y = 20;
+  assert(!view.castsIntoView(tree));
+  // Moving toward the camera, the ray leaves the near plane before it
+  // could cross the right edge, even with the padded sphere.
+  view.update(camera, new Vector3(-1, 0, 1));
+  tree.center.set(30, 0, -10);
+  assert(!view.castsIntoView(tree));
+});
+
+test("a turn restores culled casters, and only populated instance data is uploaded", () => {
+  const { camera, view, mesh } = setup();
+  mesh.castShadow = true;
+  mesh.count = 3;
+  const ranges = new InstancedBufferAttribute(new Float32Array(96), 1);
+  mesh.geometry.setAttribute("treeRange", ranges);
+  [30, -30, 0].forEach((x, i) => {
+    mesh.setMatrixAt(i, new Matrix4().makeTranslation(x, 0, -10));
+    ranges.setX(i, x + 100);
+    mesh.setColorAt(i, new Color(x + 100));
+  });
+  const batch = dynamicVisibility(mesh);
+  batch.refresh();
+  const ray = new Vector3(1, 0, 0);
+  view.update(camera, ray);
+  assert(!view.update(camera, ray));
+  batch.cull(view);
+  assert.equal(mesh.count, 1);
+  Reflect.apply(mesh.onBeforeShadow, mesh, []);
+  assert.equal(mesh.count, 2);
+  assert.equal(mesh.instanceMatrix.array[28], -30);
+  Reflect.apply(mesh.onAfterShadow, mesh, []);
+  assert.equal(mesh.count, 1);
+  for (const attr of [mesh.instanceMatrix, mesh.instanceColor!, ranges]) {
+    assert.deepEqual(attr.updateRanges, [{ start: 0, count: 3 * attr.itemSize }]);
+  }
+
+  camera.rotation.y = -Math.PI / 2;
+  assert(view.update(camera, ray));
+  batch.cull(view);
+  assert.equal(mesh.count, 1);
+  assert.equal(mesh.instanceMatrix.array[12], 30);
+  assert.equal(ranges.getX(0), 130);
+  const tint = new Color();
+  mesh.getColorAt(0, tint);
+  assert.equal(tint.getHex(), 130);
+  camera.aspect = 2;
+  camera.updateProjectionMatrix();
+  assert(view.update(camera, ray));
+
+  // The lake's reflected receivers may see shadows outside the direct view.
+  camera.position.set(-295, waterLevel + 4, -115);
+  assert(view.update(camera, ray));
+  batch.cull(view);
+  Reflect.apply(mesh.onBeforeShadow, mesh, []);
+  assert.equal(mesh.count, 3);
+});
+
 test("lake preserves geometry visible only to the mirror", () => {
   const { view, camera } = setup();
   camera.position.set(-295, waterLevel + 4, -115);

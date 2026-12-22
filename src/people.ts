@@ -1,6 +1,5 @@
 import {
   Color,
-  DynamicDrawUsage,
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
@@ -156,7 +155,6 @@ export function createPeople(world: CampusWorld) {
   );
   figures.material.onBeforeCompile = clearView;
   figures.name = "campus-pedestrians";
-  figures.instanceMatrix.setUsage(DynamicDrawUsage);
   figures.castShadow = figures.receiveShadow = true;
   figures.frustumCulled = false;
   world.scene.add(figures);
@@ -360,8 +358,6 @@ export function createPeople(world: CampusWorld) {
     }
     figures.count = slot;
     visibility.refresh();
-    figures.instanceMatrix.needsUpdate = true;
-    if (figures.instanceColor) figures.instanceColor.needsUpdate = true;
   }
   update(0, SPAWN.x, SPAWN.z);
   return {
