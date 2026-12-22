@@ -12,6 +12,12 @@ Vite replaces `dist/` on each build. Never use a generated HTML file as source.
 4. `src/visibility.ts` limits geometry for the camera and sun. Check shadows, reflections and the transition between visible building ranges when changing it.
 5. `src/navigation.ts` connects the menu, controls and map. `src/map.ts` owns search, projections and the two north-up maps. `src/postcard.ts` produces the saved view.
 
+### Norlin daylight
+
+`src/daylight.ts` blends the original campus light with the warmer quad palette. The blend follows the student's feet and stays constant from the lawn to the doors. It falls to zero over 41 metres at either end and 40 metres at the sides. The direction of the sun is fixed so the moving shadow camera, western sky and reflected view agree. `src/terrain.ts` uses the lawn mask and direct light to warm the grass and concrete while retaining cooler shade.
+
+During startup the renderer converts the existing sky panorama once, without a depth attachment. A single sky box draws at the far plane after opaque geometry. Capture the library reflection before installing the color grade so the glass shader is already in place. The grade preserves each material's compile hook and cache key, runs after tone mapping and skips linear render targets. Check this order when adding materials or upgrading Three.js.
+
 ### Startup and recovery
 
 The small script in `index.html` runs independently of the application bundle. It can offer a reload if the module never starts. Minimal inline styling keeps the action readable without the site CSS. When serving the static build, preserve these inline blocks and the relative paths. If a host enforces a content security policy, account for the exact inline blocks in that build.
@@ -72,7 +78,7 @@ Each profile starts a fresh page. The portrait viewport is 390 × 844 with touch
 
 - `benchmark.json` contains the actual canvas sizes, raw animation callback intervals, positions, main draw counts and triangles. Compare median, 95th percentile and the fractions over 33 and 50 ms. Check the endpoints and variation across trials.
 - A fourth run measures WebGL calls separately to keep instrumentation out of timing. Divide the submitted totals by its own frame count. On this path the offscreen draws are sun shadows. Startup totals also include the library reflection. Buffer updates measure bytes submitted through WebGL, excluding textures. Allocation, memory residency, power and GPU time require different measurements.
-- `BENCHMARK=stills` captures controls and four frozen views without the sprints. `BENCHMARK=shadows` instead advances the scene clock by 50 ms at each of seven poses, then holds it for a screenshot. This exercises the live shadow pass after turns, a return view, an oblique approach and the lake mirror. Compare each PNG with its counterpart at the same viewport. Never use the controlled clock for timing.
+- `BENCHMARK=stills` captures controls and four frozen views without the sprints. `BENCHMARK=shadows` instead advances the scene clock by 50 ms at each of twelve poses, then holds it for a screenshot. This exercises the live shadow pass after turns, a return view, an oblique approach and the lake mirror. The final five views cross the west end of the quad and return. Compare `approach` with `leaving` for a consistent halfway blend and `east` with `reentry` for the restored sky. Leaves and people can move between captures. Compare each PNG with its counterpart at the same viewport. Never use the controlled clock for timing.
 
 For trees and pedestrians, `dynamicVisibility` puts visible instances first, followed by any others that can cast into the view. Sweeping their bounding spheres along the sunlight preserves shadows from behind the camera. The extra metre covers filtering and normal bias. Uploads include the complete populated portion of each buffer so a turn can expose an already sorted instance. A camera change refreshes the shadow map immediately, which can increase work during stationary turns. The reflection probe and lake retain all local casters.
 

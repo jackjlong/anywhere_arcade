@@ -130,6 +130,12 @@ async function shadows(page, url, ready, save) {
     ["oblique", -58, -29, -2, 0.19],
     ["terrace", -44, -1, 1.57, 0.075],
     ["bridge", -280, -102.32, 1.15034, -0.025],
+    // Cross the western lighting transition in both directions.
+    ["outside", -249, -1, -Math.PI / 2, 0.06],
+    ["approach", -227.5, -1, -Math.PI / 2, 0.06],
+    ["inside", -205, -1, -Math.PI / 2, 0.06],
+    ["leaving", -227.5, -1, -Math.PI / 2, 0.06],
+    ["reentry", -100.75, -1.12, -Math.PI / 2, 0.06],
   ]) {
     const state = await page.evaluate(async (pose) => {
       window.campusVisit(...pose);
