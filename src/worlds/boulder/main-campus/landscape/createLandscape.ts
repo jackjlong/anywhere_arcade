@@ -62,6 +62,8 @@ function treeView(shader: WebGLProgramParametersWithUniforms) {
 
 const BARK = ["#806754", "#75655a", "#8a7667", "#6c594d"]
 const BROAD = ["#607b3d", "#889c54", "#588348", "#739052", "#879a40", "#4a713b"]
+const quadTrees = { west: -205, east: -35, halfWidth: 33 }
+const QUAD = ["#809354", "#68864d", "#64854e", "#758e46", "#66814a", "#59783d"]
 const NEEDLE = ["#40664e", "#4c705a", "#416358", "#476345"]
 
 /** World rectangle the lawn texture covers. UVs and the bake use the same frame. */
@@ -196,6 +198,15 @@ function bendFoliage(shader: WebGLProgramParametersWithUniforms) {
     `
     #include <begin_vertex>
     #ifdef USE_INSTANCING
+      #ifdef USE_MAP
+        // Only broadleaf maps have a second spray. Apply the same atlas
+        // coordinates to the visible leaf and its alpha-tested shadow.
+        float split = mapTransform[0][0];
+        vec2 root = instanceMatrix[3].xz;
+        if (split < 1. && root.x >= ${quadTrees.west}. && root.x <= ${quadTrees.east}. && abs(root.y) <= ${quadTrees.halfWidth}.) {
+          vMapUv.x = split + uv.x * (1. - split);
+        }
+      #endif
       if (uv.y > 0. && breezeTime > 0.) {
         vec2 locationXZ = (instanceMatrix * vec4(position, 1.)).xz;
         vec2 gust = campusBreeze(locationXZ);
@@ -288,7 +299,10 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
       for (const part of ["wood", "leaves"] as const) {
         const material = part === "wood" ? barkMaterial : foliage
         const palette = part === "wood" ? BARK : pine ? NEEDLE : BROAD
-        const tint = (tree: TreeInstance) => pick(palette, tree.x, tree.z, part === "wood" ? 19 : 53)
+        const tint = ({ x, z }: TreeInstance) => {
+          const quad = palette === BROAD && x >= quadTrees.west && x <= quadTrees.east && Math.abs(z) <= quadTrees.halfWidth
+          return pick(quad ? QUAD : palette, x, z, part === "wood" ? 19 : 53)
+        }
         const batch = (geometry: BufferGeometry, distant: boolean) => {
           geometry.setAttribute("treeRange", new InstancedBufferAttribute(new Float32Array(capacity), 1))
           const mesh = new InstancedMesh(geometry, material, capacity)

@@ -15,21 +15,24 @@ export function sequence(seed: number) {
   }
 }
 
-function paint(draw: (ctx: CanvasRenderingContext2D) => void, cutout = false) {
+function paint(draw: (ctx: CanvasRenderingContext2D) => void, cutout = false, width = 512) {
   if (typeof document === "undefined") return null
   const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = 512
+  canvas.width = width
+  canvas.height = 512
   const ctx = canvas.getContext("2d")
   if (!ctx) throw new Error("Cannot draw the campus trees")
   draw(ctx)
   if (cutout) {
     // Extend the neutral tint through transparent pixels. Otherwise mipmaps
     // mix black into each leaf edge and distant foliage turns almost black.
-    const { data } = ctx.getImageData(0, 0, 512, 512)
+    const { data } = ctx.getImageData(0, 0, width, 512)
     for (let i = 0; i < data.length; i += 4) {
       if (!data[i + 3]) data[i] = data[i + 1] = data[i + 2] = 201
     }
-    const sprig = new DataTexture(new Uint8Array(data.buffer), 512, 512)
+    const sprig = new DataTexture(new Uint8Array(data.buffer), width, 512)
+    // The original spray occupies the first 512 columns of either map.
+    sprig.repeat.x = 512 / width
     sprig.flipY = true
     sprig.colorSpace = SRGBColorSpace
     sprig.generateMipmaps = true
@@ -136,5 +139,55 @@ export function foliageTexture(pine: boolean) {
         }
       }
     }
-  }, true)
+    if (!pine) {
+      ctx.clearRect(512, 0, 256, 512)
+      ctx.translate(512, 0)
+      ctx.scale(0.5, 1)
+      quadSpray(ctx)
+    }
+  }, true, pine ? 512 : 768)
+}
+
+/** A branching silhouette for the mature trees lining Norlin Quad. Keep
+ * distinct fans and sky gaps even where adjacent sprays overlap. */
+function quadSpray(ctx: CanvasRenderingContext2D) {
+  const rand = sequence(157)
+  function twig(x: number, y: number, tx: number, ty: number, width: number) {
+    ctx.strokeStyle = "#805f40"
+    ctx.lineWidth = width
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(tx, ty)
+    ctx.stroke()
+  }
+  twig(256, 511, 248, 57, 4)
+  for (let j = 0; j < 15; j++) {
+    const t = j / 15
+    const x = 256 - 8 * t
+    const y = 478 - 410 * t
+    const dx = (j % 2 ? 1 : -1) * (94 + 107 * Math.sin(Math.PI * t)) * (0.81 + 0.19 * rand())
+    const dy = -Math.min(y - 53, 43 + 98 * rand())
+    twig(x, y, x + dx, y + dy, 2.4)
+    for (let k = 0; k < 9; k++) {
+      const u = 0.22 + 0.78 * (k + 1) / 9
+      const sx = x + dx * u, sy = y + dy * u
+      const angle = Math.atan2(dy, dx) + (k % 2 ? 1 : -1) * (0.6 + rand() * 0.77)
+      const span = 28 + 37 * rand()
+      const bx = Math.cos(angle) * span, by = Math.sin(angle) * span
+      twig(sx, sy, sx + bx, sy + by, 1.4)
+      const light = 101 + 29 * t + 46 * u + 74 * rand()
+      for (let i = 0; i < 12; i++) {
+        const a = angle + (i % 2 ? 1 : -1) * (0.38 + rand())
+        const r = 4.2 + 5.4 * rand()
+        const px = sx + bx * i / 12 + Math.cos(a) * r
+        const py = sy + by * i / 12 + Math.sin(a) * r
+        if (px < 14 || px > 498 || py < 14) continue
+        const v = Math.min(248, light + 100 * rand() - 34)
+        ctx.fillStyle = `rgb(${v},${v * 1.01},${v * 0.95})`
+        ctx.beginPath()
+        ctx.ellipse(px, py, r, r * 0.47, a, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+    }
+  }
 }
