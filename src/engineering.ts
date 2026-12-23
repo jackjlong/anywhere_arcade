@@ -105,7 +105,9 @@ function slopeFrame(ring: Ring) {
   const minZ = Math.min(...zs);
   const maxZ = Math.max(...zs);
   const mid = centroid(ring);
-  const alongX = Math.abs(TOWER.x - mid.x) >= Math.abs(TOWER.z - mid.z);
+  // Classroom sits almost equally west and south of ECOT. Prefer the
+  // east-west slope so the west eave stays low, matching west-2013.
+  const alongX = Math.abs(TOWER.x - mid.x) + 6 >= Math.abs(TOWER.z - mid.z);
   const highPositive = alongX ? TOWER.x >= mid.x : TOWER.z >= mid.z;
   const span = alongX ? Math.max(1, maxX - minX) : Math.max(1, maxZ - minZ);
   return { alongX, highPositive, span, minX, minZ };
@@ -278,6 +280,7 @@ function addWindows(
   glass: Matrix4[],
   reveals: Matrix4[],
   style: WindowStyle = "punched",
+  keep?: (face: { ox: number; oz: number; x: number; z: number; xx: number; zz: number }) => boolean,
 ) {
   const outward = signedArea(ring) >= 0 ? 1 : -1;
   const bayW =
@@ -298,6 +301,7 @@ function addWindows(
     const uz = dz / length;
     const ox = outward * uz;
     const oz = outward * -ux;
+    if (keep && !keep({ ox, oz, x, z, xx, zz })) continue;
     const yaw = Math.atan2(ox, oz);
     const bays = Math.max(1, Math.floor((length - 1.8) / spacing));
     for (let bay = 0; bay < bays; bay++) {
@@ -570,6 +574,31 @@ export function createEngineering(ground: Elevation, buildings: Group) {
   const skipRoof = new Set([205668779, 205668780, 205668781, engineeringBridge]);
   const later = new Set([-9826676, -9826677]);
   const towers = new Set([205668779, 205668781]);
+  // Aerials show pale membrane on the later labs, admin links and stores.
+  // Tile sits only on the Muchow pavilions, not on every OSM ring.
+  const flatRoof = new Set([-2762971, -9826676, -9826677, 205668783]);
+  const tilePavilions = new Map<number, { ring: Ring; rise: number }[]>([
+    [205668774, [{ ring: siteOf(205668774).ring, rise: 4.8 }]],
+    [205668778, [{ ring: siteOf(205668778).ring, rise: 4.4 }]],
+    [205668771, [{ ring: siteOf(205668771).ring, rise: 5.1 }]],
+    [205668772, [{ ring: siteOf(205668772).ring, rise: 5.4 }]],
+    [205668776, [{ ring: siteOf(205668776).ring, rise: 4.6 }]],
+    [205668775, [{ ring: siteOf(205668775).ring, rise: 3.8 }]],
+    [
+      205668773,
+      [
+        {
+          ring: [
+            [683.5, 171.3],
+            [720.2, 171.5],
+            [720.2, 208.1],
+            [683.5, 208.1],
+          ],
+          rise: 4.8,
+        },
+      ],
+    ],
+  ]);
 
   for (const site of parts) {
     if (site.id === engineeringBridge) continue;
@@ -579,45 +608,31 @@ export function createEngineering(ground: Elevation, buildings: Group) {
     const tower = towers.has(site.id);
     const office = site.id === 205668780;
     const laterWing = later.has(site.id);
-    const classroom = site.id === 205668774;
     const stories = office ? PODIUM_FLOORS : tower ? site.levels : Math.max(2, site.levels);
     const eave = grade + stories * STORY + 0.28;
     const xs = site.ring.map(([x]) => x);
     const zs = site.ring.map(([, z]) => z);
-    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-    const rise = laterWing || tower || office ? 0 : Math.min(7.4, Math.max(3.2, span * 0.28));
     const baseTop = grade + 3.15;
+    const paleRoof = laterWing || flatRoof.has(site.id);
 
-    if (laterWing) {
-      const base = mesh(
-        extrudeWalls(site.ring, foundation, baseTop, "sandstone"),
-        stone,
-        "eng-" + site.id + "-sandstone-base",
-      );
-      group.add(base);
-      const walls = mesh(extrudeWalls(site.ring, baseTop - 0.08, eave, "concrete"), concrete, "eng-" + site.id + "-walls");
-      group.add(walls);
-    } else {
-      const base = mesh(
-        extrudeWalls(site.ring, foundation, baseTop, "sandstone"),
-        stone,
-        "eng-" + site.id + "-sandstone-base",
-      );
-      group.add(base);
-      const walls = mesh(
-        rise > 0
-          ? slopedWalls(site.ring, baseTop - 0.08, eave, rise, "concrete")
-          : extrudeWalls(site.ring, baseTop - 0.08, tower ? eave + 1.15 : eave, "concrete"),
-        concrete,
-        "eng-" + site.id + "-walls",
-      );
-      group.add(walls);
-    }
-
-    if (office) addSandstoneInfill(site.ring, grade, 3.55, group, stone, site.id);
+    const base = mesh(
+      extrudeWalls(site.ring, foundation, baseTop, "sandstone"),
+      stone,
+      "eng-" + site.id + "-sandstone-base",
+    );
+    group.add(base);
+    const walls = mesh(
+      extrudeWalls(site.ring, baseTop - 0.08, tower ? eave + 1.15 : eave, "concrete"),
+      concrete,
+      "eng-" + site.id + "-walls",
+    );
+    group.add(walls);
 
     if (!skipRoof.has(site.id)) {
-      if (laterWing) {
+      const pavilions = paleRoof ? [] : (tilePavilions.get(site.id) ?? []);
+      // A pavilion over the whole ring has no flat roof. Its parapet would
+      // show as a pale stripe across the sloped walls.
+      if (!pavilions.some((pavilion) => pavilion.ring === site.ring)) {
         const roof = mesh(slab(site.ring, eave, 0.34, "concrete"), membrane, "eng-" + site.id + "-roof");
         group.add(roof);
         const parapet = mesh(
@@ -626,15 +641,23 @@ export function createEngineering(ground: Elevation, buildings: Group) {
           "eng-" + site.id + "-parapet",
         );
         group.add(parapet);
-      } else {
-        const roof = mesh(shedRoof(site.ring, eave, rise), tile, "eng-" + site.id + "-roof");
-        group.add(roof);
       }
+      for (const [i, pavilion] of pavilions.entries()) {
+          const gable = mesh(
+            slopedWalls(pavilion.ring, eave - 0.04, eave, pavilion.rise, "concrete"),
+            concrete,
+            "eng-" + site.id + "-pavilion-walls-" + i,
+          );
+          group.add(gable);
+          const shed = mesh(shedRoof(pavilion.ring, eave, pavilion.rise), tile, "eng-" + site.id + "-pavilion-" + i);
+          group.add(shed);
+        }
     }
 
     if (tower) {
       addTowerSandstoneBays(site.ring, grade, stories, group, stone, glassMat, revealMat, site.id);
-    } else {
+    } else if (site.id === 205668774 || site.id === 205668775) {
+      // west-2013 shows a punched grid on the classroom and CS west and south faces.
       addWindows(
         site.ring,
         grade,
@@ -642,15 +665,22 @@ export function createEngineering(ground: Elevation, buildings: Group) {
         STORY,
         glass,
         reveals,
-        classroom ? "colonnade" : "punched",
+        "punched",
+        (face) => face.ox < -0.4 || face.oz > 0.4,
       );
+    } else if (laterWing) {
+      addWindows(site.ring, grade, stories, STORY, glass, reveals, "sparse", (face) => face.ox > 0.35);
+    } else if (!office) {
+      // The lawn photo shows blank concrete above one row of tall narrow lights.
+      addWindows(site.ring, grade, 1, STORY, glass, reveals, "colonnade");
     }
     addDoors(site, ground, doors, reveals);
 
     if (tower) {
       const mid = centroid(site.ring);
       const towerRise = 2.15;
-      const cap = mesh(concreteShed(site.ring, eave + 1.05, towerRise), concrete, "eng-" + site.id + "-cap");
+      // Lawn, plaza and events photos show clay tile on the North and South towers.
+      const cap = mesh(shedRoof(site.ring, eave + 1.05, towerRise), tile, "eng-" + site.id + "-cap");
       group.add(cap);
       for (const [dx, dz, yaw] of [
         [0, -(Math.max(...zs) - Math.min(...zs)) / 2 - 0.08, 0],
@@ -805,16 +835,20 @@ export function createEngineering(ground: Elevation, buildings: Group) {
   group.add(bridgeRoof);
   addWindows(bridge.ring, clearance + 0.35, 1, 3.2, glass, reveals, "wide");
 
-  const windows = new InstancedMesh(new BoxGeometry(1, 1, 1), glassMat, glass.length);
-  windows.name = "engineering-windows";
-  glass.forEach((matrix, i) => windows.setMatrixAt(i, matrix));
-  windows.castShadow = false;
-  group.add(windows);
+  if (glass.length) {
+    const windows = new InstancedMesh(new BoxGeometry(1, 1, 1), glassMat, glass.length);
+    windows.name = "engineering-windows";
+    glass.forEach((matrix, i) => windows.setMatrixAt(i, matrix));
+    windows.castShadow = false;
+    group.add(windows);
+  }
 
-  const surrounds = new InstancedMesh(new BoxGeometry(1, 1, 1), revealMat, reveals.length);
-  surrounds.name = "engineering-trim";
-  reveals.forEach((matrix, i) => surrounds.setMatrixAt(i, matrix));
-  group.add(surrounds);
+  if (reveals.length) {
+    const surrounds = new InstancedMesh(new BoxGeometry(1, 1, 1), revealMat, reveals.length);
+    surrounds.name = "engineering-trim";
+    reveals.forEach((matrix, i) => surrounds.setMatrixAt(i, matrix));
+    group.add(surrounds);
+  }
 
   if (doors.length) {
     const leaves = new InstancedMesh(new BoxGeometry(1, 1, 1), doorMat, doors.length);
