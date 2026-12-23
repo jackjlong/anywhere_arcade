@@ -10,6 +10,7 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { glassMaterial, palette } from "./look.ts";
 import {
   archOutline,
   blockOf,
@@ -96,12 +97,12 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   const tile = shared("terracotta-roofs");
   const limestone = shared("limestone-trim");
   // The west bay reads as warm grey limestone, not the cream campus trim.
-  limestone.color.set(0xa8a297);
+  limestone.color.set(0xcdc3b0);
   const finish = (color: number, roughness: number, metalness = 0) =>
     new MeshStandardMaterial({ color, roughness, metalness });
-  const glass = finish(0x24303a, 0.14, 0.45);
-  const doorGlass = finish(0x3d4c54, 0.12, 0.35);
-  const metal = finish(0x20242a, 0.5, 0.35);
+  const glass = glassMaterial();
+  const doorGlass = glassMaterial();
+  const metal = finish(palette.ink, 0.6);
   const joint = finish(0x8b8577, 0.95);
   const gutter = finish(0x3a2f26, 0.62, 0.2);
   const gravel = finish(0xb7a284, 0.98);

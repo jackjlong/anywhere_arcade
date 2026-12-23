@@ -189,7 +189,9 @@ export function halls(f: Facade): boolean {
     f.building.entrances.filter((e) => e.kind !== "service"),
     f.trim,
     f.glass,
-    f.elevationAt,
+    f.building.name === "Carlson Gymnasium"
+      ? (x, z) => f.elevationAt(x, z) + (x < 180 && z > -91 && z < -79 ? 2.15 : 0)
+      : f.elevationAt,
   );
   return true;
 }
@@ -427,23 +429,45 @@ function residence(
   for (const chimney of spec.chimneys) stack(f, chimney.x, chimney.z, roofTop, true);
   if (spec.porch) {
     const front = mainFace(f, 6);
-    const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-    stairs(f, front, spec.pavilion ? 5.4 : 4.6, 0.72, 2.15);
+    const base = f.elevationAt(front.x, front.z);
+    const g = elevation(f, front.x, front.z, base, front.ax, front.az);
+    const hasDoor = f.building.entrances.some(
+      (e) => e.kind !== "service" && Math.hypot(e.x - front.x, e.z - front.z) < 2.2,
+    );
     if (spec.pavilion) {
-      g.course(wall, 0, 0, -1.55, 7.4, 6.35, 1.7);
-      g.course(f.trim, 0, 6.35, -1.62, 7.7, 0.18, 1.85);
-      roof(f, front.x - front.az * 1.55, front.z + front.ax * 1.55, 7.8, 2.4, f.datum + 6.4, 0.85);
+      g.course(wall, 0, -0.35, 1.7, 7.4, 6.7, 1.7);
+      g.course(f.trim, 0, 6.35, 1.85, 7.7, 0.18, 1.85);
+      const alongX = Math.abs(front.ax) > Math.abs(front.az);
+      roof(
+        f,
+        front.x + front.az * 0.85,
+        front.z - front.ax * 0.85,
+        alongX ? 7.8 : 2.1,
+        alongX ? 2.1 : 7.8,
+        base + 6.4,
+        0.85,
+      );
       for (const u of [-2.15, 2.15]) {
-        g.light(u, 1.15, 1.55, 2.55);
-        g.light(u, 4.05, 1.55, 1.85);
+        g.light(u, 1.15, 1.55, 2.55, 1.7);
+        g.light(u, 4.05, 1.55, 1.85, 1.7);
       }
-      g.course(f.trim, 0, 0.08, -0.12, 2.35, 3.25, 0.22);
+      for (const s of [-1, 1]) g.course(f.trim, s * 1.12, 0.08, 1.88, 0.26, 3.25, 0.22);
+      g.course(f.trim, 0, 3.22, 1.9, 2.6, 0.22, 0.26);
+      if (!hasDoor) g.course(f.doors, 0, 0.08, 1.8, 2.0, 3.12, 0.12);
+      stairs(f, front, 5.4, 0.45, 1.45, 1.7);
+      if (spec.arched)
+        arch(f, front.x + front.az * 1.7, front.z - front.ax * 1.7, front.ax, front.az, base + 3.42, 1.18, 0.24);
     } else {
-      g.course(f.trim, 0, 3.22, -0.92, 3.55, 0.18, 1.85);
-      for (const u of [-1.42, 1.42]) g.course(f.trim, u, 0, -0.92, 0.24, 3.22, 0.24);
-      g.course(f.trim, 0, 0.08, 0.16, 2.55, 3.35, 0.22);
+      stairs(f, front, 4.6, 0.45, 1.45);
+      g.course(f.trim, 0, 3.22, 1.85, 3.55, 0.18, 1.85);
+      for (const u of [-1.42, 1.42]) g.course(f.trim, u, -0.35, 1.75, 0.24, 3.57, 0.24);
+      if (!hasDoor) {
+        for (const s of [-1, 1]) g.course(f.trim, s * 1.18, 0.08, 0.2, 0.26, 3.25, 0.24);
+        g.course(f.trim, 0, 3.25, 0.22, 2.65, 0.22, 0.26);
+        g.course(f.doors, 0, 0.08, 0.12, 2.1, 3.15, 0.14);
+      }
+      if (spec.arched) arch(f, front.x, front.z, front.ax, front.az, base + 3.42, 1.18, 0.24);
     }
-    if (spec.arched) arch(f, front.x, front.z, front.ax, front.az, f.datum + 3.42, 1.18, 0.24);
   }
 }
 
@@ -462,23 +486,30 @@ function arch(f: Facade, x: number, z: number, ax: number, az: number, y: number
   }
 }
 
-function stairs(f: Facade, face: Edge, width: number, rise: number, run: number) {
-  const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-  const steps = Math.max(6, Math.round(rise / 0.16));
+function stairs(f: Facade, face: Edge, width: number, rise: number, run: number, startD = 0) {
+  const base = f.elevationAt(face.x, face.z);
+  const foot = f.elevationAt(face.x + face.az * (startD + run), face.z - face.ax * (startD + run));
+  const yBot = Math.min(0, foot - base) - 0.35;
+  const g = elevation(f, face.x, face.z, base, face.ax, face.az);
+  const steps = Math.max(3, Math.round(rise / 0.16));
+  const stepRun = run / steps;
   for (let i = 0; i < steps; i++) {
-    const t = (i + 1) / steps;
-    g.course(f.trim, 0, rise * (1 - t), -run * t, width, 0.16, run / steps + 0.04);
+    const depth = startD + (i + 1) * stepRun;
+    const yTop = rise * (1 - i / steps);
+    g.course(f.trim, 0, yBot, depth, width, yTop - yBot, stepRun + 0.04);
   }
 }
 
 function colonnade(f: Facade, face: Edge, count: number, height: number, spacing: number) {
-  const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
+  const base = f.elevationAt(face.x, face.z);
+  const top = f.datum + height - base;
+  const g = elevation(f, face.x, face.z, base, face.ax, face.az);
   for (let i = 0; i < count; i++) {
     const u = (i - (count - 1) / 2) * spacing;
-    g.course(f.trim, u, -0.12, -0.55, 0.62, height, 0.62);
-    g.course(f.trim, u, height - 0.18, -0.62, 0.82, 0.22, 0.72);
+    g.course(f.trim, u, -0.35, 1.85, 0.62, top + 0.35, 0.62);
+    g.course(f.trim, u, top - 0.18, 1.9, 0.82, 0.22, 0.72);
   }
-  g.course(f.trim, 0, height, -0.7, (count - 1) * spacing + 1.4, 0.28, 1.15);
+  g.course(f.trim, 0, top, 2.05, (count - 1) * spacing + 1.4, 0.28, 2.05);
 }
 
 function skirt(f: Facade, eave: number, rise: number) {
@@ -531,21 +562,22 @@ function carlson(f: Facade) {
     rhythm: { spacing: 3.85, w: 1.42, h: 2.55, sill: 1.22, floor: 3.55 },
     skip: (x, z) => x < 179.2 && z > -98 && z < -72,
   });
-  const west = edges(f.ring)
-    .filter((e) => e.x < 176.5 && e.len > 8)
-    .sort((a, b) => b.len - a.len)[0];
-  if (west) {
+  const west: Edge = { x: 178.08, z: -84.97, ax: 0, az: -1, len: 10.8 };
+  {
     const g = elevation(f, west.x, west.z, f.datum, west.ax, west.az);
-    stairs(f, west, 18.8, 2.45, 7.8);
-    for (const u of [-4.85, 0, 4.85]) {
-      g.course(f.trim, u, 0.12, 0.2, 2.72, 4.55, 0.32);
-      g.light(u, 0.55, 1.55, 3.25);
-      g.light(u, 5.35, 1.88, 3.55);
-      arch(f, west.x + west.ax * u, west.z + west.az * u, west.ax, west.az, f.datum + 8.9, 1.22, 0.3);
+    const rise = 2.15,
+      landingD = 1.3;
+    g.course(f.trim, 0, -0.35, landingD, 10.6, rise + 0.35, landingD + 0.1);
+    stairs(f, west, 10.6, rise, 5.4, landingD);
+    for (const u of [-3.3, 0, 3.3]) {
+      for (const s of [-1, 1]) g.course(f.trim, u + s * 1.24, rise, 0.24, 0.28, 6.75, 0.32);
+      if (u !== 0) g.course(f.doors, u, rise, 0.12, 2.1, 3.05, 0.14);
+      g.light(u, rise + 3.55, 1.55, 3.1);
+      arch(f, west.x + west.ax * u, west.z + west.az * u, west.ax, west.az, f.datum + rise + 6.75, 1.22, 0.3);
       g.course(f.trim, u, 10.85, 0.16, 0.82, 0.95, 0.18);
     }
-    g.course(f.trim, 0, 13.15, 0.22, 17.2, 0.3, 0.36);
-    for (const u of [-8.6, 8.6]) g.course(f.trim, u, 0, 0.18, 0.55, 13.6, 0.42);
+    g.course(f.trim, 0, 13.15, 0.22, 10.6, 0.3, 0.36);
+    for (const u of [-5.1, 5.1]) g.course(f.trim, u, 0, 0.18, 0.45, 13.6, 0.42);
   }
   for (const side of [-1, 1]) {
     const wing = edges(f.ring)
@@ -588,11 +620,12 @@ function economics(f: Facade) {
     if (!face) continue;
     const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
     const u = (door.z - face.z) * Math.sign(face.az || 1);
-    g.course(f.walls, u, 0, -0.85, 6.4, 11.35, 1.15);
-    g.course(f.trim, u, 3.62, 0.22, 3.65, 0.3, 0.34);
-    g.course(f.trim, u, 0.08, 0.24, 3.15, 3.55, 0.32);
-    arch(f, door.x, door.z, face.ax, face.az, f.datum + 3.95, 1.42, 0.28);
-    stairs(f, { ...face, x: door.x, z: door.z }, 5.6, 0.92, 2.55);
+    for (const s of [-1, 1]) g.course(f.walls, u + s * 2.15, -0.35, 0.65, 2.1, 3.9, 0.85);
+    g.course(f.walls, u, 3.55, 0.65, 6.4, 7.8, 0.85);
+    g.course(f.trim, u, 3.62, 0.78, 3.65, 0.3, 0.34);
+    for (const s of [-1, 1]) g.course(f.trim, u + s * 1.35, 0.08, 0.75, 0.35, 3.55, 0.32);
+    arch(f, door.x + face.az * 0.65, door.z - face.ax * 0.65, face.ax, face.az, f.datum + 3.95, 1.42, 0.28);
+    stairs(f, { ...face, x: door.x, z: door.z }, 5.2, 0.45, 1.45, 0.65);
     addSouthGable(f.tile, square({ x: door.x + 0.4, z: door.z }, 6.6), f.datum + 11.55, 2.15, 0.32);
   }
   stack(f, -314.1, 82.4, f.datum + 11.55, true);
@@ -613,7 +646,7 @@ function curtis(f: Facade) {
   const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
   g.course(f.trim, 0, 0.08, 0.2, 3.75, 4.35, 0.3);
   arch(f, front.x, front.z, front.ax, front.az, f.datum + 3.62, 1.28, 0.26);
-  stairs(f, front, 5.1, 0.78, 2.2);
+  stairs(f, front, 5.1, 0.48, 1.5);
   stack(f, -286.1, 132.2, f.datum + 11.75, true);
   stack(f, -274.4, 132.2, f.datum + 11.75, true);
   quoins(f, 11.75);
@@ -657,7 +690,7 @@ function clareSmall(f: Facade) {
     }
     g.course(f.trim, 0, 0.1, 0.22, 4.7, 4.85, 0.34);
     arch(f, south.x, south.z, south.ax, south.az, f.datum + 4.72, 1.62, 0.34);
-    stairs(f, south, 5.4, 1.05, 2.75);
+    stairs(f, south, 5.4, 0.52, 1.6);
     for (const u of [-2.55, 2.55]) g.course(f.trim, u, 8.95, 0.16, 0.72, 0.95, 0.12);
   }
   const tower = square({ x: 37.6, z: -200.4 }, 6.6);
@@ -702,10 +735,11 @@ function envd(f: Facade) {
   const g = elevation(f, west.x, west.z, f.datum, west.ax, west.az);
   for (const door of f.building.entrances.filter((e) => e.kind === "main")) {
     const u = (door.z - west.z) * Math.sign(west.az || 1);
-    g.course(f.trim, u, 0.05, 0.18, 2.55, 3.45, 0.24);
+    for (const s of [-1, 1]) g.course(f.trim, u + s * 1.25, 0.05, 0.22, 0.3, 3.4, 0.24);
+    g.course(f.trim, u, 3.25, 0.24, 2.8, 0.32, 0.26);
     g.light(u, 4.55, 1.55, 1.85);
     g.light(u, 7.85, 1.55, 1.75);
-    stairs(f, { ...west, x: door.x, z: door.z }, 3.6, 0.55, 1.7);
+    stairs(f, { ...west, x: door.x, z: door.z }, 3.6, 0.45, 1.4);
   }
   for (let i = -8; i <= 8; i++) {
     if (Math.abs(i) % 3 === 0) continue;
@@ -730,7 +764,7 @@ function armory(f: Facade) {
   const g = elevation(f, south.x, south.z, f.datum, south.ax, south.az);
   g.course(f.trim, 0, 3.62, 0.18, south.len - 1.2, 0.24, 0.2);
   arch(f, south.x, south.z, south.ax, south.az, f.datum + 3.55, 1.62, 0.34);
-  stairs(f, south, 4.8, 0.7, 2.1);
+  stairs(f, south, 4.8, 0.48, 1.5);
   for (const u of [-south.len / 2 + 0.75, south.len / 2 - 0.75]) g.course(f.trim, u, 0, 0.16, 0.74, 12.55, 0.44);
   const box = bounds(f.ring);
   for (const [dz, h] of [
@@ -819,7 +853,16 @@ function eaton(f: Facade) {
     colonnade(f, face, 5, 4.15, 2.25);
     g.course(f.trim, 0, 3.55, 0.24, 9.6, 0.34, 0.42);
     for (const u of [-3.35, -1.12, 1.12, 3.35]) g.light(u, 0.15, 1.45, 3.05);
-    roof(f, face.x, face.z, 12.4, 3.6, f.datum + 4.45, 0.55);
+    const alongX = Math.abs(face.ax) > Math.abs(face.az);
+    roof(
+      f,
+      face.x + face.az * 1.0,
+      face.z - face.ax * 1.0,
+      alongX ? 12.4 : 2.6,
+      alongX ? 2.6 : 12.4,
+      f.datum + 4.45,
+      0.55,
+    );
   }
   const box = bounds(f.ring);
   const east = clipX(f.ring, box.maxX - 16, "ge");
@@ -841,17 +884,17 @@ function cottage(f: Facade) {
   for (const face of edges(f.ring).filter((e) => e.len > 5.4)) {
     const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
     const posts = Math.max(2, Math.round(face.len / 2.45));
-    g.course(f.trim, 0, 3.12, -1.35, face.len - 0.4, 0.16, 2.7);
-    g.course(f.slate, 0, 3.22, -1.42, face.len - 0.2, 0.12, 2.85);
+    g.course(f.trim, 0, 3.12, 1.8, face.len - 0.4, 0.16, 1.8);
+    g.course(f.slate, 0, 3.22, 1.9, face.len - 0.2, 0.12, 1.95);
     for (let i = 0; i < posts; i++) {
       const u = (i - (posts - 1) / 2) * ((face.len - 1.1) / Math.max(1, posts - 1));
-      g.course(f.trim, u, 0.42, -1.35, 0.18, 2.7, 0.18);
+      g.course(f.trim, u, 0.42, 1.72, 0.18, 2.7, 0.18);
     }
-    g.course(f.trim, 0, 0, -1.45, face.len - 0.2, 0.48, 0.18);
-    g.course(f.trim, 0, 0.48, -1.42, face.len - 0.3, 0.55, 0.08);
+    g.course(f.trim, 0, -0.35, 1.8, face.len - 0.2, 0.83, 0.18);
+    g.course(f.trim, 0, 0.48, 1.77, face.len - 0.3, 0.55, 0.08);
   }
   const front = longestEdge(f.ring);
-  stairs(f, front, 3.4, 0.55, 1.6);
+  stairs(f, front, 3.4, 0.45, 1.35, 1.8);
   stack(f, -339.4, 54.8, eave, false, f.rose);
   stack(f, -335.6, 61.2, eave, false, f.rose);
   addBox(
@@ -882,7 +925,16 @@ function duaneD(f: Facade) {
     g.light(i * 3.05, 4.65, 1.28, 1.95);
     g.light(i * 3.05, 8.05, 1.28, 1.85);
   }
-  roof(f, north.x, north.z - 1.55, north.len + 1.1, 5.4, f.datum + 4.15, 1.35);
+  const alongX = Math.abs(north.ax) > Math.abs(north.az);
+  roof(
+    f,
+    north.x + north.az * 1.1,
+    north.z - north.ax * 1.1,
+    alongX ? north.len + 1.1 : 3.2,
+    alongX ? 3.2 : north.len + 1.1,
+    f.datum + 4.15,
+    1.35,
+  );
 }
 
 function wardenburg(f: Facade) {
@@ -897,7 +949,7 @@ function wardenburg(f: Facade) {
   const g = elevation(f, south.x, south.z, f.datum, south.ax, south.az);
   g.course(f.trim, 0, 0.05, 0.18, 5.2, 3.45, 0.24);
   g.light(0, 0.22, 3.85, 2.95);
-  stairs(f, south, 6.4, 0.85, 2.6);
+  stairs(f, south, 6.4, 0.5, 1.6);
   roof(f, south.x, south.z - 0.8, 8.4, 3.2, f.datum + 3.65, 0.55);
   for (let i = -6; i <= 6; i++) {
     g.light(i * 3.15, 4.45, 1.22, 1.85);
@@ -919,7 +971,7 @@ function universityClub(f: Facade) {
   const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
   g.course(f.trim, 0, 0.08, 0.18, 3.35, 3.65, 0.26);
   arch(f, front.x, front.z, front.ax, front.az, f.datum + 3.52, 1.22, 0.24);
-  stairs(f, front, 4.6, 0.7, 2.05);
+  stairs(f, front, 4.6, 0.48, 1.5);
   stack(f, 12.4, 362.2, f.datum + 11.05, true, f.rose);
   stack(f, 24.8, 370.6, f.datum + 11.05, true, f.rose);
   quoins(f, 11.05);
@@ -936,7 +988,7 @@ function infoScience(f: Facade) {
   const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
   g.course(f.trim, 0, 0.05, 0.16, 4.4, 3.35, 0.22);
   g.light(0, 0.18, 3.2, 2.75);
-  stairs(f, front, 4.2, 0.55, 1.7);
+  stairs(f, front, 4.2, 0.45, 1.4);
   quoins(f, 10.75);
 }
 
@@ -1114,7 +1166,7 @@ function continuingEd(f: Facade) {
   });
   const front = longestEdge(f.ring);
   gablePorch(f, front);
-  stairs(f, front, 3.8, 0.62, 1.85);
+  stairs(f, front, 3.8, 0.45, 1.45);
   stack(f, -298.4, -243.2, f.datum + 8.45, false, f.buff);
 }
 
@@ -1132,7 +1184,7 @@ function cires(f: Facade) {
     g.light(u, 7.65, 1.12, 1.82);
     arch(f, front.x + front.ax * u, front.z + front.az * u, front.ax, front.az, f.datum + 9.47, 0.6, 0.16);
   }
-  stairs(f, front, 4.4, 0.62, 1.85);
+  stairs(f, front, 4.4, 0.45, 1.45);
 }
 
 function ramirez(f: Facade) {
@@ -1145,7 +1197,7 @@ function ramirez(f: Facade) {
     rhythm: { spacing: 2.85, w: 1.05, h: 1.72, sill: 1.15, floor: 3.15 },
   });
   const front = longestEdge(f.ring);
-  stairs(f, front, 4.2, 1.15, 2.8);
+  stairs(f, front, 4.2, 0.52, 1.6);
   gablePorch(f, front);
   stack(f, 24.2, -204.6, f.datum + 7.85, false, f.rose);
   stack(f, 29.8, -192.4, f.datum + 7.85, false, f.rose);
@@ -1160,7 +1212,7 @@ function ob1(f: Facade) {
   });
   const front = longestEdge(f.ring);
   gablePorch(f, front);
-  stairs(f, front, 3.4, 0.5, 1.55);
+  stairs(f, front, 3.4, 0.45, 1.4);
 }
 
 function ibs(f: Facade) {
@@ -1175,7 +1227,7 @@ function ibs(f: Facade) {
   const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
   g.course(f.trim, 0, 0.05, 0.16, 5.6, 3.45, 0.22);
   g.light(0, 0.18, 3.8, 2.85);
-  stairs(f, front, 5.2, 0.55, 1.8);
+  stairs(f, front, 5.2, 0.48, 1.5);
 }
 
 function adminCenter(f: Facade) {
@@ -1187,7 +1239,7 @@ function adminCenter(f: Facade) {
   });
   const front = longestEdge(f.ring);
   gablePorch(f, front);
-  stairs(f, front, 4.2, 0.62, 1.85);
+  stairs(f, front, 4.2, 0.45, 1.45);
   stack(f, 233.1, 504.2, f.datum + 10.95, false);
 }
 
@@ -1202,7 +1254,9 @@ function adminAnnex(f: Facade) {
 }
 
 function gablePorch(f: Facade, front: Edge) {
-  const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-  g.course(f.trim, 0, 3.05, -0.95, 3.6, 0.16, 1.9);
-  for (const u of [-1.45, 1.45]) g.course(f.trim, u, 0, -0.95, 0.2, 3.05, 0.2);
+  const base = f.elevationAt(front.x, front.z);
+  const top = f.datum + 3.05 - base;
+  const g = elevation(f, front.x, front.z, base, front.ax, front.az);
+  g.course(f.trim, 0, top, 1.85, 3.6, 0.16, 1.85);
+  for (const u of [-1.45, 1.45]) g.course(f.trim, u, -0.35, 1.75, 0.2, top + 0.35, 0.2);
 }

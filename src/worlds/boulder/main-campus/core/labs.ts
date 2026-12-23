@@ -339,20 +339,63 @@ function jila(f: Facade) {
   roof(f, 187, 123.9, 15.98, 74.32, top, 2.38);
   roof(f, 187.64, 162.72, 14.19, 4.51, top + 0.01, 0.69);
   block(f.trim, 196.42, 138.24, top - 0.22, 3.18, 9.16, 0.29);
-  const tower = top + 11.69;
+  const towerBase = f.elevationAt(206.1, 138.79);
+  const floorH = 3.25;
+  const tower = towerBase + floorH * 10;
   block(f.walls, 206.1, 138.79, top - 0.12, 17.26, 17.3, tower - top + 0.12);
-  block(f.trim, 206.1, 138.79, tower, 17.76, 17.78, 0.34);
-  block(f.slate, 206.1, 138.79, tower + 0.34, 17.89, 17.91, 0.17);
-  block(f.trim, 206.1, 138.79, tower + 0.51, 10.14, 9.43, 1.67);
+  block(f.trim, 206.1, 138.79, tower - 0.34, 17.76, 17.78, 0.42);
+  // Red clay tile hipped roof rising to the concrete penthouse, matching Gamow.
+  const eaveHalf = 9.08;
+  const pentW = 10.14;
+  const pentD = 9.43;
+  const hipTop = tower + 2.7;
+  for (let i = 0; i < 4; i++) {
+    const corners = [
+      [-eaveHalf, -eaveHalf, -pentW / 2, -pentD / 2],
+      [eaveHalf, -eaveHalf, pentW / 2, -pentD / 2],
+      [eaveHalf, eaveHalf, pentW / 2, pentD / 2],
+      [-eaveHalf, eaveHalf, -pentW / 2, pentD / 2],
+    ];
+    const [ax0, az0, bx0, bz0] = corners[i];
+    const [ax1, az1, bx1, bz1] = corners[(i + 1) % 4];
+    const nx = -(az1 - az0);
+    const nz = ax1 - ax0;
+    f.tile.face(
+      [
+        { x: 206.1 + ax0, y: tower, z: 138.79 + az0 },
+        { x: 206.1 + ax1, y: tower, z: 138.79 + az1 },
+        { x: 206.1 + bx1, y: hipTop, z: 138.79 + bz1 },
+        { x: 206.1 + bx0, y: hipTop, z: 138.79 + bz0 },
+      ],
+      { x: nx, y: Math.hypot(nx, nz), z: nz },
+    );
+  }
+  block(f.trim, 206.1, 138.79, hipTop - 0.3, pentW, pentD, 2.25);
+  block(f.slate, 206.1, 138.79, hipTop + 1.95, pentW + 0.16, pentD + 0.16, 0.16);
+  // Precast concrete grid and 10 stories of windows, with a horizontal strip band on floor 10.
+  const bayPitch = 17.26 / 5;
   for (const s of [-1, 1]) {
     for (const g of [
-      elevation(f, 206.1, 138.79 - s * 8.65, y, s, 0),
-      elevation(f, 206.1 + s * 8.63, 138.79, y, 0, s),
+      elevation(f, 206.1, 138.79 - s * 8.65, towerBase, s, 0),
+      elevation(f, 206.1 + s * 8.63, 138.79, towerBase, 0, s),
     ]) {
-      for (const h of [3.64, 14.2, 24.77]) g.course(f.trim, 0, h, 0.153, 17.27, 0.42, 0.29);
       const west = g.point(0, 0, 0).x < 198;
-      for (let i = -2; i <= 2; i++) {
-        for (let j = west ? 5 : 0; j < 7; j++) g.light(i * 3.11, 0.91 + j * 3.52, 1.83, 2.19);
+      const pilasterStart = west ? top - towerBase : 0;
+      for (let k = 0; k <= 5; k++) {
+        g.course(f.trim, (k - 2.5) * bayPitch, pilasterStart, 0.16, 0.24, floorH * 10 - pilasterStart, 0.2);
+      }
+      for (let floor = 0; floor < 10; floor++) {
+        const h = floor * floorH;
+        if (!west || h >= top - towerBase - 0.2) g.course(f.trim, 0, h, 0.16, 17.56, 0.22, 0.2);
+        if (west && floor < 5) continue;
+        const strip = floor === 9;
+        for (let k = 0; k < 5; k++) {
+          const u = (k - 2) * bayPitch;
+          const p = g.point(u, 0, 0);
+          const sill = h + (strip ? 0.72 : 0.88);
+          if (towerBase + sill < f.elevationAt(p.x, p.z) + 0.25) continue;
+          g.light(u, sill, strip ? 3.05 : 1.85, strip ? 2.15 : 2.02);
+        }
       }
     }
   }

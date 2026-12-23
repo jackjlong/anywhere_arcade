@@ -249,7 +249,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
         p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * offset);
       }
     g.computeVertexNormals();
-    paint(roofs, g.translate(x, y + rise * 0.5, z), slate ? 0x5799bd : 0xffffff);
+    paint(roofs, g.translate(x, y + rise * 0.5, z), slate ? 0x65a8d4 : 0xffffff);
     box(x, y - 0.12, z, w + 0.06, 0.25, d + 0.06, slate ? coal : bronze);
   }
   function gable(x: number, y: number, z: number, w: number, h: number, d: number, dark = false) {
