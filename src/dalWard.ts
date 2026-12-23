@@ -499,6 +499,22 @@ function gableRoof(ring: Ring, eave: number, rise: number, dir: number | "along"
   return mergeGeometries(slopes, false)!;
 }
 
+// Hip or pyramid: lift the middle and leave every eave at the wall head.
+function pyramidRoof(ring: Ring, eave: number, rise: number) {
+  const geometry = extrude(ring, eave, eave + 0.22, "tile");
+  const mid = centroid(ring);
+  const position = geometry.getAttribute("position");
+  let reach = 0.4;
+  for (const [x, z] of ring) reach = Math.max(reach, Math.hypot(x - mid.x, z - mid.z));
+  for (let i = 0; i < position.count; i++) {
+    const radius = Math.hypot(position.getX(i) - mid.x, position.getZ(i) - mid.z);
+    position.setY(i, position.getY(i) + rise * (1 - Math.min(1, radius / reach)));
+  }
+  geometry.computeVertexNormals();
+  projectFinish(geometry, "tile");
+  return geometry;
+}
+
 function gableFace(
   cx: number,
   z: number,
@@ -678,9 +694,9 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   };
   const stone = find("sandstone-walls").material.clone();
   stone.color.setRGB(1.12, 1.14, 1.1);
-  // Champions is a paler buff than the older halls in the 2016 photos.
+  // Champions sandstone is a warm golden buff in the 2016 field and street photos.
   const paleStone = stone.clone();
-  paleStone.color.setRGB(1.22, 1.38, 1.16);
+  paleStone.color.setRGB(1.18, 1.1, 0.96);
   const tile = find("terracotta-roofs").material.clone();
   tile.side = DoubleSide;
   const limestone = find("limestone-trim").material;
@@ -724,20 +740,25 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     1348429203: 13.9,
     1348429204: 13.9,
     1348429205: 13.9,
-    1348572719: 13.6,
-    1351377183: 20.8,
-    1351374526: 22.6,
-    1348572720: 22.6,
-    1351374527: 23.0,
-    1348572721: 23.0,
-    1349012652: 22.8,
-    1348572723: 22.8,
-    1348572722: 33.6,
+    1348572719: 20.4,
+    1351377183: 18.5,
+    1351374526: 20.6,
+    1348572720: 20.6,
+    1351374527: 20.8,
+    1348572721: 20.8,
+    1349012652: 22.4,
+    1348572723: 22.9,
+    1348572722: 24.4,
     1351376968: 14.8,
   };
 
   // The street block hides a flat roof behind its pale parapet.
-  const flat = new Set([1348429690, 1348429691, 1348428909, 1348429203, 1348429204, 1348429205]);
+  // Champions aerials show a flat terrace behind the field pavilions, not the
+  // OSM skillions that otherwise hang as loose tile planes over the south face.
+  const flat = new Set([
+    1348429690, 1348429691, 1348428909, 1348429203, 1348429204, 1348429205, 1348572719, 1351374526, 1348572720,
+    1351374527, 1348572721,
+  ]);
   const fieldDalWard = new Set([1348427126, 1348429692]);
 
   function raise(part: Part, walls: BufferGeometry[], datum?: number) {
@@ -751,7 +772,7 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     const eave = grade + height - roofH;
     walls.push(extrude(part.ring, y0, eave, "sandstone"));
     if (level) flatRoofs.push(extrude(part.ring, eave, eave + 0.22, "tile"));
-    else if (part.id === 1348572722) roofGeoms.push(extrude(part.ring, eave, eave + 0.18, "tile"));
+    else if (part.id === 1348572722) roofGeoms.push(pyramidRoof(part.ring, eave, 1.55));
     else if (part.id === 1348429692) roofGeoms.push(gableRoof(part.ring, eave, 3.4, 90));
     else if (part.roof === "skillion" && typeof part.dir === "number")
       roofGeoms.push(skillionRoof(part.ring, eave, Math.min(part.roofH, 1.35), part.dir));
@@ -904,20 +925,13 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     (champions.ring as Ring).reduce((sum, [x, z]) => sum + ground(x, z), 0) / champions.ring.length;
 
   dress(dalWard.ring as Ring, dalGrade, 2, 5.2, 2.6, false, (_x, z, _floor, _ox, oz) => oz < -0.45 || (oz > 0.45 && z > -173.2));
-  dress(champions.ring as Ring, champGrade, 4, 3.4, 6, true, (x, z, floor, ox, oz) => {
-    if (floor === 0) return true;
-    if (x > 439.2 && z < -193.2) return true;
-    if (oz > 0.4 && z > -148.5) return true;
-    if (ox > 0.5 && x > 446) return true;
-    if (oz < -0.45 && z < -199.4) return true;
-    return false;
-  });
+  // Champions windows are placed from the street and field photos below. The
+  // generic ring dress doubled those bays and ignored the corner tower groups.
 
   const fieldSide = (_x: number, z: number, _ox: number, oz: number) => oz > 0.45 && z > -173;
   wallBand(dalWard.ring as Ring, dalGrade + 1.85, 5.7, 0.24, stone, 0.5, fieldSide);
   wallBand(dalWard.ring as Ring, dalGrade + 12.8, 2.25, 0.16, cream, 0.5, fieldSide);
   wallBand(champions.ring as Ring, champGrade + 5.28, 0.26, 0.42, limestone);
-  wallBand(champions.ring as Ring, champGrade + 19.55, 0.22, 0.28, limestone, 4);
 
   // Stadium Drive north face, laid out from the straight-on photo. The arch is
   // about 2.8 m wide there, which sets 5 m bays, a sandstone storey to 4.7 m, one
@@ -1088,18 +1102,29 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   }
 
   // Champions Center: limestone arcade, tower crown, field loggia, rooftop rail.
-  const arcadeY = ground(444.1, -194.2);
-  addBox(group, limestone, 444.55, arcadeY + 2.65, -203.15, 9.8, 5.3, 0.58);
-  addArch(441.55, arcadeY, -203.42, Math.PI, 2.95, 4.25, 0.5);
-  addArch(447.45, arcadeY, -203.42, Math.PI, 3.05, 4.25, 0.5);
-  const champPlaque = new Mesh(new PlaneGeometry(7.6, 0.72), championsSign());
-  champPlaque.position.set(444.55, arcadeY + 5.45, -203.52);
+  // Street grade sits about 8 m below the field, so windows use the local wall grade.
+  const tower = championsMass.find((item) => item.part.id === 1348572722)!;
+  const arcadeY = ground(444.82, -203.2);
+  const eastArcadeY = ground(449.1, -198.75);
+  // Naming and plaza photos show a limestone base wrapping the northeast corner.
+  addBox(group, limestone, 444.82, arcadeY + 2.85, -203.22, 9.7, 5.7, 0.7);
+  addBox(group, limestone, 449.18, eastArcadeY + 2.85, -198.75, 0.7, 5.7, 9.5);
+  addArch(442.15, arcadeY, -203.52, Math.PI, 2.9, 4.45, 0.55);
+  addArch(447.35, arcadeY, -203.52, Math.PI, 3.4, 4.55, 0.55);
+  addArch(449.52, eastArcadeY, -198.75, Math.PI / 2, 3.3, 4.5, 0.55);
+  const champPlaque = new Mesh(new PlaneGeometry(7.6, 0.62), championsSign());
+  champPlaque.position.set(444.82, arcadeY + 5.72, -203.62);
   champPlaque.rotation.y = Math.PI;
   group.add(champPlaque);
-  addBox(group, doorMat, 441.55, arcadeY + 1.9, -203.18, 2.2, 3.55, 0.12);
-  addBox(group, doorMat, 447.45, arcadeY + 1.9, -203.18, 2.25, 3.55, 0.12);
-  for (let step = 0; step < 5; step++) {
-    addBox(group, limestone, 444.55, arcadeY + 0.18 + step * 0.16, -204.55 - step * 0.38, 8.4, 0.16, 0.42);
+  const eastPlaque = new Mesh(new PlaneGeometry(7.2, 0.58), championsSign());
+  eastPlaque.position.set(449.62, eastArcadeY + 5.68, -198.75);
+  eastPlaque.rotation.y = Math.PI / 2;
+  group.add(eastPlaque);
+  addBox(group, glassDark, 442.15, arcadeY + 2.05, -203.24, 2.2, 3.8, 0.12);
+  addBox(group, glassDark, 447.35, arcadeY + 2.1, -203.24, 2.6, 3.9, 0.12);
+  addBox(group, glassDark, 449.22, eastArcadeY + 2.08, -198.75, 0.12, 3.85, 2.5);
+  for (let step = 0; step < 7; step++) {
+    addBox(group, limestone, 436.4, arcadeY + 0.12 + step * 0.16, -204.55 - step * 0.38, 7.4, 0.16, 0.42);
   }
 
   const streetArches: [number, number, number][] = [
@@ -1107,161 +1132,168 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     [416.8, -201.26, Math.PI],
     [425.2, -201.32, Math.PI],
     [433.4, -201.38, Math.PI],
-    [448.98, -186.4, Math.PI / 2],
-    [448.98, -172.6, Math.PI / 2],
-    [448.98, -158.4, Math.PI / 2],
-    [448.98, -148.2, Math.PI / 2],
+    [449.12, -186.4, Math.PI / 2],
+    [449.12, -172.6, Math.PI / 2],
+    [449.12, -158.4, Math.PI / 2],
   ];
-  for (const [x, z, yaw] of streetArches) addArch(x, ground(x, z), z, yaw, 2.45, 3.95, 0.44);
+  for (const [x, z, yaw] of streetArches) {
+    addBox(group, limestone, x, ground(x, z) + 2.55, z, yaw === Math.PI ? 4.4 : 0.55, 5.1, yaw === Math.PI ? 0.55 : 4.4);
+    // Stand the arch in front of its own surround on the north and east faces alike.
+    addArch(x + Math.sin(yaw) * 0.28, ground(x, z), z + Math.cos(yaw) * 0.28, yaw, 2.35, 3.85, 0.42);
+  }
 
-  const tower = championsMass.find((item) => item.part.id === 1348572722)!;
-  addBox(group, limestone, 444.82, tower.grade + 2.55, -198.75, 9.35, 5.15, 9.15);
+  // Street photos show two stacks of three tall lights on each tower face.
   for (let floor = 0; floor < 4; floor++) {
-    const y = tower.grade + 8.35 + floor * 4.55;
-    for (const dx of [-1.62, 0, 1.62]) {
-      pane(444.82 + dx, y, -203.22, Math.PI, 0.58, 3.55);
-      pane(449.32, y, -198.75 + dx, Math.PI / 2, 0.58, 3.55);
-      addBox(group, limestone, 444.82 + dx, y - 1.92, -203.18, 0.78, 0.12, 0.16);
-      addBox(group, bronze, 444.82 + dx, y, -203.28, 0.08, 3.55, 0.08);
+    const y = tower.grade + 8.35 + floor * 3.85;
+    for (const dx of [-2.15, -1.25, -0.35, 0.55, 1.45, 2.35]) {
+      pane(444.82 + dx, y, -203.28, Math.PI, 0.7, 3.05);
+      pane(449.38, y, -198.75 + dx, Math.PI / 2, 0.7, 3.05);
     }
   }
-  addBox(group, limestone, 444.82, tower.grade + 30.55, -198.75, 9.35, 4.15, 9.15);
-  addBox(group, limestone, 444.82, tower.grade + 32.75, -198.75, 9.75, 0.28, 9.55);
-  addBox(group, limestone, 444.82, tower.grade + 28.55, -198.75, 9.55, 0.22, 9.35);
+  addBox(group, limestone, 444.82, tower.eave + 2.15, -198.75, 9.55, 4.3, 9.35);
+  addBox(group, limestone, 444.82, tower.eave + 4.4, -198.75, 9.95, 0.28, 9.75);
+  addBox(group, limestone, 444.82, tower.eave + 0.12, -198.75, 9.75, 0.22, 9.55);
   for (const [x, z, yaw] of [
-    [444.82, -203.38, Math.PI],
-    [449.48, -198.75, Math.PI / 2],
-    [444.82, -194.12, 0],
-    [440.16, -198.75, -Math.PI / 2],
+    [444.82, -203.42, Math.PI],
+    [449.55, -198.75, Math.PI / 2],
+    [444.82, -194.08, 0],
+    [440.1, -198.75, -Math.PI / 2],
   ] as const) {
-    for (const dx of [-1.62, 0, 1.62]) {
-      pane(x + Math.cos(yaw) * dx, tower.grade + 30.55, z - Math.sin(yaw) * dx, yaw, 0.48, 2.35);
+    for (const dx of [-1.55, 0, 1.55]) {
+      pane(x + Math.cos(yaw) * dx, tower.eave + 2.15, z - Math.sin(yaw) * dx, yaw, 0.46, 2.45);
     }
   }
 
-  // Street wings: mixed punched lights and grouped tall stacks from the Populous elevation.
+  // Street wings: punched lights, with the tall stacks and east bay from the 2016 plaza photo.
+  const northZ = (x: number) => -201.18 - (x - 402.54) * 0.0105;
   for (let floor = 0; floor < 4; floor++) {
-    const y = champGrade + 7.75 + floor * 3.38;
-    for (const x of [406.4, 409.6, 412.8, 421.6, 424.8, 428.0, 436.2]) pane(x, y, -201.58, Math.PI, 0.92, 2.85);
-    for (const x of [415.4, 431.6]) {
-      pane(x, y, -201.58, Math.PI, 0.58, 3.45);
-      pane(x + 0.95, y, -201.58, Math.PI, 0.58, 3.45);
-      pane(x + 1.9, y, -201.58, Math.PI, 0.58, 3.45);
+    for (const x of [406.2, 409.4, 412.6, 418.8, 422.0, 425.2, 434.6, 437.6]) {
+      const y = ground(x, northZ(x)) + 7.45 + floor * 3.35;
+      pane(x, y, northZ(x) - 0.16, Math.PI, 0.95, 2.45);
+    }
+    for (const x of [415.2, 428.4]) {
+      const y = ground(x, northZ(x)) + 7.55 + floor * 3.35;
+      pane(x, y, northZ(x) - 0.16, Math.PI, 0.62, 3.05);
+      pane(x + 0.95, y, northZ(x) - 0.16, Math.PI, 0.62, 3.05);
+      pane(x + 1.9, y, northZ(x) - 0.16, Math.PI, 0.62, 3.05);
     }
   }
+  for (const x of [407.4, 412.2, 420.6, 426.4, 432.2, 437.4]) {
+    pane(x, ground(x, northZ(x)) + 2.45, northZ(x) - 0.16, Math.PI, 0.85, 1.75);
+  }
   for (let floor = 0; floor < 4; floor++) {
-    const y = champGrade + 7.75 + floor * 3.38;
-    for (const z of [-188.4, -181.2, -174.0, -166.8, -159.6, -152.4]) pane(449.18, y, z, Math.PI / 2, 0.92, 2.85);
-    for (const z of [-184.6, -163.2]) {
-      pane(449.18, y, z, Math.PI / 2, 0.58, 3.45);
-      pane(449.18, y, z + 0.95, Math.PI / 2, 0.58, 3.45);
-      pane(449.18, y, z + 1.9, Math.PI / 2, 0.58, 3.45);
+    for (const z of [-189.6, -183.8, -178.0, -160.4, -154.6, -148.8]) {
+      pane(449.22, ground(449.05, z) + 7.45 + floor * 3.35, z, Math.PI / 2, 0.95, 2.45);
+    }
+  }
+  addBox(group, paleStone, 449.58, ground(449.2, -171.2) + 11.2, -171.2, 1.15, 10.4, 12.4);
+  for (let floor = 0; floor < 3; floor++) {
+    for (const z of [-175.4, -172.6, -169.8, -167.0]) {
+      pane(450.22, ground(449.2, -171.2) + 8.05 + floor * 3.25, z, Math.PI / 2, 1.55, 2.75);
     }
   }
 
   const lanternY = ground(427.4, -147.2);
-  addBox(group, paleStone, 427.4, lanternY + 22.15, -147.2, 4.6, 3.8, 4.6);
-  addBox(group, limestone, 427.4, lanternY + 24.15, -147.2, 4.9, 0.22, 4.9);
+  addBox(group, paleStone, 427.4, lanternY + 17.55, -147.2, 4.8, 3.6, 4.8);
+  addBox(group, limestone, 427.4, lanternY + 19.45, -147.2, 5.1, 0.22, 5.1);
   roofGeoms.push(
     gableRoof(
       [
-        [424.85, -149.75],
-        [429.95, -149.75],
-        [429.95, -144.65],
-        [424.85, -144.65],
+        [424.75, -149.85],
+        [430.05, -149.85],
+        [430.05, -144.55],
+        [424.75, -144.55],
       ],
-      lanternY + 24.25,
-      1.55,
+      lanternY + 19.55,
+      1.45,
       90,
     ),
   );
+  for (const z of [-149.66, -144.94]) stoneGeoms.push(gableFace(427.4, z, 5.1, lanternY + 19.55, 1.45, 0.2));
   for (const [dx, dz, yaw] of [
-    [0, 2.35, 0],
-    [2.35, 0, Math.PI / 2],
-    [0, -2.35, Math.PI],
-    [-2.35, 0, -Math.PI / 2],
+    [0, 2.45, 0],
+    [2.45, 0, Math.PI / 2],
+    [0, -2.45, Math.PI],
+    [-2.45, 0, -Math.PI / 2],
   ] as const) {
-    pane(427.4 + dx, lanternY + 22.15, -147.2 + dz, yaw, 0.55, 1.55);
-    pane(427.4 + dx + Math.cos(yaw) * 0.85, lanternY + 22.15, -147.2 + dz - Math.sin(yaw) * 0.85, yaw, 0.55, 1.55);
-    pane(427.4 + dx - Math.cos(yaw) * 0.85, lanternY + 22.15, -147.2 + dz + Math.sin(yaw) * 0.85, yaw, 0.55, 1.55);
+    pane(427.4 + dx, lanternY + 17.55, -147.2 + dz, yaw, 0.52, 1.55);
+    pane(427.4 + dx + Math.cos(yaw) * 0.9, lanternY + 17.55, -147.2 + dz - Math.sin(yaw) * 0.9, yaw, 0.52, 1.55);
+    pane(427.4 + dx - Math.cos(yaw) * 0.9, lanternY + 17.55, -147.2 + dz + Math.sin(yaw) * 0.9, yaw, 0.52, 1.55);
   }
 
-  // Field pavilions and two-level loggia from the 2016 end-zone photos.
+  // Field pavilions and two-level loggia from the 2015 and 2016 end-zone photos.
   const leftPavY = ground(404.8, -148.4);
-  addBox(group, paleStone, 404.8, leftPavY + 12.4, -143.05, 11.6, 16.8, 0.28);
+  addBox(group, paleStone, 404.8, leftPavY + 9.15, -143.05, 12.2, 16.4, 0.32);
   roofGeoms.push(
     gableRoof(
       [
-        [398.8, -149.4],
-        [410.8, -149.4],
-        [410.8, -142.5],
-        [398.8, -142.5],
+        [398.6, -149.6],
+        [411.0, -149.6],
+        [411.0, -142.4],
+        [398.6, -142.4],
       ],
-      leftPavY + 20.55,
-      3.25,
+      leftPavY + 17.15,
+      2.85,
       0,
     ),
   );
-  stoneGeoms.push(gableFace(404.8, -142.42, 11.4, leftPavY + 20.55, 3.25, 0.28));
-  const oculus = new Mesh(lunette(0.92), glassDark);
-  oculus.position.set(404.8, leftPavY + 21.35, -142.18);
+  stoneGeoms.push(gableFace(404.8, -142.38, 12.0, leftPavY + 17.15, 2.85, 0.28));
+  const oculus = new Mesh(lunette(0.88), glassDark);
+  oculus.position.set(404.8, leftPavY + 17.85, -142.16);
   group.add(oculus);
-  addBox(group, limestone, 404.8, leftPavY + 21.35, -142.22, 2.05, 0.12, 0.16);
-  for (const x of [401.6, 404.8, 408.0]) {
-    pane(x, leftPavY + 15.55, -142.38, 0, 0.92, 5.85);
-    pane(x, leftPavY + 9.45, -142.38, 0, 0.92, 4.85);
-    addBox(group, limestone, x, leftPavY + 12.52, -142.32, 1.12, 0.12, 0.16);
-    addBox(group, limestone, x, leftPavY + 6.92, -142.32, 1.12, 0.12, 0.16);
+  addBox(group, limestone, 404.8, leftPavY + 17.85, -142.2, 1.95, 0.12, 0.16);
+  for (const x of [401.5, 404.8, 408.1]) {
+    pane(x, leftPavY + 13.55, -142.36, 0, 1.05, 5.55);
+    pane(x, leftPavY + 7.85, -142.36, 0, 1.05, 4.55);
+    addBox(group, limestone, x, leftPavY + 10.72, -142.3, 1.22, 0.12, 0.16);
+    addBox(group, limestone, x, leftPavY + 5.52, -142.3, 1.22, 0.12, 0.16);
   }
-  addBox(group, paleStone, 401.2, leftPavY + 21.15, -147.6, 1.15, 3.6, 1.15);
-  addBox(group, paleStone, 408.4, leftPavY + 21.35, -147.4, 1.05, 3.9, 1.05);
+  addBox(group, paleStone, 400.6, leftPavY + 18.35, -147.8, 1.15, 3.4, 1.15);
+  addBox(group, paleStone, 408.6, leftPavY + 18.55, -147.5, 1.05, 3.7, 1.05);
 
   const rightPavY = ground(441.6, -148.2);
-  addBox(group, paleStone, 441.6, rightPavY + 12.4, -142.85, 10.8, 16.8, 0.28);
+  addBox(group, paleStone, 441.6, rightPavY + 9.15, -142.85, 11.2, 16.4, 0.32);
   roofGeoms.push(
     gableRoof(
       [
-        [436.2, -149.2],
-        [447.2, -149.2],
-        [447.2, -142.4],
+        [436.2, -149.4],
+        [447.4, -149.4],
+        [447.4, -142.4],
         [436.2, -142.4],
       ],
-      rightPavY + 20.55,
-      3.15,
+      rightPavY + 17.25,
+      2.95,
       0,
     ),
   );
-  stoneGeoms.push(gableFace(441.6, -142.38, 10.6, rightPavY + 20.55, 3.15, 0.28));
-  addBox(group, dark, 441.6, rightPavY + 21.55, -142.18, 2.4, 1.15, 0.12);
-  addBox(group, paleStone, 441.6, rightPavY + 21.05, -147.4, 1.15, 3.4, 1.15);
-  for (const x of [438.6, 441.6, 444.6]) {
-    pane(x, rightPavY + 15.45, -142.32, 0, 0.88, 5.65);
-    pane(x, rightPavY + 9.35, -142.32, 0, 0.88, 4.65);
-    addBox(group, limestone, x, rightPavY + 12.52, -142.26, 1.08, 0.12, 0.16);
-    addBox(group, limestone, x, rightPavY + 6.92, -142.26, 1.08, 0.12, 0.16);
+  stoneGeoms.push(gableFace(441.8, -142.38, 10.8, rightPavY + 17.25, 2.95, 0.28));
+  addBox(group, paleStone, 441.6, rightPavY + 18.35, -147.4, 1.15, 3.3, 1.15);
+  for (const x of [438.5, 441.6, 444.7]) {
+    pane(x, rightPavY + 13.45, -142.32, 0, 1.02, 5.45);
+    pane(x, rightPavY + 7.75, -142.32, 0, 1.02, 4.45);
+    addBox(group, limestone, x, rightPavY + 10.62, -142.26, 1.18, 0.12, 0.16);
+    addBox(group, limestone, x, rightPavY + 5.48, -142.26, 1.18, 0.12, 0.16);
   }
 
-  for (let i = 0; i < 11; i++) {
-    const x = 412.2 + i * 2.25;
+  for (let i = 0; i < 10; i++) {
+    const x = 412.4 + i * 2.15;
     const y = ground(x, -143.05);
-    addBox(group, limestone, x, y + 7.15, -142.42, 0.4, 4.6, 0.4);
-    addBox(group, limestone, x, y + 12.15, -142.42, 0.4, 4.4, 0.4);
-    addBox(group, glassDark, x + 1.12, y + 7.25, -142.28, 1.55, 3.55, 0.1);
-    addBox(group, glassDark, x + 1.12, y + 12.15, -142.28, 1.55, 3.35, 0.1);
+    addBox(group, limestone, x, y + 6.35, -142.38, 0.42, 4.3, 0.42);
+    addBox(group, limestone, x, y + 10.85, -142.38, 0.42, 4.1, 0.42);
+    addBox(group, glassDark, x + 1.08, y + 6.45, -142.24, 1.45, 3.35, 0.1);
+    addBox(group, glassDark, x + 1.08, y + 10.85, -142.24, 1.45, 3.15, 0.1);
   }
-  addBox(group, limestone, 423.4, ground(423.4, -143.05) + 9.55, -142.55, 25.6, 0.28, 1.15);
-  addBox(group, limestone, 423.4, ground(423.4, -143.05) + 14.55, -142.55, 25.6, 0.28, 1.15);
-  addBox(group, paleStone, 423.4, ground(423.4, -143.2) + 17.55, -143.05, 25.8, 4.8, 0.28);
-  for (let i = 0; i < 14; i++) {
-    pane(411.8 + i * 1.75, ground(423.4, -143.2) + 17.65, -142.78, 0, 0.72, 2.35);
+  addBox(group, limestone, 423.2, ground(423.2, -143.05) + 8.55, -142.52, 23.4, 0.28, 1.15);
+  addBox(group, limestone, 423.2, ground(423.2, -143.05) + 12.95, -142.52, 23.4, 0.28, 1.15);
+  addBox(group, paleStone, 423.2, ground(423.2, -143.2) + 15.55, -143.02, 23.6, 4.4, 0.28);
+  for (let i = 0; i < 13; i++) {
+    pane(412.0 + i * 1.75, ground(423.2, -143.2) + 15.65, -142.76, 0, 0.78, 2.25);
   }
 
-  const terraceY = champGrade + 21.35;
-  addBox(group, limestone, 421.4, terraceY, -194.4, 36.4, 0.18, 0.22);
-  addBox(group, limestone, 444.9, terraceY, -168.6, 0.22, 0.18, 48.2);
-  addBox(group, limestone, 421.4, terraceY + 0.55, -194.4, 36.4, 0.08, 0.08);
-  addBox(group, limestone, 444.9, terraceY + 0.55, -168.6, 0.08, 0.08, 48.2);
-  addBox(group, paleStone, 422.6, champGrade + 20.75, -186.4, 28.4, 0.22, 16.8);
+  const terraceY = ground(421.4, -186.4) + 20.55;
+  addBox(group, limestone, 421.4, terraceY, -187.55, 36.4, 0.85, 0.28);
+  addBox(group, limestone, 436.15, terraceY, -168.6, 0.28, 0.85, 36.4);
+  addBox(group, paleStone, 421.4, terraceY - 0.55, -186.4, 28.4, 0.22, 16.8);
 
   const bridge = championsMass.find((item) => item.part.id === 1351376968)!;
   addBox(group, glassDark, 377.6, bridge.grade + 12.35, -197.15, 16.4, 2.15, 0.12);

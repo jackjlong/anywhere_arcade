@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  BufferGeometry,
   CanvasTexture,
   Color,
   ExtrudeGeometry,
@@ -130,7 +131,7 @@ function display() {
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
-  const panel = new PlaneGeometry(38.4, 11.4, 32, 1);
+  const panel = new PlaneGeometry(38.4, 13.6, 32, 1);
   const p = panel.getAttribute("position");
   for (let i = 0; i < p.count; i++) p.setZ(i, -0.009 * p.getX(i) ** 2);
   panel.computeVertexNormals();
@@ -182,34 +183,31 @@ function clubLegend() {
   return new MeshStandardMaterial({ map, roughness: 0.58, metalness: 0.12 });
 }
 
+function fieldLegend() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = 256;
+  const g = canvas.getContext("2d")!;
+  g.clearRect(0, 0, 2048, 256);
+  g.fillStyle = "#f4eed6";
+  g.font = "900 168px Arial, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("COLORADO", 1024, 128);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  return new MeshStandardMaterial({ map, transparent: true, roughness: 0.86 });
+}
+
 export function createFolsom(ground: (x: number, z: number) => number, buildings: Group) {
   const group = new Group();
   group.name = "folsom-field";
   const level = ground(336, 35);
   group.position.y = level;
   const foundation = Math.min(...folsomRings[0].map(({ x, z }) => ground(x, z))) - level - 3;
-  const walls = [];
-  for (const ring of [folsomOutline, folsomNorth]) {
-    const shape = new Shape();
-    for (const [i, [x, z]] of ring.entries())
-      if (i) shape.lineTo(x, -z);
-      else shape.moveTo(x, -z);
-    const shell = new ExtrudeGeometry(shape, { bevelEnabled: false, depth: 9 - foundation });
-    shell.rotateX(-Math.PI / 2).translate(0, foundation, 0);
-    // Taper the upper face toward the playing surface under the benches.
-    if (ring === folsomOutline) {
-      const p = shell.getAttribute("position");
-      const lip = ring.slice(east + 1, west);
-      for (let i = 0; i < p.count; i++)
-        if (
-          p.getY(i) > 0 &&
-          lip.some(([x, z]) => Math.abs(x - p.getX(i)) < 0.001 && Math.abs(z - p.getZ(i)) < 0.001)
-        )
-          p.setY(i, 0.78);
-      shell.computeVertexNormals();
-    }
-    walls.push(shell);
-  }
+  const walls: BufferGeometry[] = [];
+  const roofs: BufferGeometry[] = [];
   const matrices: Matrix4[] = [],
     colors: Color[] = [];
   const limestone = 0xc5af93,
@@ -218,8 +216,9 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     glass = 0x384752,
     copper = 0xcb9d52,
     concrete = 0xcfcbc4,
-    brick = 0x8a5644,
-    iron = 0x1b1b1e;
+    iron = 0x1b1b1e,
+    seat = 0xb7b5ae,
+    aisle = 0x8d8b84;
   const cladding: BoxGeometry[] = [];
   const brickWall = (span: number, height: number, a: number, x: number, y: number, z: number) => {
     const panel = new BoxGeometry(span, height, 0.16);
@@ -267,6 +266,8 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     const bay = (s: number, y: number, offset: number, w: number, h: number, d: number, tint: number) =>
       box(X + u * s + v * offset, y, Z - v * s + u * offset, w, h, d, tint, a);
     const outward = (X - 336.3) * v + (Z + 159.6) * u >= 0 ? 1 : -1;
+    const base = Math.min(ground(X, Z) - level, 0) - 0.4;
+    walls.push(new BoxGeometry(span + 0.04, 8.2 - base, 0.55).rotateY(a).translate(X, (8.2 + base) / 2, Z).toNonIndexed());
     bay(0, 8.47, 0.02 * outward, span + 0.06, 1.02, 0.25, limestone);
     bay(0, 9, 0.02 * outward, span + 0.1, 0.17, 0.46, 0xdfd2be);
     const count = Math.max(1, Math.floor(span / 4.2));
@@ -336,10 +337,11 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     bay(s, y + h / 2 + 0.05, 0.28, w + 0.12, 0.07, 0.18, 0x1c1e22);
     bay(s, y - h / 2 - 0.06, 0.3, w + 0.16, 0.08, 0.22, 0x2a2c30);
   };
-  // Individual bays follow the curved wall. Each gate lands at street grade
-  // while its parapet and clerestory follow the common roof datum.
-  folsomOutline.forEach(([x, z], i) => {
-    if (i + 1 >= folsomOutline.length || (i >= east && i < west)) return;
+  // Street wall follows the outer survey ring only. The inner lip stays
+  // open so the bowl and concourse are not filled with a solid slab.
+  const wallTop = 8.2;
+  const dressWall = (i: number, clubFace: boolean) => {
+    const [x, z] = folsomOutline[i];
     const [bx, bz] = folsomOutline[i + 1];
     const span = Math.hypot(bx - x, bz - z);
     if (span < 1.4) return;
@@ -353,39 +355,43 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
       box(X + u * s + v * offset * outward, y, Z - v * s + u * offset * outward, w, h, d, tint, a);
     const base = ground(X, Z) - level;
     const south = Z > 12;
-    brickWall(
-      span + 0.04,
-      8.55 - base,
-      a,
-      X + v * 0.1 * outward,
-      (8.55 + base) / 2,
-      Z + u * 0.1 * outward,
-    );
-    const plinth = new BoxGeometry(span + 0.02, 1.58, 0.34);
-    plinth.rotateY(a).translate(X + v * 0.2 * outward, base + 0.79, Z + u * 0.2 * outward);
-    walls.push(plinth.toNonIndexed());
-    const stone = [0xc4a07a, 0xb08968, 0xd2b08a, 0xa67c5c, 0xbc9474];
-    for (let course = 0; course < 4; course++) {
-      const y = base + 0.2 + course * 0.36;
-      const shift = course % 2 ? 0.28 : 0;
-      for (let s = -span / 2 + 0.22 + shift; s < span / 2 - 0.18; s += 0.7)
-        bay(s, y, 0.24, 0.64, 0.32, 0.3, stone[(course + Math.round(s * 5) + i) % stone.length]);
+    const westClub = X < 278 && Z < -30 && Z > -150;
+    if (!westClub) {
+      // The stone core stays thinner than the brick in front of it. A thicker
+      // one buries the brick and every window, leaving a blank sandstone wall.
+      brickWall(span + 0.04, wallTop - foundation, a, X + v * 0.1 * outward, (wallTop + foundation) / 2, Z + u * 0.1 * outward);
+      walls.push(
+        new BoxGeometry(span + 0.02, wallTop - foundation, 0.2)
+          .rotateY(a)
+          .translate(X, (wallTop + foundation) / 2, Z)
+          .toNonIndexed(),
+        new BoxGeometry(span + 0.02, base + 1.1 - foundation, 0.34)
+          .rotateY(a)
+          .translate(X + v * 0.12 * outward, (base + 1.1 + foundation) / 2, Z + u * 0.12 * outward)
+          .toNonIndexed(),
+      );
+      bay(0, 8.05, 0.22, span + 0.06, 0.92, 0.32, 0xe4e1da);
+      bay(0, 8.52, 0.22, span + 0.1, 0.18, 0.52, 0xeeebe4);
+      bay(-span / 2, (wallTop + base) / 2 - 0.08, 0.26, 0.82, wallTop + 0.55 - base, 0.74, 0xd8d4cc);
+      bay(-span / 2, base + 0.3, 0.32, 0.98, 0.96, 0.88, 0xd4d0c8);
+      bay(-span / 2, 7.86, 0.32, 0.92, 0.22, 0.84, 0xe8e4dc);
+      bay(-span / 2, 8.5, 0.32, 0.9, 0.42, 0.88, 0xd8d4cc);
+      bay(0, base + 4.42, 0.24, span + 0.04, 0.24, 0.3, 0xd8d4cc);
+    } else if (clubFace) {
+      walls.push(
+        new BoxGeometry(span + 0.02, 1.4 - foundation, 0.5)
+          .rotateY(a)
+          .translate(X, (1.4 + foundation) / 2, Z)
+          .toNonIndexed(),
+      );
     }
-    bay(0, 8.47, 0.22, span + 0.06, 1.02, 0.32, 0xe4e1da);
-    bay(0, 9, 0.22, span + 0.1, 0.18, 0.52, 0xeeebe4);
-    bay(-span / 2, (9 + base) / 2 - 0.08, 0.26, 0.82, 9.55 - base, 0.74, 0xd8d4cc);
-    bay(-span / 2, base + 0.3, 0.32, 0.98, 0.96, 0.88, 0xd4d0c8);
-    bay(-span / 2, 8.28, 0.32, 0.92, 0.22, 0.84, 0xe8e4dc);
-    bay(-span / 2, 8.98, 0.32, 0.9, 0.42, 0.88, 0xd8d4cc);
-    bay(0, base + 4.62, 0.24, span + 0.04, 0.24, 0.3, 0xd8d4cc);
     if (south) {
       const fence = 1.72;
-      for (let j = 0; j < span; j += 0.18)
-        bay(j - span / 2, base + 1.12, fence, 0.038, 2.18, 0.038, iron);
+      for (let j = 0; j < span; j += 0.18) bay(j - span / 2, base + 1.12, fence, 0.038, 2.18, 0.038, iron);
       for (const y of [0.18, 1.12, 2.12]) bay(0, base + y, fence, span, 0.05, 0.05, iron);
     }
     const slot = gates.indexOf(i);
-    const gate = slot >= 0;
+    const gate = slot >= 0 && !westClub;
     if (gate) {
       const width = Math.min(span - 1.35, 4.15);
       const plaque = new PlaneGeometry(Math.min(2.7, width), 0.58)
@@ -401,217 +407,268 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
         bay(side * (width * 0.5 + 0.28), base + 3.15, 0.5, 0.15, 0.36, 0.05, 0xf2d39b);
       }
       arched(bay, 0, base + 1.85, width * 0.78, 3.15);
-      for (let j = -width * 0.36; j < width * 0.36; j += 0.16)
-        bay(j, base + 1.72, 0.32, 0.042, 3.55, 0.05, steel);
+      for (let j = -width * 0.36; j < width * 0.36; j += 0.16) bay(j, base + 1.72, 0.32, 0.042, 3.55, 0.05, steel);
       for (const y of [0.42, 2.55]) bay(0, base + y, 0.33, width * 0.74, 0.09, 0.07, steel);
       bay(0, base + 5.05, 0.34, width + 0.42, 0.64, 0.3, black);
       bay(0, base + 5.42, 0.48, width + 0.78, 0.14, 1.15, copper);
     }
-    const count = Math.max(1, Math.floor(span / (south ? 3.55 : 3.2)));
-    for (let j = 0; j < count; j++) {
-      const s = span * ((j + 0.5) / count - 0.5);
-      if (!gate) louvered(bay, s, base + 2.12, 0.74, 1.92);
-      louvered(bay, s, 6.22, 0.72, 2.62);
+    if (!westClub) {
+      const count = Math.max(1, Math.floor(span / (south ? 3.55 : 3.2)));
+      for (let j = 0; j < count; j++) {
+        const s = span * ((j + 0.5) / count - 0.5);
+        if (!gate) louvered(bay, s, base + 2.12, 0.74, 1.92);
+        louvered(bay, s, 6.05, 0.72, 2.42);
+      }
     }
-  });
+  };
+  for (let i = 0; i < east; i++) dressWall(i, false);
+  for (let i = 147; i < folsomOutline.length - 1; i++) dressWall(i, true);
 
-  const signMap = new CanvasTexture(labels);
-  signMap.colorSpace = SRGBColorSpace;
-  signMap.anisotropy = 4;
-  const signs = new Mesh(
-    mergeGeometries(plaques),
-    new MeshStandardMaterial({ map: signMap, roughness: 0.72 }),
-  );
-  signs.receiveShadow = true;
-  group.add(signs);
+  if (plaques.length) {
+    const signMap = new CanvasTexture(labels);
+    signMap.colorSpace = SRGBColorSpace;
+    signMap.anisotropy = 4;
+    const signs = new Mesh(mergeGeometries(plaques), new MeshStandardMaterial({ map: signMap, roughness: 0.72 }));
+    signs.receiveShadow = true;
+    group.add(signs);
+  }
 
-  // Approximate the terrace section in 24 rising benches. Draw the south
-  // curve as chords, leaving the north end open against the athletic center.
+  // Open bowl: field at grade, silver bleachers rising to a walkable concourse.
   const [[left, top], , [right, bottom]] = folsomPitch;
   const mid = (left + right) / 2;
-  const turf = 1;
-  box(mid, (turf + foundation) / 2 - 0.11, -84, 62, turf - foundation, 129, 0x3d6e42);
-  box(mid, turf - 0.09, (top + bottom) / 2, right - left, 0.18, bottom - top, 0x467533);
+  // The survey ground is up to 0.7 m above the south curb here and drops 11 m
+  // toward Dal Ward, so the pitch stands on its own base down to the footings.
+  const turf = 0.86;
+  const bend = -32.2,
+    inner = 31.2;
+  const deck = (x: number, z: number, w: number, d: number, tint: number, y = turf) =>
+    box(x, (y + foundation) / 2, z, w, y - foundation, d, tint);
+  deck(mid, (bend - 148) / 2, inner * 2 + 1.6, bend + 148, 0x3d6e42);
+  for (let i = 0; i < 16; i++) {
+    const near = (i / 16) * inner;
+    deck(mid, bend + near + inner / 32, 2 * Math.sqrt(inner ** 2 - near ** 2) + 1.6, inner / 16, 0x3d6e42);
+  }
+  box(mid, turf + 0.01, (top + bottom) / 2, right - left, 0.08, bottom - top, 0x467533);
   for (let i = 2; i <= 22; i++) {
     const z = top + ((bottom - top) * i) / 24;
-    box(mid, turf + 0.024, z, right - left, 0.05, 0.129, 0xf4eed6);
+    box(mid, turf + 0.06, z, right - left, 0.04, 0.129, 0xf4eed6);
   }
   for (const side of [-1, 1]) {
-    box(
-      mid + (side * (right - left)) / 2,
-      turf + 0.024,
-      (top + bottom) / 2,
-      0.21,
-      0.05,
-      bottom - top,
-      0xf4eed6,
-    );
+    box(mid + (side * (right - left)) / 2, turf + 0.06, (top + bottom) / 2, 0.21, 0.04, bottom - top, 0xf4eed6);
     const z = (side < 0 ? top : bottom) + side * 1.6;
     box(mid, turf + 1.55, z, 0.18, 3.1, 0.18, 0xf6ce31);
     box(mid, turf + 3.1, z, 5.65, 0.14, 0.14, 0xf6ce31);
     for (const post of [-2.8, 2.8]) box(mid + post, turf + 6.2, z, 0.12, 6.22, 0.12, 0xf6ce31);
   }
-  for (let i = 0; i < 24; i++) {
-    const y = turf + 0.38 * (i + 1),
-      r = 31.12 + i * 1.23;
-    const tint = i % 5 === 0 ? 0x8f8b84 : 0xb7b3ab;
-    for (const side of [-1, 1]) box(mid + side * r, y, -94, 1.3, 0.41, 108, tint);
-    for (let j = 0; j < 24; j++) {
-      const a = Math.PI * ((j + 0.5) / 24 - 0.5);
-      box(mid + r * Math.sin(a), y, -40 + (r - 11) * Math.cos(a), r * 0.137, 0.4, 1.76, tint, a);
-    }
-  }
-  const seat = 0x9a9892,
-    aisle = 0x6f6d68;
-  for (let i = 0; i < 24; i++) {
-    const y = turf + 0.4 * (i + 1),
-      r = 31.2 + i * 1.22;
-    const tint = i % 4 === 0 ? aisle : seat;
-    for (const side of [-1, 1]) box(mid + side * r, y + 0.08, -94, 1.18, 0.12, 107, tint);
-    for (let j = 0; j < 24; j++) {
-      const a = Math.PI * ((j + 0.5) / 24 - 0.5);
-      box(mid + r * Math.sin(a), y + 0.08, -40 + (r - 11) * Math.cos(a), r * 0.13, 0.12, 1.62, tint, a);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const y = turf + 0.36 * (i + 1);
-    const z = top - 2.3 - i * 1.02;
-    box(mid, y, z, 46.2 - i * 0.4, 0.38, 0.98, i % 3 === 0 ? aisle : seat);
-    box(mid, y + 0.08, z, 45.9 - i * 0.4, 0.11, 0.9, i % 3 === 0 ? 0x7a7872 : 0xb0aea8);
-  }
-  box(mid, turf + 9.55, -40.2, 58, 0.42, 0.55, 0x1c1c1f);
-  box(mid, turf + 9.82, -40.2, 57.4, 0.16, 0.18, 0x2a2928);
-  // Upper press and club levels. East club follows the 2016 glass band;
-  // west club keeps masonry, tile and the exposed steel underside.
-  const roofs = [];
-  for (const [x, z, width, length, height] of [
-    [279, -83, 15.8, 85, 33],
-    [421, -73, 35, 116, 39],
-    [387, -147, 27, 34, 26],
-    [336, -159, 45, 19, 17],
-  ]) {
-    const eastClub = x === 421;
-    if (x === 336 && z === -159) {
-      box(x, 14.6, z + 9.7, 18.5, 8.4, 0.28, 0x141416);
-      box(x, 19.05, z + 9.85, 19.2, 0.28, 0.42, limestone);
-    }
-    walls.push(new BoxGeometry(width, height - 8, length).translate(x, (height + 8) / 2, z).toNonIndexed());
-    if (eastClub) {
-      const field = x - width / 2;
-      for (const floor of [height - 3.55, height - 8.45]) {
-        box(field - 0.12, floor, z, 0.22, 4.55, length - 0.7, 0x1a2832);
-        box(field - 0.28, floor - 2.38, z, 0.7, 0.32, length - 0.2, 0xeceae4);
-        box(field - 0.26, floor + 2.32, z, 0.58, 0.18, length - 0.25, 0xe4e1da);
-        for (let i = 0.55; i < length - 0.45; i += 1.42)
-          box(field - 0.28, floor, z - length / 2 + i, 0.09, 4.58, 0.07, 0x1c1e22);
-      }
-      box(field - 0.18, height - 0.95, z, 0.38, 1.85, length - 0.15, 0xeeebe4);
-      box(x, height + 0.28, z, width + 2.1, 0.34, length + 1.8, 0xe6e3dc);
-      box(x, height - 0.22, z, width + 0.7, 0.22, length + 0.7, 0xd4d1ca);
-      box(field - 0.72, height - 0.48, z, 1.45, 0.2, length + 1.05, 0xdcd9d2);
-      const street = x + width / 2;
-      for (const floor of [height - 3.55, height - 8.45]) {
-        box(street + 0.12, floor, z, 0.22, 4.4, length - 1.1, 0x1a2832);
-        box(street + 0.24, floor - 2.32, z, 0.48, 0.28, length - 0.35, 0xeceae4);
-        for (let i = 0.8; i < length - 0.7; i += 1.55)
-          box(street + 0.26, floor, z - length / 2 + i, 0.09, 4.42, 0.07, 0x1c1e22);
-      }
-      for (const gz of [z - 27.5, z, z + 27.5]) {
-        const wide = gz === z ? 12.4 : 9.2;
-        walls.push(new BoxGeometry(wide, 4.8, gz === z ? 14.2 : 11.4).translate(x - 2.2, height + 2.4, gz).toNonIndexed());
-        roofs.push(
-          new BoxGeometry(wide * 0.56, 0.38, gz === z ? 14.8 : 12)
-            .rotateZ(-0.32)
-            .translate(x - 4.7, height + 5.25, gz),
-        );
-        roofs.push(
-          new BoxGeometry(wide * 0.56, 0.38, gz === z ? 14.8 : 12)
-            .rotateZ(0.32)
-            .translate(x + 0.1, height + 5.25, gz),
-        );
-        box(x - 2.2, height + 4.7, gz, wide + 0.3, 0.22, gz === z ? 14.4 : 11.6, limestone);
-      }
-    } else {
-      for (let floor = height - 3; floor > 10; floor -= 4.8) {
-        for (const side of [-1, 1]) {
-          const edge = x + side * (width / 2);
-          box(edge, floor, z, 0.32, 2.98, length - 1, glass);
-          box(edge, floor - 1.62, z, 0.78, 0.26, length, limestone);
-          for (let i = 1; i < length - 1; i += 2.4)
-            box(edge + side * 0.17, floor, z - length / 2 + i, 0.16, 3, 0.117, steel);
-          box(x, floor, z + (side * length) / 2, width * 0.83, 2.72, 0.31, glass);
-          for (let i = -width * 0.4; i < width * 0.41; i += 2.34)
-            box(x + i, floor, z + side * (length / 2 + 0.16), 0.14, 2.79, 0.13, steel);
-        }
-      }
-      if (x === 279) {
-        const field = x + width / 2;
-        for (let i = -length / 2 + 2; i < length / 2 - 1; i += 3.4) {
-          box(field + 0.55, 9.4, z + i, 0.16, 10.6, 0.16, steel);
-          box(field + 0.55, 14.55, z + i, 1.3, 0.14, 0.14, steel);
-        }
-        box(field + 0.55, 14.7, z, 1.35, 0.16, length - 2, steel);
-      }
-      box(x, height, z, width + 2, 0.32, length + 2, limestone);
-      for (const side of [-1, 1]) {
-        const half = width / 2 + 1;
-        roofs.push(
-          new BoxGeometry(half / Math.cos(0.27) + 0.08, 0.41, length + 2)
-            .rotateZ(-side * 0.27)
-            .translate(x + side * half * 0.5, height + half * Math.tan(0.27) * 0.5, z),
-        );
-        // Infill the triangular gables beneath the ends of the two roof planes.
-        for (let j = 0; j < 12; j++)
-          box(
-            x,
-            height + (j + 0.5) * half * 0.023,
-            z + side * (length / 2 - 0.06),
-            width * (1 - j / 12),
-            half * 0.024,
-            0.12,
-            0xa07556,
-          );
-      }
-    }
-  }
-  const legend = new Mesh(new PlaneGeometry(28, 1.55), clubLegend());
-  legend.position.set(402.95, 37.95, -73);
-  legend.rotation.y = -Math.PI / 2;
-  legend.castShadow = legend.receiveShadow = true;
+  const legend = new Mesh(new PlaneGeometry(28, 3.4), fieldLegend());
+  legend.rotation.x = -Math.PI / 2;
+  legend.position.set(mid, turf + 0.08, bottom - 8.4);
+  legend.receiveShadow = true;
   group.add(legend);
 
-  // Steelwork and curved back of the south scoreboard.
+  const rows = 22;
+  const rise = 0.36,
+    tread = 0.82;
+  const rim = turf + rise * rows;
+  // The south rows widen toward the street wall and match the side stands at each end.
+  const reach = (i: number, a: number) => inner + i * (tread + 0.62 * Math.cos(a) ** 2);
+  for (let i = 0; i < rows; i++) {
+    const y = turf + rise * (i + 0.5);
+    const tint = i % 5 === 0 ? aisle : seat;
+    for (const side of [-1, 1]) {
+      const x = mid + side * (inner + (i + 0.5) * tread);
+      box(x, y, (bend - 143) / 2, tread, rise, bend + 143, tint);
+      box(x, y + rise / 2, (bend - 143) / 2, tread - 0.08, 0.05, bend + 141, i % 4 === 0 ? aisle : 0xc5c3bc);
+    }
+    for (let j = 0; j < 28; j++) {
+      const a = Math.PI * ((j + 0.5) / 28 - 0.5);
+      const r = (reach(i, a) + reach(i + 1, a)) / 2;
+      const depth = reach(i + 1, a) - reach(i, a);
+      box(mid + r * Math.sin(a), y, bend + r * Math.cos(a), (r * Math.PI) / 28 + 0.12, rise, depth + 0.1, tint, a);
+    }
+  }
+  // Upper tiers climb on to the glass of each club, as in the 2016 photographs.
+  const upper = [
+    { side: -1, from: inner + rows * tread, to: mid - 271.9, top: 16.4 },
+    { side: 1, from: inner + rows * tread, to: 407.3 - mid, top: 20.4 },
+  ];
+  for (const { side, from, to, top: head } of upper) {
+    const count = Math.round((to - from) / tread);
+    const step = (to - from) / count,
+      lift = (head - rim) / count;
+    for (let i = 0; i < count; i++)
+      box(
+        mid + side * (from + (i + 0.5) * step),
+        rim + (i + 0.5) * lift,
+        -84,
+        step,
+        lift,
+        100,
+        i === 0 || i % 7 === 0 ? aisle : seat,
+      );
+    // Concrete cheeks close both ends of the bank.
+    for (const end of [-134, -34])
+      for (let i = 0; i < count; i++) {
+        const y = rim + (i + 1) * lift;
+        box(mid + side * (from + (i + 0.5) * step), (y + foundation) / 2, end, step + 0.02, y - foundation, 0.4, concrete);
+      }
+  }
+  for (const side of [-1, 1])
+    for (let i = 0; i < rows; i++) {
+      const y = turf + (i + 1) * rise;
+      box(mid + side * (inner + (i + 0.5) * tread), (y + foundation) / 2, -143, tread + 0.02, y - foundation, 0.4, concrete);
+    }
+  for (let i = 0; i < 8; i++) {
+    const y = turf + 0.34 * (i + 1);
+    const z = top - 2.1 - i * 0.95;
+    box(mid, y, z, 46.2 - i * 0.4, 0.34, 0.9, i % 3 === 0 ? aisle : seat);
+  }
+  // The south concourse runs from the top row to the street wall.
+  const plan = new Shape();
+  const wall = folsomOutline.slice(0, 29);
+  wall.forEach(([x, z], i) => (i ? plan.lineTo(x, -z) : plan.moveTo(x, -z)));
+  for (let j = 0; j <= 28; j++) {
+    const a = Math.PI * (0.5 - j / 28);
+    const r = reach(rows, a) - 0.3;
+    plan.lineTo(mid + r * Math.sin(a), -(bend + r * Math.cos(a)));
+  }
+  const concourse = new ExtrudeGeometry(plan, { bevelEnabled: false, depth: 0.3 });
+  concourse.rotateX(-Math.PI / 2).translate(0, rim - 0.42, 0);
+  const paving = new Mesh(concourse, new MeshStandardMaterial({ color: 0xbdb9b1, roughness: 0.9 }));
+  paving.castShadow = paving.receiveShadow = true;
+  group.add(paving);
+
+  // Upper press and club levels. East club follows the 2016 glass band;
+  // west club keeps masonry, tile and the exposed steel underside.
+  const westClub = { x: 265.6, z: -84, w: 12.4, l: 90, h: 28.4 };
+  const eastClub = { x: 424.5, z: -73, w: 34, l: 116, h: 31.2 };
+  walls.push(
+    new BoxGeometry(westClub.w, westClub.h - 9.2, westClub.l)
+      .translate(westClub.x, (westClub.h + 9.2) / 2, westClub.z)
+      .toNonIndexed(),
+  );
+  walls.push(
+    new BoxGeometry(eastClub.w, eastClub.h - 10, eastClub.l)
+      .translate(eastClub.x, (eastClub.h + 10) / 2, eastClub.z)
+      .toNonIndexed(),
+  );
+  // West street facade from the 2006 photograph: brick panels, stone piers,
+  // arched limestone entry, and steel under the club floor.
+  const westFace = westClub.x - westClub.w / 2;
+  brickWall(westClub.l - 1.2, westClub.h - 10.4, Math.PI / 2, westFace - 0.08, (westClub.h + 10.4) / 2, westClub.z);
+  for (let z = westClub.z - westClub.l / 2 + 3; z < westClub.z + westClub.l / 2 - 2; z += 4.6) {
+    box(westFace - 0.18, (westClub.h + 1.2) / 2, z, 0.72, westClub.h - 1.2, 0.78, 0xd8d0c2);
+    box(westFace + 1.4, 4.6, z, 0.18, 9.1, 0.18, steel);
+    box(westFace + 1.4, 9.15, z, 2.6, 0.16, 0.16, steel);
+    for (const y of [13.4, 18.2, 23.0]) {
+      box(westFace - 0.22, y, z + 1.5, 0.12, 2.15, 1.35, glass);
+      box(westFace - 0.22, y, z + 3.05, 0.12, 2.15, 1.35, glass);
+    }
+  }
+  box(westFace + 1.4, 9.28, westClub.z, 2.7, 0.18, westClub.l - 4, steel);
+  box(westFace - 0.35, 6.4, westClub.z, 0.55, 12.6, 8.4, 0xd9cbb6);
+  box(westFace - 0.55, 3.3, westClub.z, 0.28, 6.4, 2.3, 0x1a1c20);
+  for (let k = 0; k < 14; k++) {
+    const t = (Math.PI * (k + 0.5)) / 14;
+    box(westFace - 0.58, 6.5 + Math.sin(t) * 1.15, westClub.z + Math.cos(t) * 1.15, 0.3, 0.28, 0.28, limestone);
+  }
+  const westGlass = westClub.x + westClub.w / 2;
+  for (const y of [19.2, 25.2]) {
+    box(westGlass + 0.1, y, westClub.z, 0.2, 4.2, westClub.l - 1.2, 0x1a2832);
+    box(westGlass + 0.2, y - 2.2, westClub.z, 0.5, 0.3, westClub.l - 0.4, 0xeceae4);
+    for (let i = 1; i < westClub.l - 1; i += 2.4)
+      box(westGlass + 0.22, y, westClub.z - westClub.l / 2 + i, 0.08, 4.2, 0.08, steel);
+  }
+  box(westClub.x, westClub.h, westClub.z, westClub.w + 1.6, 0.28, westClub.l + 1.4, limestone);
+  for (const side of [-1, 1]) {
+    const half = westClub.w / 2 + 0.8;
+    roofs.push(
+      new BoxGeometry(half / Math.cos(0.42) + 0.08, 0.38, westClub.l + 1.6)
+        .rotateZ(-side * 0.42)
+        .translate(westClub.x + side * half * 0.5, westClub.h + half * Math.tan(0.42) * 0.5, westClub.z),
+    );
+  }
+  for (const gz of [westClub.z - 28, westClub.z, westClub.z + 28]) {
+    roofs.push(new BoxGeometry(7.4, 0.34, 9.2).rotateZ(-0.38).translate(westClub.x - 2.1, westClub.h + 2.15, gz));
+    roofs.push(new BoxGeometry(7.4, 0.34, 9.2).rotateZ(0.38).translate(westClub.x + 2.1, westClub.h + 2.15, gz));
+    box(westFace - 0.1, westClub.h + 1.5, gz, 0.22, 3.1, 8.6, 0xb08968);
+  }
+
+  const field = eastClub.x - eastClub.w / 2;
+  for (const floor of [eastClub.h - 3.4, eastClub.h - 8.2]) {
+    box(field - 0.12, floor, eastClub.z, 0.22, 4.35, eastClub.l - 0.7, 0x1a2832);
+    box(field - 0.28, floor - 2.28, eastClub.z, 0.7, 0.32, eastClub.l - 0.2, 0xeceae4);
+    box(field - 0.26, floor + 2.22, eastClub.z, 0.58, 0.18, eastClub.l - 0.25, 0xe4e1da);
+    for (let i = 0.55; i < eastClub.l - 0.45; i += 1.42)
+      box(field - 0.28, floor, eastClub.z - eastClub.l / 2 + i, 0.09, 4.38, 0.07, 0x1c1e22);
+  }
+  box(field - 0.18, eastClub.h - 0.85, eastClub.z, 0.38, 1.7, eastClub.l - 0.15, 0xeeebe4);
+  box(eastClub.x, eastClub.h + 0.22, eastClub.z, eastClub.w + 2.1, 0.34, eastClub.l + 1.8, 0xe6e3dc);
+  const street = eastClub.x + eastClub.w / 2;
+  for (const floor of [eastClub.h - 3.4, eastClub.h - 8.2]) {
+    box(street + 0.12, floor, eastClub.z, 0.22, 4.2, eastClub.l - 1.1, 0x1a2832);
+    box(street + 0.24, floor - 2.22, eastClub.z, 0.48, 0.28, eastClub.l - 0.35, 0xeceae4);
+    for (let i = 0.8; i < eastClub.l - 0.7; i += 1.55)
+      box(street + 0.26, floor, eastClub.z - eastClub.l / 2 + i, 0.09, 4.22, 0.07, 0x1c1e22);
+  }
+  for (const gz of [eastClub.z - 27.5, eastClub.z, eastClub.z + 27.5]) {
+    const wide = gz === eastClub.z ? 12.4 : 9.2;
+    walls.push(
+      new BoxGeometry(wide, 4.8, gz === eastClub.z ? 14.2 : 11.4)
+        .translate(eastClub.x - 2.2, eastClub.h + 2.4, gz)
+        .toNonIndexed(),
+    );
+    roofs.push(
+      new BoxGeometry(wide * 0.56, 0.38, gz === eastClub.z ? 14.8 : 12)
+        .rotateZ(-0.32)
+        .translate(eastClub.x - 4.7, eastClub.h + 5.25, gz),
+    );
+    roofs.push(
+      new BoxGeometry(wide * 0.56, 0.38, gz === eastClub.z ? 14.8 : 12)
+        .rotateZ(0.32)
+        .translate(eastClub.x + 0.1, eastClub.h + 5.25, gz),
+    );
+    box(eastClub.x - 2.2, eastClub.h + 4.7, gz, wide + 0.3, 0.22, gz === eastClub.z ? 14.4 : 11.6, limestone);
+  }
+  const clubName = new Mesh(new PlaneGeometry(28, 1.55), clubLegend());
+  clubName.position.set(field - 0.42, eastClub.h - 0.85, eastClub.z);
+  clubName.rotation.y = -Math.PI / 2;
+  clubName.castShadow = clubName.receiveShadow = true;
+  group.add(clubName);
+
+  // Steelwork and curved back of the south scoreboard. Heights come from
+  // the south photograph solve: board 13.1 m to 26.7 m above the wall base.
   const board = display();
-  board.position.set(336, 17.55, 36.18);
+  board.position.set(336, 19.44, 36.18);
   board.castShadow = board.receiveShadow = true;
   group.add(board);
   for (const { x, z } of struts) {
-    box(x, 5.55, z + 0.15, 0.78, 12.9, 0.82, 0x121214);
-    box(x, 10.35, z - 0.95, 0.92, 0.68, 3.55, 0x2a2a2c);
+    box(x, 6.3, z + 0.15, 0.78, 12.6, 0.82, 0x121214);
+    box(x, 11.4, z - 0.95, 0.92, 0.68, 3.55, 0x2a2a2c);
     box(x, 0.24, z + 0.15, 0.96, 0.66, 1.02, concrete);
-    box(x, 11.82, z + 0.72, 0.7, 0.62, 1.62, 0x121214);
-    box(x, 8.55, z - 0.62, 0.16, 5.6, 0.16, 0x3a3a3c);
+    box(x, 12.7, z + 0.72, 0.7, 0.62, 1.62, 0x121214);
+    box(x, 9.2, z - 0.62, 0.16, 5.6, 0.16, 0x3a3a3c);
   }
   for (let s = -19.6; s < 19.8; s += 1.15) {
     const z = 36.18 - 0.009 * s * s;
-    box(336 + s, 11.62, z + 0.42, 1.22, 0.48, 0.55, 0x121214);
+    box(336 + s, 12.55, z + 0.42, 1.22, 0.48, 0.55, 0x121214);
   }
   for (let s = -19.4; s < 19.6; s += 0.92) {
     const z = 36.18 - 0.009 * s * s;
     const a = Math.atan(0.018 * s);
-    box(336 + s, 17.55, z - 1.22, 0.98, 11.55, 2.35, 0x3a3a3c, a);
-    box(336 + s, 23.48, z - 0.12, 1.02, 0.7, 1.22, 0xe4e1da, a);
-    box(336 + s, 23.22, z - 1.18, 1.04, 0.24, 2.62, 0xcfcbc4, a);
-    box(336 + s, 11.68, z - 0.12, 1.02, 0.62, 1.28, 0x121214, a);
-    box(336 + s, 11.42, z + 0.58, 1.04, 0.46, 0.46, 0x121214, a);
-    box(336 + s, 10.78, z - 0.38, 0.98, 0.12, 2.48, 0x2f2f32, a);
-    if (Math.abs(s) > 18.6) box(336 + s, 17.55, z - 0.35, 0.28, 11.8, 2.42, 0x2a2a2c, a);
+    box(336 + s, 19.44, z - 1.22, 0.98, 13.7, 2.35, 0x3a3a3c, a);
+    box(336 + s, 26.35, z - 0.12, 1.02, 0.7, 1.22, 0xe4e1da, a);
+    box(336 + s, 26.08, z - 1.18, 1.04, 0.24, 2.62, 0xcfcbc4, a);
+    box(336 + s, 12.62, z - 0.12, 1.02, 0.62, 1.28, 0x121214, a);
+    box(336 + s, 12.36, z + 0.58, 1.04, 0.46, 0.46, 0x121214, a);
+    box(336 + s, 11.72, z - 0.38, 0.98, 0.12, 2.48, 0x2f2f32, a);
+    if (Math.abs(s) > 18.6) box(336 + s, 19.44, z - 0.35, 0.28, 13.9, 2.42, 0x2a2a2c, a);
   }
   for (let s = -18.6; s < 18.8; s += 1.15) {
     const z = 36.18 - 0.009 * s * s;
-    box(336 + s, 10.48, z - 0.22, 0.07, 0.07, 2.22, 0x4a4a4c);
-    box(336 + s, 14.2, z - 2.28, 0.07, 6.4, 0.07, 0x4a4a4c);
-    box(336 + s, 20.6, z - 2.28, 0.07, 5.2, 0.07, 0x4a4a4c);
+    box(336 + s, 11.42, z - 0.22, 0.07, 0.07, 2.22, 0x4a4a4c);
+    box(336 + s, 15.6, z - 2.28, 0.07, 6.4, 0.07, 0x4a4a4c);
+    box(336 + s, 22.4, z - 2.28, 0.07, 5.2, 0.07, 0x4a4a4c);
   }
   // Stadium floodlight banks and their horizontal catwalks.
   for (const [x, z] of [
@@ -625,16 +682,13 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     box(x, 39, z, 1, 2.8, 9, steel);
     box(x, 37.5, z, 2.3, 0.24, 10, steel);
     for (let row = -1; row <= 1; row++)
-      for (let i = -5; i <= 5; i++)
-        box(x - 0.55 * side, 39 + row * 0.8, z + i * 0.77, 0.21, 0.64, 0.63, 0xf3eac9);
+      for (let i = -5; i <= 5; i++) box(x - 0.55 * side, 39 + row * 0.8, z + i * 0.77, 0.21, 0.64, 0.63, 0xf3eac9);
   }
 
   for (const finish of ["sandstone", "tile"] as const) {
     const geometry = mergeGeometries(finish === "tile" ? roofs : walls);
     projectFinish(geometry, finish);
-    const source = buildings.getObjectByName(
-      finish === "tile" ? "terracotta-roofs" : "sandstone-walls",
-    ) as Mesh;
+    const source = buildings.getObjectByName(finish === "tile" ? "terracotta-roofs" : "sandstone-walls") as Mesh;
     const mesh = new Mesh(geometry, source.material);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -642,11 +696,7 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
   const brickMesh = new Mesh(mergeGeometries(cladding), brickFinish());
   brickMesh.castShadow = brickMesh.receiveShadow = true;
   group.add(brickMesh);
-  const details = new InstancedMesh(
-    new BoxGeometry(),
-    new MeshStandardMaterial({ roughness: 0.69 }),
-    matrices.length,
-  );
+  const details = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.69 }), matrices.length);
   matrices.forEach((m, i) => {
     details.setMatrixAt(i, m);
     details.setColorAt(i, colors[i]);
