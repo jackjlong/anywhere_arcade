@@ -1,4 +1,4 @@
-import { sunOffset } from "./daylight.ts";
+import { sunOffset } from "./look.ts";
 import { canopyFocus } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
 import { breezeTime } from "./breeze.ts";
 import { addSwifts } from "./air.ts";
@@ -148,16 +148,12 @@ function start() {
     sun.shadow.needsUpdate = moved || walker.airborne || walker.speed > 0.02 || shadowAge >= 1 / 24;
     if (sun.shadow.needsUpdate) shadowAge = 0;
     if (!startup.ready) world.daylight.prepareSky();
-    world.daylight.update(feet.x, feet.z);
     const fog = scene.fog as FogExp2;
     if (pinned?.clear) {
       haze = fog.density || haze;
       fog.density = 0;
     } else fog.density ||= haze;
-    if (!startup.ready) {
-      captureQuad(renderer, world);
-      world.daylight.installGrade();
-    }
+    if (!startup.ready) captureQuad(renderer, world);
     people.cull(world.cull(camera, pinned?.clear));
     renderer.render(scene, camera);
     if (!startup.ready) {

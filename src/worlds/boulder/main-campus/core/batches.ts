@@ -14,15 +14,16 @@ import {
   MeshStandardMaterial,
   type Side,
 } from "three";
+import { glassMaterial, palette, tint } from "../../../../look.ts";
 import { norlinFinishes, projectFinish, westTerrace } from "./norlin.ts";
 import type { Bucket, Bay, Facade, FacadeBatches } from "./facade.ts";
 
-const TRIM = { color: 0xe4d8c4, roughness: 0.78, metalness: 0 };
+const TRIM = { color: palette.limestone, roughness: 0.78, metalness: 0 };
 
 // Smooth tan concrete, matched to the shaded beam in the Regent photograph.
-const PRECAST = { color: 0xb4998b, roughness: 0.86, metalness: 0 };
+const PRECAST = { color: palette.concrete, roughness: 0.86, metalness: 0 };
 
-const DOOR = { color: 0x2c3334, roughness: 0.5, metalness: 0.06 };
+const DOOR = { color: palette.ink, roughness: 0.5, metalness: 0.06 };
 
 function bayMatrix(bay: Bay, target: Matrix4) {
   target.set(
@@ -81,28 +82,21 @@ function sash() {
   canvas.width = 192;
   canvas.height = 300;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#191c1c";
+  // Dark mullions. The panes only need to be brighter: the glass shader
+  // paints the sky wherever the sash is not.
+  ctx.fillStyle = "#3b3f4e";
   ctx.fillRect(0, 0, 192, 300);
   for (let row = 0; row < 3; row++)
     for (let col = 0; col < 2; col++) {
       const x = col * 91 + 8,
         y = row * 97 + 8;
-      const tint = ctx.createLinearGradient(x, y, x + 47, y + 88);
-      tint.addColorStop(0, "#212628");
-      tint.addColorStop(0.12, row === 0 ? "#899fb2" : "#596373");
-      tint.addColorStop(0.63, row === 0 ? "#74828d" : "#505862");
-      tint.addColorStop(1, row === 2 ? "#373e34" : "#303c43");
-      ctx.fillStyle = tint;
+      ctx.fillStyle = "#c3cfe2";
       ctx.fillRect(x, y, 85, 91);
-      ctx.fillStyle = "#d4c2ab77";
-      ctx.fillRect(x, y + 90, 84, 2);
-      ctx.fillStyle = "#0c111750";
-      ctx.fillRect(x, y, 5, 90);
     }
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  const material = new MeshStandardMaterial({ map, roughness: 0.23, metalness: 0.24, envMapIntensity: 0.6 });
+  const material = glassMaterial({ map, color: 0xffffff });
   return { geometry: new PlaneGeometry().rotateY(Math.PI), material };
 }
 
@@ -135,10 +129,10 @@ export function renderBatches(batches: FacadeBatches, elevationAt: Facade["eleva
 
   addMesh(group, "sandstone-walls", walls, finishes.sandstone, true);
   const brick = finishes.sandstone.clone();
-  brick.color.setHex(0xce725a);
+  brick.color.copy(tint(palette.brick));
   addMesh(group, "buff-walls", buff, brick, true);
   const roseStone = finishes.sandstone.clone();
-  roseStone.color.setHex(0xeacdd4);
+  roseStone.color.copy(tint(0xbd8478));
   addMesh(group, "rose-walls", rose, roseStone, true);
   const tileMat = finishes.tile;
   tileMat.side = DoubleSide;

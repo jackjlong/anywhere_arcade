@@ -17,6 +17,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
+import { glassMaterial } from "./look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
@@ -693,7 +694,7 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     return source as Mesh<BufferGeometry, MeshStandardMaterial>;
   };
   const stone = find("sandstone-walls").material.clone();
-  stone.color.setRGB(1.12, 1.14, 1.1);
+  stone.color.setRGB(1.05, 1.06, 1.04);
   // Champions sandstone is a warm golden buff in the 2016 field and street photos.
   const paleStone = stone.clone();
   paleStone.color.setRGB(1.18, 1.1, 0.96);
@@ -712,12 +713,7 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   const fascia = new MeshStandardMaterial({ color: 0x2a2826, roughness: 0.7 });
   const cream = new MeshStandardMaterial({ color: 0xe4dcc8, roughness: 0.72 });
   const seat = new MeshStandardMaterial({ color: 0x3f3c38, roughness: 0.86 });
-  const glassDark = new MeshStandardMaterial({
-    color: 0x1a2226,
-    roughness: 0.18,
-    metalness: 0.28,
-    side: DoubleSide,
-  });
+  const glassDark = glassMaterial({ side: DoubleSide });
   const bronze = new MeshStandardMaterial({ color: 0x2a2622, roughness: 0.38, metalness: 0.32 });
   const iron = new MeshStandardMaterial({ color: 0x1d1c1a, roughness: 0.48, metalness: 0.35 });
 

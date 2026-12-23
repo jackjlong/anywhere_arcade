@@ -18,6 +18,7 @@ import {
   TorusGeometry,
   Vector3,
 } from "three";
+import { glassMaterial, palette, settle } from "./look.ts";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import { outwardSash } from "./landmarkMesh.ts";
@@ -121,8 +122,8 @@ function boardFormed(horizontal: boolean) {
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 8;
+  settle(ctx, palette.concrete, 0.6);
   return new MeshStandardMaterial({
-    color: 0xe2ddd6,
     map,
     bumpMap: map,
     bumpScale: 0.045,
@@ -274,7 +275,7 @@ export function createFiske(ground: Elevation, buildings: Group) {
     metalness: 0.62,
     side: DoubleSide,
   });
-  const frost = new MeshStandardMaterial({ color: 0x8aa0a6, roughness: 0.22, metalness: 0.08 });
+  const frost = glassMaterial();
   const frame = new MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.55 });
   const plazaMat = new MeshStandardMaterial({ color: 0xc8c2b6, roughness: 0.86 });
   const recessMat = new MeshStandardMaterial({ color: 0x3a3834, roughness: 0.82 });

@@ -11,6 +11,7 @@ import {
   Color,
   Vector3,
 } from "three";
+import { glassMaterial, palette } from "./look.ts";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import {
   blockOf,
@@ -111,20 +112,20 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   const stone = shared("sandstone-walls").clone();
   stone.side = DoubleSide;
   // Koelbel's 2007 stone is a cool mauve; the shared campus mix is browner.
-  stone.color.setRGB(0.9, 0.93, 1.1);
+  stone.color.setRGB(0.95, 0.94, 1.06);
   // The 1970 wing and Rustandy use a more golden mix than the 2007 front.
   const goldStone = stone.clone();
   goldStone.color.setRGB(0.97, 0.88, 0.82);
   const tile = shared("terracotta-roofs").clone();
   tile.side = DoubleSide;
-  tile.color.setRGB(0.74, 0.82, 1.12);
+  tile.color.setRGB(0.92, 0.96, 1.05);
   const limestone = shared("limestone-trim").clone();
   limestone.color.multiply(new Color().setRGB(0.88, 0.96, 1.16));
   const finish = (color: number, roughness: number, metalness = 0) =>
     new MeshStandardMaterial({ color, roughness, metalness });
   const concrete = finish(0xbdb3a3, 0.9);
-  const glass = finish(0x31424e, 0.14, 0.45);
-  const metal = finish(0x23272c, 0.5, 0.35);
+  const glass = glassMaterial();
+  const metal = finish(palette.ink, 0.6);
   const gutter = finish(0x33291f, 0.62, 0.2);
   const roofing = finish(0x55565a, 0.95);
   const stucco = finish(0xcfa884, 0.94);

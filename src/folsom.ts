@@ -15,6 +15,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
+import { palette, settle } from "./look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import data from "../data/processed/boulder/main-campus/core/folsom.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
@@ -158,6 +159,7 @@ function brickFinish() {
       g.fillRect(x + shift, y, brickW, brickH);
     }
   }
+  settle(g, palette.brick, 0.6);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;

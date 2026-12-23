@@ -1,5 +1,7 @@
 import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
 import { campusDaylight } from "./daylight.ts";
+import { applyLook, installLook, palette, reach, sky as painted } from "./look.ts";
+import { farCanopy } from "./worlds/boulder/main-campus/landscape/farCanopy.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
 import { franklinField, fringeFootprints, perimeterTrees } from "./perimeter.ts";
@@ -52,7 +54,7 @@ import {
   BackSide,
   Box3,
   Vector3,
-  ACESFilmicToneMapping,
+  CustomToneMapping,
   SRGBColorSpace,
 } from "three";
 
@@ -117,21 +119,21 @@ export interface CampusWorld {
 
 export function createCampus(renderer: WebGLRenderer, manager = new LoadingManager()): CampusWorld {
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  // The curve in look.ts keeps each surface on its palette hue. Filmic
+  // curves mute the reds and crush the shade.
+  renderer.toneMapping = CustomToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
 
+  installLook();
   const scene = new Scene();
   const hillsInView = addFoothills(scene, manager);
   const loader = new TextureLoader(manager);
-  const sky = loader.load("./textures/sky.webp");
-  sky.colorSpace = SRGBColorSpace;
   scene.environment = outdoorEnvironment(renderer);
-  scene.environmentIntensity = 0.46;
 
   const mobile = Math.min(window.innerWidth, window.innerHeight) < 760;
-  const sun = new DirectionalLight(0xffdfb5, 3.5);
+  const draw = reach(mobile);
+  const sun = new DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1536 : 3072, mobile ? 1536 : 3072);
   sun.shadow.camera.near = 10;
@@ -148,7 +150,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   scene.add(sun);
   scene.add(sun.target);
 
-  const daylight = campusDaylight(scene, renderer, sky, sun);
+  const daylight = campusDaylight(scene, renderer, sun);
 
   const lake = createVarsity(gradeLeeds(buildElevation()));
   const elevationAt = lake.terrain;
@@ -360,6 +362,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const umc = createUmc(buildings, elevationAt);
   mergeStatic(umc.group);
   scene.add(umc.group);
+  // Before the visibility filters copy any instance colors.
+  applyLook(buildings, umc.group, oldMain.group, bikes.group, courts.group, furniture.group, lake.group, field, ...landmarks);
   const cullLandmarks = landmarkVisibility([
     ...landmarks,
     umc.group,
@@ -393,13 +397,13 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     .filter(
       (child): child is InstancedMesh => child instanceof InstancedMesh && child.name.startsWith("window-"),
     )
-    .map((mesh) => instanceVisibility(mesh));
+    .map((mesh) => instanceVisibility(mesh, 24, draw.windows));
   // Rigid detail batches can span multiple blocks, including parts
   // behind the camera. Local transforms are fixed after construction.
   for (const group of [...landmarks, bikes.group, courts.group]) {
     group.traverse((child) => {
       if (child instanceof InstancedMesh && child.count > 16)
-        instanceBatches.push(instanceVisibility(child, 16));
+        instanceBatches.push(instanceVisibility(child, 16, draw.detail));
     });
   }
   const terraceGroup = buildings.getObjectByName("norlin-west-terrace")!;
@@ -413,7 +417,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
   function cull(camera: Camera, clear = false) {
-    view.reach = clear ? Infinity : 720;
+    view.reach = clear ? Infinity : draw.massing;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
@@ -434,6 +438,9 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     const specimen = tree.height > 14 && Math.floor(tree.x * 31 + tree.z * 17) % 4 === 0;
     range.set(tree, west || specimen ? 340 : TREE_RADIUS_M);
   }
+  const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, draw.massing);
+  scene.add(horizonTrees.group);
+  instanceBatches.push(...horizonTrees.filters);
   const compact = (x: number, z: number) => {
     const near: TreeInstance[] = [];
     for (const tree of trees) {
@@ -625,9 +632,9 @@ function outdoorEnvironment(renderer: WebGLRenderer) {
     side: BackSide,
     depthWrite: false,
     uniforms: {
-      top: { value: new Color(0x8fb4d4) },
-      horizon: { value: new Color(0xf2d2ae) },
-      ground: { value: new Color(0x6e7a62) },
+      top: { value: new Color(painted.zenith) },
+      horizon: { value: new Color(painted.horizon) },
+      ground: { value: new Color(palette.dryGrass) },
     },
     vertexShader:
       "varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",

@@ -68,8 +68,9 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
   const mirror = new Matrix4().makeScale(1, -1, 1).setPosition(0, 2 * waterLevel, 0);
   let lake = false;
   return {
-    /** Fog transmits less than 0.4% of the surface color beyond 720 m. */
-    reach: 720,
+    /** How far solid buildings and ground are drawn. Smaller parts pass a
+     * shorter limit to `box`, and the mountains pass none. */
+    reach: Infinity,
     update(camera: Camera, lightDirection?: Vector3) {
       shadowRay = lightDirection;
       camera.updateMatrixWorld();
@@ -113,8 +114,9 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
         !screen?.hides(x - r, y - r, x + r, y + r, z + r) && !behindLibrary(x - r, y - r, z - r, y + r, z + r)
       );
     },
-    box(b: Box3) {
-      if (b.distanceToPoint(eye) > this.reach) return false;
+    box(b: Box3, limit?: number) {
+      // An unlimited view, such as an aerial still, lifts every limit.
+      if (this.reach < Infinity && b.distanceToPoint(eye) > (limit ?? this.reach)) return false;
       return (
         (lake && reflection.intersectsBox(b)) ||
         (direct.intersectsBox(b) &&
@@ -225,7 +227,7 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
 
 /** Retain the shared terrain grid for feet, grass and shading.
  * Only the index list changes, and only when a tile enters or leaves view. */
-export function terrainVisibility(geometry: PlaneGeometry) {
+export function terrainVisibility(geometry: PlaneGeometry, limit?: number) {
   const { widthSegments: w, heightSegments: h } = geometry.parameters;
   const positions = geometry.getAttribute("position");
   const indices = geometry.getIndex()!;
@@ -249,7 +251,7 @@ export function terrainVisibility(geometry: PlaneGeometry) {
       tiles.push({ box, data, active: true });
     }
   }
-  return indexVisibility(geometry, tiles);
+  return indexVisibility(geometry, tiles, limit);
 }
 
 /** Coordinates in each material batch are already in world space. Bound each
@@ -301,13 +303,14 @@ export function grassVisibility(geometry: BufferGeometry, reach: number) {
 function indexVisibility(
   geometry: BufferGeometry,
   tiles: { box: Box3; data: ArrayLike<number>; active: boolean }[],
+  limit?: number,
 ) {
   const indices = geometry.getIndex()!;
   indices.setUsage(DynamicDrawUsage);
   return (view: Volumes, shadow?: Frustum) => {
     let changed = false;
     for (const tile of tiles) {
-      const active = view.box(tile.box) || !!shadow?.intersectsBox(tile.box);
+      const active = view.box(tile.box, limit) || !!shadow?.intersectsBox(tile.box);
       if (tile.active !== active) changed = true;
       tile.active = active;
     }
@@ -328,7 +331,7 @@ function indexVisibility(
 /** Static instances are usually built in spatial order, e.g. along a facade.
  * Cache short runs of transforms
  * and submit only those intersecting the view, water or light volume. */
-export function instanceVisibility(mesh: InstancedMesh, span = 24) {
+export function instanceVisibility(mesh: InstancedMesh, span = 24, limit?: number) {
   mesh.updateWorldMatrix(true, false);
   let visible = mesh.count,
     total = mesh.count;
@@ -362,7 +365,7 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24) {
   return (view: Volumes, shadow: Frustum) => {
     let changed = false;
     for (const run of runs) {
-      const active = view.box(run.box) ? 1 : mesh.castShadow && shadow.intersectsBox(run.box) ? 2 : 0;
+      const active = view.box(run.box, limit) ? 1 : mesh.castShadow && shadow.intersectsBox(run.box) ? 2 : 0;
       if (active !== run.active) changed = true;
       run.active = active;
     }

@@ -17,6 +17,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
+import { palette, settle } from "./look.ts";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
@@ -175,8 +176,8 @@ function boardFormedMaterial() {
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 8;
+  settle(ctx, palette.concrete, 0.55);
   return new MeshStandardMaterial({
-    color: 0xd2cec8,
     map,
     bumpMap: map,
     bumpScale: 0.12,

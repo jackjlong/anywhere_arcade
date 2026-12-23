@@ -17,6 +17,7 @@ import {
   Vector3,
 } from "three";
 import { carvedEntrance } from "./entrance.ts";
+import { glassMaterial, palette, settle } from "../../../../look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // World coordinates from the west door and recess of OSM way 28828232.
@@ -165,7 +166,7 @@ function finishMap(finish: Finish) {
   const ctx = raster(size, size);
   const tile = finish === "tile";
   const panels = finish === "panels";
-  const palette = tile
+  const tones = tile
     ? ["#ba5132", "#a1442e", "#cd623c", "#b95338", "#c05b3e", "#a7482e", "#df8a58"]
     : ["#d7a686", "#e0b48d", "#e0af89", "#e3b992", "#ccaa94", "#dda57d"];
   ctx.fillStyle = tile ? "#67372b" : "#e6c6ab";
@@ -183,7 +184,7 @@ function finishMap(finish: Finish) {
       const end = size + first;
       for (let x = first; x < end;) {
         const w = tile ? 32 : panelWidth(end - x);
-        const color = palette[Math.floor(random() * palette.length)];
+        const color = tones[Math.floor(random() * tones.length)];
         const gap = tile ? 0 : 1.4;
         // Wrap cut blocks across the seam.
         for (const start of x < 0 ? [x, x + size] : [x]) {
@@ -234,6 +235,9 @@ function finishMap(finish: Finish) {
     for (let c = 0; c < 3; c++) data.data[i + c] = original[j + c] + grain;
   }
   ctx.putImageData(data, 0, 0);
+  if (finish === "sandstone") settle(ctx, palette.sandstone, 0.72);
+  else if (tile) settle(ctx, palette.tile, 0.62);
+  else settle(ctx, 0xdcbf9f, 0.7);
   return texture(ctx);
 }
 
@@ -258,7 +262,6 @@ export function norlinFinishes() {
   const make = (finish: Finish) => {
     const map = finishMap(finish);
     return new MeshStandardMaterial({
-      color: finish === "sandstone" ? 0xd4cbc2 : finish === "tile" ? 0xf7d0c6 : 0xf9ece3,
       map,
       bumpMap: map,
       bumpScale: finish === "panels" ? 0.04 : 0.095,
@@ -656,11 +659,7 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     // Opaque backing and projecting frames hide the sides. Preserve the
     // west face of the unit box, including its per-pane reflection angle.
     new PlaneGeometry().rotateY(-Math.PI / 2).translate(-0.5, 0, 0),
-    new MeshStandardMaterial({
-      metalness: 0.31,
-      roughness: 0.18,
-      envMapIntensity: 0.74,
-    }),
+    glassMaterial(),
     false,
   );
   batch("norlin-ornaments", ornaments, new CylinderGeometry(1, 0.63, 1, 12), solid);
