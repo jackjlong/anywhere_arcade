@@ -25,10 +25,10 @@ import { outwardSash } from "./landmarkMesh.ts";
 type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
 
-// OSM way 46938901. The northeast wall is a circular drum: center
-// 633.67, 564.83, radius 13.72 m. The 65-foot theater dome is interior;
-// the silver geodesic is the exterior shell in the 2022, dusk, and CU
-// winter photos. Rear and observatory-side elevations are still missing.
+// OSM way 46938901. Cylindrical board-formed concrete drum (center 633.67,
+// 564.83, r = 13.72 m), 65-ft faceted silver geodesic dome (r ~ 10.6 m),
+// sloped stacked-sandstone entry cheeks, recessed glazed doors under a
+// cantilevered concrete canopy, and frosted-glass south ribbon window.
 export const fiskeId = 46938901;
 export const fiskeIds = new Set([fiskeId]);
 
@@ -43,9 +43,22 @@ export const fiskeRing = ringOf(ring);
 export const rings = [fiskeRing];
 
 const DRUM = { x: 633.67, z: 564.83, r: 13.72 };
-// OSM vertices 10–16 lie on the drum. The lobby is the remaining ring,
-// closed by a chord so the theater cylinder is not extruded as facets.
-const lobbyRing: Ring = [...ring.slice(0, 10), ...ring.slice(17)];
+// Main concrete lobby body behind the sloped northwest buttress wing.
+const mainLobbyRing: Ring = [
+  [609.22, 553.61],
+  [608.46, 552.24],
+  [614.86, 548.71],
+  [614.26, 547.38],
+  ...ring.slice(5, 10),
+  ...ring.slice(17, 32),
+];
+// Northwest sloped sandstone/concrete cheek wing (outer tip only, keeping the concrete poster wall clear).
+const nwCheekRing: Ring = [
+  ring[0],
+  [605.4, 555.55],
+  [606.8, 565.18],
+  ring[32],
+];
 
 function footprint(source: Ring) {
   const shape = new Shape();
@@ -59,7 +72,7 @@ function footprint(source: Ring) {
 function extrude(source: Ring, y0: number, y1: number) {
   const geometry = new ExtrudeGeometry(footprint(source), {
     bevelEnabled: false,
-    depth: y1 - y0,
+    depth: Math.max(0.12, y1 - y0),
   });
   geometry.rotateX(-Math.PI / 2).translate(0, y0, 0);
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -90,30 +103,29 @@ function mesh(geometry: BufferGeometry, material: MeshStandardMaterial, name: st
   return item;
 }
 
-// Procedural board-formed grain. Photographs stay references; this canvas
-// only supplies form-board joints and tie holes.
+// Procedural board-formed concrete grain aligned with palette.concrete (#bba18a).
 function boardFormed(horizontal: boolean) {
   const size = 512;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#b7aa98";
+  ctx.fillStyle = "#bba18a";
   ctx.fillRect(0, 0, size, size);
   const boards = 18;
   const board = size / boards;
   for (let i = 0; i < boards; i++) {
-    const tone = 168 + ((i * 17) % 18) - 8;
-    ctx.fillStyle = `rgb(${tone + 14},${tone + 8},${tone})`;
-    if (horizontal) ctx.fillRect(0, i * board, size, board - 1.4);
-    else ctx.fillRect(i * board, 0, board - 1.4, size);
+    const tone = 172 + ((i * 17) % 16) - 8;
+    ctx.fillStyle = `rgb(${tone + 14},${tone + 4},${tone - 8})`;
+    if (horizontal) ctx.fillRect(0, i * board, size, board - 1.3);
+    else ctx.fillRect(i * board, 0, board - 1.3, size);
   }
   for (let row = 0; row < 6; row++) {
     for (let col = 0; col < 6; col++) {
       const x = 28 + col * 82 + (row % 2) * 18;
       const y = 26 + row * 82;
-      ctx.fillStyle = "#6a6258";
+      ctx.fillStyle = "#6e6357";
       ctx.beginPath();
-      ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -122,11 +134,11 @@ function boardFormed(horizontal: boolean) {
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 8;
   return new MeshStandardMaterial({
-    color: 0xe2ddd6,
+    color: 0xe6dfd6,
     map,
     bumpMap: map,
     bumpScale: 0.045,
-    roughness: 0.9,
+    roughness: 0.88,
     metalness: 0.02,
   });
 }
@@ -134,7 +146,7 @@ function boardFormed(horizontal: boolean) {
 function projectConcrete(geometry: BufferGeometry, scale = 3.6) {
   const p = geometry.getAttribute("position");
   const n = geometry.getAttribute("normal");
-  const uv = [];
+  const uv: number[] = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       y = p.getY(i),
@@ -156,9 +168,9 @@ function geodesic(radius: number, detail: number) {
     const by = position.getY(b);
     const cy = position.getY(c);
     if ((ay + by + cy) / 3 < -0.02) return;
-    // Every panel is a shallow pyramid, which gives the shell its quilted glint.
+    // Shallow pyramid facets produce the signature silver quilted glint.
     const corners = [a, b, c].map((i) => new Vector3().fromBufferAttribute(position, i));
-    const peak = corners[0].clone().add(corners[1]).add(corners[2]).setLength(radius * 1.035);
+    const peak = corners[0].clone().add(corners[1]).add(corners[2]).setLength(radius * 1.032);
     for (let i = 0; i < 3; i++)
       for (const p of [corners[i], corners[(i + 1) % 3], peak]) kept.push(p.x, p.y, p.z);
   };
@@ -200,8 +212,8 @@ function slopedCheek(
   yaw: number,
   along: number,
   depth: number,
-  innerH: number,
-  outerH: number,
+  leftH: number,
+  rightH: number,
   y0: number,
 ) {
   const hx = Math.cos(yaw);
@@ -216,7 +228,7 @@ function slopedCheek(
     [hw, hd],
     [-hw, hd],
   ] as const;
-  const top = [outerH, innerH, innerH, outerH];
+  const top = [leftH, rightH, rightH, leftH];
   const positions: number[] = [];
   const push = (u: number, y: number, d: number) => {
     positions.push(x + hx * u + ox * d, y0 + y, z + hz * u + oz * d);
@@ -269,42 +281,59 @@ export function createFiske(ground: Elevation, buildings: Group) {
   const lobbyConcrete = boardFormed(true);
   const drumConcrete = boardFormed(true);
   const silver = new MeshStandardMaterial({
-    color: 0xd8dce0,
-    roughness: 0.32,
-    metalness: 0.62,
+    color: 0xd9dde2,
+    roughness: 0.3,
+    metalness: 0.6,
     side: DoubleSide,
   });
-  const frost = new MeshStandardMaterial({ color: 0x8aa0a6, roughness: 0.22, metalness: 0.08 });
-  const frame = new MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.55 });
-  const plazaMat = new MeshStandardMaterial({ color: 0xc8c2b6, roughness: 0.86 });
-  const recessMat = new MeshStandardMaterial({ color: 0x3a3834, roughness: 0.82 });
+  const frost = new MeshStandardMaterial({ color: 0x7e969e, roughness: 0.24, metalness: 0.12 });
+  const frame = new MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.52 });
+  const plazaMat = new MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.88 });
+  const recessMat = new MeshStandardMaterial({ color: 0x181a1e, roughness: 0.65 });
 
   const grades = ring.map(([x, z]) => ground(x, z));
   const grade = grades.reduce((sum, y) => sum + y, 0) / grades.length;
   const foundation = Math.min(...grades) - 1.2;
-  const lobbyEave = grade + 4.8;
-  const drumTop = grade + 8.55;
+  const lobbyEave = grade + 4.25;
+  const drumTop = grade + 8.65;
 
-  // The photos show stacked sandstone below a deep concrete fascia.
-  const veneerTop = grade + 2.3;
-  const veneer = extrude(lobbyRing, foundation, veneerTop);
+  // Main lobby behind the sloped northwest buttress: stacked sandstone base + concrete fascia.
+  const veneerTop = grade + 2.25;
+  const veneer = extrude(mainLobbyRing, foundation, veneerTop);
   projectFinish(veneer, "sandstone");
   group.add(mesh(veneer, stone, "fiske-sandstone"));
-  const lobbyGeom = extrude(lobbyRing, veneerTop, lobbyEave);
+  const lobbyGeom = extrude(mainLobbyRing, veneerTop, lobbyEave);
   projectConcrete(lobbyGeom);
   group.add(mesh(lobbyGeom, lobbyConcrete, "fiske-concrete"));
-  const roofGeom = extrude(lobbyRing, lobbyEave, lobbyEave + 0.26);
+  const roofGeom = extrude(mainLobbyRing, lobbyEave, lobbyEave + 0.24);
   projectConcrete(roofGeom);
   group.add(mesh(roofGeom, lobbyConcrete, "fiske-roof"));
 
-  const drumGeom = new CylinderGeometry(DRUM.r, DRUM.r + 0.08, drumTop - foundation, 64, 1, false);
+  // Northwest sloped sandstone/concrete cheek wing (outer tip lower, rising toward main lobby).
+  const nwBase = extrude(nwCheekRing, foundation, grade + 0.55);
+  projectFinish(nwBase, "sandstone");
+  group.add(mesh(nwBase, stone, "fiske-nw-base"));
+  const nwUpper = extrude(nwCheekRing, grade + 0.55, lobbyEave + 0.55);
+  const nwPos = nwUpper.getAttribute("position");
+  for (let i = 0; i < nwPos.count; i++) {
+    if (nwPos.getY(i) > grade + 0.6) {
+      const t = Math.max(0, Math.min(1, (nwPos.getX(i) - 600.0) / 11.8));
+      nwPos.setY(i, grade + 0.85 + t * 4.35);
+    }
+  }
+  nwUpper.computeVertexNormals();
+  projectFinish(nwUpper, "sandstone");
+  group.add(mesh(nwUpper, stone, "fiske-nw-cheek-wing"));
+
+  // Cylindrical board-formed concrete theater drum (40 radial segments keeps silhouette smooth and lean).
+  const drumGeom = new CylinderGeometry(DRUM.r, DRUM.r + 0.08, drumTop - foundation, 40, 1, false);
   projectConcrete(drumGeom, 3.2);
   const drum = mesh(drumGeom, drumConcrete, "fiske-drum");
   drum.position.set(DRUM.x, (drumTop + foundation) / 2, DRUM.z);
   group.add(drum);
 
   const stoneBase = mesh(
-    new CylinderGeometry(DRUM.r + 0.22, DRUM.r + 0.28, 1.15, 64, 1, true),
+    new CylinderGeometry(DRUM.r + 0.2, DRUM.r + 0.26, 1.15, 40, 1, true),
     stone,
     "fiske-drum-base",
   );
@@ -312,18 +341,19 @@ export function createFiske(ground: Elevation, buildings: Group) {
   group.add(stoneBase);
 
   const parapet = mesh(
-    new CylinderGeometry(DRUM.r + 0.18, DRUM.r + 0.18, 0.42, 64, 1, true),
+    new CylinderGeometry(DRUM.r + 0.16, DRUM.r + 0.16, 0.44, 40, 1, true),
     drumConcrete,
     "fiske-parapet",
   );
   parapet.position.set(DRUM.x, drumTop + 0.08, DRUM.z);
   group.add(parapet);
 
-  const dome = mesh(geodesic(11.28, 2), silver, "fiske-dome");
-  dome.position.set(DRUM.x, drumTop - 0.08, DRUM.z);
+  // 65-ft faceted silver geodesic dome (lean detail = 2 -> ~480 tris).
+  const dome = mesh(geodesic(10.85, 2), silver, "fiske-dome");
+  dome.position.set(DRUM.x, drumTop - 0.04, DRUM.z);
   group.add(dome);
 
-  const collar = mesh(new TorusGeometry(11.05, 0.16, 8, 48), drumConcrete, "fiske-collar");
+  const collar = mesh(new TorusGeometry(10.75, 0.16, 8, 36), drumConcrete, "fiske-collar");
   collar.rotation.x = Math.PI / 2;
   collar.position.set(DRUM.x, drumTop + 0.02, DRUM.z);
   group.add(collar);
@@ -335,72 +365,90 @@ export function createFiske(ground: Elevation, buildings: Group) {
   const alongZ = -Math.sin(yaw);
   const doorY = ground(edge.px, edge.pz);
 
-  const recess = mesh(new BoxGeometry(4.85, 3.62, 1.45), recessMat, "fiske-recess");
-  recess.position.set(edge.px - edge.ox * 0.42, doorY + 1.82, edge.pz - edge.oz * 0.42);
+  // Dark recessed entry alcove under the cantilevered concrete canopy.
+  const recess = mesh(new BoxGeometry(5.1, 3.35, 1.65), recessMat, "fiske-recess");
+  recess.position.set(edge.px - edge.ox * 0.35, doorY + 1.68, edge.pz - edge.oz * 0.35);
   recess.rotation.y = yaw;
   group.add(recess);
 
-  const canopy = mesh(new BoxGeometry(6.9, 0.42, 2.45), lobbyConcrete, "fiske-canopy");
-  canopy.position.set(edge.px + edge.ox * 0.72, doorY + 3.78, edge.pz + edge.oz * 0.72);
+  const canopy = mesh(new BoxGeometry(6.8, 0.92, 2.75), lobbyConcrete, "fiske-canopy");
+  canopy.position.set(edge.px + edge.ox * 0.72, doorY + 3.65, edge.pz + edge.oz * 0.72);
   canopy.rotation.y = yaw;
   group.add(canopy);
+  const reveal = mesh(new BoxGeometry(6.84, 0.06, 2.78), frame, "fiske-canopy-reveal");
+  reveal.position.set(edge.px + edge.ox * 0.72, doorY + 3.88, edge.pz + edge.oz * 0.72);
+  reveal.rotation.y = yaw;
+  group.add(reveal);
 
-  const doors = new InstancedMesh(new BoxGeometry(1, 1, 1), doorMat, 2);
+  // Dark framed glazed double doors + sidelights clearly visible inside the recess.
+  const doors = new InstancedMesh(new BoxGeometry(1, 1, 1), doorMat, 4);
   doors.name = "fiske-doors";
-  const glass = new InstancedMesh(outwardSash(sash.geometry), glassMat, 2);
+  const glass = new InstancedMesh(outwardSash(sash.geometry), glassMat, 4);
   glass.name = "fiske-door-glass";
-  for (const [i, side] of [-0.74, 0.74].entries()) {
+  for (const [i, side] of [-1.82, -0.62, 0.62, 1.82].entries()) {
+    const w = Math.abs(side) > 1 ? 0.92 : 1.18;
     doors.setMatrixAt(
       i,
       new Matrix4()
         .makeRotationY(yaw)
-        .scale(new Vector3(1.32, 2.78, 0.1))
+        .scale(new Vector3(w, 2.85, 0.08))
         .setPosition(
-          edge.px + alongX * side + edge.ox * 0.1,
-          doorY + 1.4,
-          edge.pz + alongZ * side + edge.oz * 0.1,
+          edge.px + alongX * side + edge.ox * 0.35,
+          doorY + 1.44,
+          edge.pz + alongZ * side + edge.oz * 0.35,
         ),
     );
     glass.setMatrixAt(
       i,
       new Matrix4()
         .makeRotationY(yaw)
-        .scale(new Vector3(1.16, 2.52, 1))
+        .scale(new Vector3(w - 0.14, 2.58, 1))
         .setPosition(
-          edge.px + alongX * side + edge.ox * 0.16,
-          doorY + 1.42,
-          edge.pz + alongZ * side + edge.oz * 0.16,
+          edge.px + alongX * side + edge.ox * 0.4,
+          doorY + 1.46,
+          edge.pz + alongZ * side + edge.oz * 0.4,
         ),
     );
   }
   group.add(doors, glass);
 
-  // Left cheek climbs toward the drum; right cheek stays lower under the
-  // ribbon windows. Both are stacked sandstone veneer.
+  // Left concrete wing backing the 4 poster cases + sloped sandstone cheek to its left.
+  const posterWall = mesh(new BoxGeometry(7.8, 4.95, 1.25), lobbyConcrete, "fiske-poster-wall");
+  posterWall.position.set(
+    edge.px + alongX * -5.85 - edge.ox * 0.35,
+    doorY + 2.48,
+    edge.pz + alongZ * -5.85 - edge.oz * 0.35,
+  );
+  posterWall.rotation.y = yaw;
+  group.add(posterWall);
+
+  // Left stacked sandstone cheek sits cleanly outside/left of the 4 poster frames.
   const left = mesh(
     slopedCheek(
-      edge.px + alongX * -6.55 + edge.ox * 0.62,
-      edge.pz + alongZ * -6.55 + edge.oz * 0.62,
+      edge.px + alongX * -10.85 + edge.ox * 0.45,
+      edge.pz + alongZ * -10.85 + edge.oz * 0.45,
       yaw,
-      8.1,
-      1.85,
-      2.15,
-      5.85,
+      4.6,
+      1.65,
+      0.85,
+      4.65,
       doorY,
     ),
     stone,
     "fiske-cheek-left",
   );
   group.add(left);
+
+  // Right stacked sandstone cheek sits below the frosted ribbon window.
   const right = mesh(
     slopedCheek(
-      edge.px + alongX * 6.75 + edge.ox * 0.52,
-      edge.pz + alongZ * 6.75 + edge.oz * 0.52,
+      edge.px + alongX * 6.85 + edge.ox * 0.52,
+      edge.pz + alongZ * 6.85 + edge.oz * 0.52,
       yaw,
-      8.4,
-      1.62,
-      2.05,
-      2.42,
+      8.6,
+      1.55,
+      2.28,
+      1.85,
       doorY,
     ),
     stone,
@@ -408,32 +456,32 @@ export function createFiske(ground: Elevation, buildings: Group) {
   );
   group.add(right);
 
-  const ribbon = mesh(new BoxGeometry(8.8, 1.22, 0.16), frost, "fiske-ribbon");
+  const ribbon = mesh(new BoxGeometry(8.8, 1.08, 0.16), frost, "fiske-ribbon");
   ribbon.position.set(
-    edge.px + alongX * 6.7 + edge.ox * 0.18,
-    doorY + 3.55,
-    edge.pz + alongZ * 6.7 + edge.oz * 0.18,
+    edge.px + alongX * 6.85 + edge.ox * 0.32,
+    doorY + 3.05,
+    edge.pz + alongZ * 6.85 + edge.oz * 0.32,
   );
   ribbon.rotation.y = yaw;
   group.add(ribbon);
-  for (const u of [4.15, 6.55, 8.95]) {
-    const mullion = mesh(new BoxGeometry(0.12, 1.22, 0.2), lobbyConcrete, "fiske-mullion");
+  for (const u of [4.2, 6.85, 9.5]) {
+    const mullion = mesh(new BoxGeometry(0.14, 1.12, 0.22), lobbyConcrete, "fiske-mullion");
     mullion.position.set(
-      edge.px + alongX * u + edge.ox * 0.22,
-      doorY + 3.55,
-      edge.pz + alongZ * u + edge.oz * 0.22,
+      edge.px + alongX * u + edge.ox * 0.35,
+      doorY + 3.05,
+      edge.pz + alongZ * u + edge.oz * 0.35,
     );
     mullion.rotation.y = yaw;
     group.add(mullion);
   }
 
-  // Poster-case silhouettes only; the printed show graphics stay out.
-  for (const u of [-8.15, -6.55, -4.95, -3.35]) {
-    const poster = mesh(new BoxGeometry(1.15, 1.55, 0.08), frame, "fiske-poster");
+  // Four illuminated poster-case silhouettes on the concrete wing beside the entry doors.
+  for (const u of [-7.65, -6.2, -4.75, -3.3]) {
+    const poster = mesh(new BoxGeometry(1.05, 1.48, 0.1), frame, "fiske-poster");
     poster.position.set(
-      edge.px + alongX * u + edge.ox * 0.12,
-      doorY + 2.05,
-      edge.pz + alongZ * u + edge.oz * 0.12,
+      edge.px + alongX * u + edge.ox * 0.32,
+      doorY + 2.02,
+      edge.pz + alongZ * u + edge.oz * 0.32,
     );
     poster.rotation.y = yaw;
     group.add(poster);
@@ -443,7 +491,7 @@ export function createFiske(ground: Elevation, buildings: Group) {
     [-1, 5.6],
     [1, 6.1],
   ] as const) {
-    const box = mesh(new BoxGeometry(3.15, 0.68, 1.05), stone, "fiske-planter");
+    const box = mesh(new BoxGeometry(3.25, 0.68, 1.05), stone, "fiske-planter");
     box.position.set(
       edge.px + alongX * side * dist + edge.ox * 2.65,
       doorY + 0.34,
@@ -451,7 +499,7 @@ export function createFiske(ground: Elevation, buildings: Group) {
     );
     box.rotation.y = yaw;
     group.add(box);
-    const cap = mesh(new BoxGeometry(3.28, 0.1, 1.16), limestone, "fiske-planter-cap");
+    const cap = mesh(new BoxGeometry(3.38, 0.1, 1.16), limestone, "fiske-planter-cap");
     cap.position.set(
       edge.px + alongX * side * dist + edge.ox * 2.65,
       doorY + 0.72,

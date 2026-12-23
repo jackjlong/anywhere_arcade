@@ -684,6 +684,81 @@ function goldPanelMaterial() {
   return new MeshStandardMaterial({ map, roughness: 0.42, metalness: 0.18, side: DoubleSide });
 }
 
+function championsRoofMarkMaterial() {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, size, size);
+  // Large grey interlocking CU monogram (aerial Appendix B #8).
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.strokeStyle = "#696f76";
+  ctx.fillStyle = "#696f76";
+  const drawPath = (pts: [number, number][], lw: number) => {
+    ctx.lineWidth = lw;
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "miter";
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  };
+  // Athletic octagonal "C" on left/upper-left, opening right.
+  drawPath(
+    [
+      [34, -84],
+      [34, -124],
+      [-126, -124],
+      [-156, -94],
+      [-156, 46],
+      [-126, 76],
+      [34, 76],
+      [34, 36],
+    ],
+    40,
+  );
+  // Interlocking athletic "U" on right/lower-right, opening up.
+  ctx.globalCompositeOperation = "destination-out";
+  drawPath(
+    [
+      [-34, -46],
+      [-34, 108],
+      [-6, 136],
+      [120, 136],
+      [148, 108],
+      [148, -46],
+    ],
+    58,
+  );
+  ctx.globalCompositeOperation = "source-over";
+  drawPath(
+    [
+      [-34, -42],
+      [-34, 108],
+      [-6, 136],
+      [120, 136],
+      [148, 108],
+      [148, -42],
+    ],
+    40,
+  );
+  ctx.fillRect(-58, -50, 48, 18);
+  ctx.fillRect(124, -50, 48, 18);
+  ctx.restore();
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  return new MeshStandardMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+}
+
 export function createDalWard(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "dal-ward-champions";
@@ -772,8 +847,8 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     const eave = grade + height - roofH;
     walls.push(extrude(part.ring, y0, eave, "sandstone"));
     if (level) flatRoofs.push(extrude(part.ring, eave, eave + 0.22, "tile"));
-    else if (part.id === 1348572722) roofGeoms.push(pyramidRoof(part.ring, eave, 1.55));
-    else if (part.id === 1348429692) roofGeoms.push(gableRoof(part.ring, eave, 3.4, 90));
+    else if (part.id === 1348572722) roofGeoms.push(pyramidRoof(part.ring, eave + 4.48, 2.15));
+    else if (part.id === 1348429692) roofGeoms.push(gableRoof(part.ring, eave, 3.4, 0));
     else if (part.roof === "skillion" && typeof part.dir === "number")
       roofGeoms.push(skillionRoof(part.ring, eave, Math.min(part.roofH, 1.35), part.dir));
     else roofGeoms.push(gableRoof(part.ring, eave, Math.min(part.roofH, 2.8), part.dir));
@@ -969,6 +1044,11 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   }
   const panelZ = northWall(entryX) - 0.85;
   addBox(group, goldMetal, entryX, dalGrade + 21.5, panelZ, 13.4, 13.8, 1.1);
+  // Dark steel backing ribs on the field side of the north scoreboard panel.
+  addBox(group, fascia, entryX, dalGrade + 21.5, panelZ + 0.56, 13.2, 13.6, 0.14);
+  for (const dx of [-5.2, -2.5, 2.5, 5.2]) {
+    addBox(group, steel, entryX + dx, dalGrade + 21.5, panelZ + 0.68, 0.45, 13.6, 0.24);
+  }
   const goldFace = new Mesh(new PlaneGeometry(13.4, 13.8), gold);
   goldFace.position.set(entryX, dalGrade + 21.5, panelZ - 0.57);
   goldFace.rotation.y = Math.PI;
@@ -1043,44 +1123,44 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     ),
   );
 
-  // Field side after the Touchdown Club work: tan gables, video-board silhouette, loge boxes.
+  // Field side after the Touchdown Club work: proud twin gables, center video board, loge boxes.
+  const clubY = ground(336.4, -168.8);
   const gables = [
-    { x: 324.4, width: 12.2 },
-    { x: 348.6, width: 12.2 },
+    { x: 324.4, width: 12.6 },
+    { x: 348.6, width: 12.6 },
   ];
   for (const gable of gables) {
-    const y = ground(gable.x, -172.3);
-    buffGeoms.push(gableFace(gable.x, -171.55, gable.width, y + 14.35, 4.55, 1.65));
+    const y = clubY;
+    addBox(group, buff, gable.x, y + 13.55, -171.8, gable.width, 1.9, 5.6);
+    buffGeoms.push(gableFace(gable.x, -174.6, gable.width, y + 14.35, 4.95, 5.6));
     roofGeoms.push(
       gableRoof(
         [
-          [gable.x - gable.width / 2 - 0.25, -173.45],
-          [gable.x + gable.width / 2 + 0.25, -173.45],
-          [gable.x + gable.width / 2 + 0.25, -171.25],
-          [gable.x - gable.width / 2 - 0.25, -171.25],
+          [gable.x - gable.width / 2 - 0.35, -174.75],
+          [gable.x + gable.width / 2 + 0.35, -174.75],
+          [gable.x + gable.width / 2 + 0.35, -168.85],
+          [gable.x - gable.width / 2 - 0.35, -168.85],
         ],
         y + 14.35,
-        4.55,
+        4.95,
         0,
       ),
     );
-    addBox(group, buff, gable.x + (gable.x < 336 ? 4.55 : -4.55), y + 18.65, -172.15, 1.2, 5.6, 1.2);
-    addBox(group, limestone, gable.x + (gable.x < 336 ? 4.55 : -4.55), y + 21.55, -172.15, 1.4, 0.22, 1.4);
-    const roundel = new Mesh(new CircleGeometry(0.78, 22), limestone);
-    roundel.position.set(gable.x, y + 16.75, -169.82);
+    addBox(group, buff, gable.x + (gable.x < 336 ? 4.55 : -4.55), y + 18.95, -172.15, 1.25, 5.8, 1.25);
+    addBox(group, limestone, gable.x + (gable.x < 336 ? 4.55 : -4.55), y + 21.95, -172.15, 1.45, 0.24, 1.45);
+    const roundel = new Mesh(new CircleGeometry(0.84, 22), limestone);
+    roundel.position.set(gable.x, y + 16.95, -168.96);
     group.add(roundel);
-    pane(gable.x - 1.45, y + 15.45, -169.88, 0, 1.15, 0.95);
-    pane(gable.x + 1.45, y + 15.45, -169.88, 0, 1.15, 0.95);
-    pane(gable.x - 2.55, y + 12.55, -169.88, 0, 0.85, 1.15);
-    pane(gable.x + 2.55, y + 12.55, -169.88, 0, 0.85, 1.15);
+    pane(gable.x - 1.5, y + 15.5, -169.0, 0, 1.18, 1.05);
+    pane(gable.x + 1.5, y + 15.5, -169.0, 0, 1.18, 1.05);
+    pane(gable.x - 2.6, y + 13.45, -169.0, 0, 0.92, 1.25);
+    pane(gable.x + 2.6, y + 13.45, -169.0, 0, 0.92, 1.25);
   }
-  const boardY = ground(336.5, -172.1);
-  addBox(group, dark, 336.5, boardY + 17.15, -170.55, 10.6, 6.6, 0.42);
-  addBox(group, limestone, 336.5, boardY + 20.55, -170.55, 11.1, 0.26, 0.5);
-  addBox(group, limestone, 336.5, boardY + 13.75, -170.55, 11.1, 0.26, 0.5);
-  addBox(group, buff, 336.5, boardY + 12.35, -171.35, 12.6, 2.2, 1.25);
+  addBox(group, dark, 336.5, clubY + 16.85, -169.25, 10.8, 6.6, 0.46);
+  addBox(group, limestone, 336.5, clubY + 20.25, -169.25, 11.3, 0.28, 0.56);
+  addBox(group, limestone, 336.5, clubY + 13.45, -169.25, 11.3, 0.28, 0.56);
+  addBox(group, buff, 336.5, clubY + 12.15, -170.35, 12.6, 2.4, 2.4);
 
-  const clubY = ground(336.4, -168.8);
   addBox(group, buff, 336.4, clubY + 8.35, -169.72, 47.4, 9.1, 1.55);
   addBox(group, stone, 336.4, clubY + 2.15, -169.15, 47.6, 4.3, 0.42);
   for (let i = 0; i < 13; i++) {
@@ -1099,6 +1179,9 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     const y = clubY + 0.72 + row * 0.34;
     addBox(group, seat, 336.4, y, z, 44.2, 0.26, 1.05);
     addBox(group, iron, 336.4, y + 0.42, z + 0.42, 44.2, 0.06, 0.06);
+  }
+  for (const sideX of [314.1, 358.7]) {
+    addBox(group, limestone, sideX, clubY + 1.35, -165.1, 0.42, 2.4, 6.2);
   }
 
   // Champions Center: limestone arcade, tower crown, field loggia, rooftop rail.
@@ -1127,6 +1210,29 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     addBox(group, limestone, 436.4, arcadeY + 0.12 + step * 0.16, -204.55 - step * 0.38, 7.4, 0.16, 0.42);
   }
 
+  // Continuous limestone ground-floor podium along Stadium Drive and the East drive,
+  // stepped to local grade so ground windows and arches sit cleanly in front of it.
+  for (const [x, w] of [
+    [407.5, 10.5],
+    [417.5, 10.5],
+    [427.5, 10.5],
+    [436.5, 8.5],
+  ]) {
+    const gy = ground(x, -201.3);
+    const topY = champGrade + 5.1;
+    const h = Math.max(2.2, topY - (gy - 0.6));
+    addBox(group, limestone, x, gy - 0.6 + h / 2, -201.18 - (x - 402.54) * 0.0105, w, h, 0.34);
+  }
+  for (const [z, d] of [
+    [-187.5, 14.2],
+    [-173.5, 14.2],
+    [-158.5, 16.2],
+  ]) {
+    const gy = ground(449.0, z);
+    const topY = champGrade + 5.1;
+    const h = Math.max(2.2, topY - (gy - 0.6));
+    addBox(group, limestone, 448.92, gy - 0.6 + h / 2, z, 0.34, h, d);
+  }
   const streetArches: [number, number, number][] = [
     [408.6, -201.22, Math.PI],
     [416.8, -201.26, Math.PI],
@@ -1137,22 +1243,27 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     [449.12, -158.4, Math.PI / 2],
   ];
   for (const [x, z, yaw] of streetArches) {
-    addBox(group, limestone, x, ground(x, z) + 2.55, z, yaw === Math.PI ? 4.4 : 0.55, 5.1, yaw === Math.PI ? 0.55 : 4.4);
-    // Stand the arch in front of its own surround on the north and east faces alike.
     addArch(x + Math.sin(yaw) * 0.28, ground(x, z), z + Math.cos(yaw) * 0.28, yaw, 2.35, 3.85, 0.42);
   }
 
-  // Street photos show two stacks of three tall lights on each tower face.
+  // Street photos show two stacks of three tall lights on each tower face,
+  // with limestone spandrel bands and the #CFB87C/limestone tower crown.
+  const crownMat = limestone.clone();
+  crownMat.color.setHex(0xdccda4);
   for (let floor = 0; floor < 4; floor++) {
     const y = tower.grade + 8.35 + floor * 3.85;
     for (const dx of [-2.15, -1.25, -0.35, 0.55, 1.45, 2.35]) {
       pane(444.82 + dx, y, -203.28, Math.PI, 0.7, 3.05);
       pane(449.38, y, -198.75 + dx, Math.PI / 2, 0.7, 3.05);
     }
+    if (floor < 3) {
+      addBox(group, crownMat, 444.82, y + 1.92, -203.16, 6.2, 0.32, 0.24);
+      addBox(group, crownMat, 449.26, y + 1.92, -198.75, 0.24, 0.32, 6.2);
+    }
   }
-  addBox(group, limestone, 444.82, tower.eave + 2.15, -198.75, 9.55, 4.3, 9.35);
-  addBox(group, limestone, 444.82, tower.eave + 4.4, -198.75, 9.95, 0.28, 9.75);
-  addBox(group, limestone, 444.82, tower.eave + 0.12, -198.75, 9.75, 0.22, 9.55);
+  addBox(group, crownMat, 444.82, tower.eave + 2.15, -198.75, 9.55, 4.3, 9.35);
+  addBox(group, crownMat, 444.82, tower.eave + 4.4, -198.75, 9.95, 0.28, 9.75);
+  addBox(group, crownMat, 444.82, tower.eave + 0.12, -198.75, 9.75, 0.22, 9.55);
   for (const [x, z, yaw] of [
     [444.82, -203.42, Math.PI],
     [449.55, -198.75, Math.PI / 2],
@@ -1316,8 +1427,20 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   group.add(surrounds);
 
   group.add(mesh(roofs, tile, "dal-ward-roofs"));
+  // Large grey CU mark on Champions Center's flat terrace roof (aer1051, Appendix B #8).
+  const flatTerrace = championsMass.find((item) => item.part.id === 1351377183)!;
+  const cuMark = new Mesh(new PlaneGeometry(21, 21), championsRoofMarkMaterial());
+  cuMark.rotation.order = "YXZ";
+  cuMark.rotation.x = -Math.PI / 2;
+  cuMark.rotation.y = -0.68;
+  cuMark.position.set(418.2, flatTerrace.eave + 0.26, -169.5);
+  cuMark.receiveShadow = true;
+  cuMark.name = "champions-roof-cu-mark";
+  group.add(cuMark);
+
   const membrane = mergeGeometries(flatRoofs, false);
-  if (membrane) group.add(mesh(membrane, new MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.96 }), "dal-ward-flat-roofs"));
+  if (membrane)
+    group.add(mesh(membrane, new MeshStandardMaterial({ color: 0xc8c4bc, roughness: 0.92 }), "dal-ward-flat-roofs"));
 
   const windows = new InstancedMesh(outwardSash(sash.geometry), glass, Math.max(1, panes.length));
   windows.name = "dal-ward-windows";

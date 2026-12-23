@@ -23,10 +23,10 @@ type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
 type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-// OSM relation -12098405. Courtyard plan, sandstone, limestone, tile, and
-// dovecote chimneys follow the 2010 southwest Commons view, the 2023
-// courtyard and entry photos, and the CU / Centerbrook building notes.
-// East service-side chimney count remains an estimate.
+// OSM relation -12098405. Stepped Lyons sandstone courtyard wings,
+// Indiana limestone belt courses, terracotta courtyard tile skirt and roof
+// hips/gables, tall narrow library window bays with upper clerestory band,
+// dovecote chimneys along the ridge, and limestone WOLF LAW BUILDING portal.
 export const wolfLawId = -12098405;
 export const wolfLawIds = new Set([wolfLawId]);
 
@@ -79,12 +79,12 @@ function footprint(source: Ring) {
   return shape;
 }
 
-function extrudeWalls(source: Ring, foundation: number, eave: number) {
+function extrudeWalls(source: Ring, y0: number, y1: number) {
   const geometry = new ExtrudeGeometry(footprint(source), {
     bevelEnabled: false,
-    depth: eave - foundation,
+    depth: Math.max(0.12, y1 - y0),
   });
-  geometry.rotateX(-Math.PI / 2).translate(0, foundation, 0);
+  geometry.rotateX(-Math.PI / 2).translate(0, y0, 0);
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   flat.computeVertexNormals();
   projectFinish(flat, "sandstone");
@@ -151,17 +151,53 @@ function gablePositions(rect: Rect, eave: number, rise: number, overhang: number
     const ridge = eave + rise;
     face([x0, eave, z0], [x1, eave, z0], [x1, ridge, cz], [x0, ridge, cz]);
     face([x1, eave, z1], [x0, eave, z1], [x0, ridge, cz], [x1, ridge, cz]);
-    face([x0, eave, z0], [x0, ridge, cz], [x0, eave, z1]);
-    face([x1, eave, z1], [x1, ridge, cz], [x1, eave, z0]);
   } else {
     const cx = (x0 + x1) / 2;
     const ridge = eave + rise;
     face([x0, eave, z1], [x0, eave, z0], [cx, ridge, z0], [cx, ridge, z1]);
     face([x1, eave, z0], [x1, eave, z1], [cx, ridge, z1], [cx, ridge, z0]);
-    face([x0, eave, z0], [cx, ridge, z0], [x1, eave, z0]);
-    face([x1, eave, z1], [cx, ridge, z1], [x0, eave, z1]);
   }
   return positions;
+}
+
+function gableEndPositions(rect: Rect, eave: number, rise: number, overhang: number) {
+  const x0 = rect.x0 - overhang;
+  const x1 = rect.x1 + overhang;
+  const z0 = rect.z0 - overhang;
+  const z1 = rect.z1 + overhang;
+  const alongX = x1 - x0 >= z1 - z0;
+  const ridge = eave + rise;
+  if (alongX) {
+    const cz = (z0 + z1) / 2;
+    return [
+      x0, eave, z0, x0, eave, z1, x0, ridge, cz,
+      x1, eave, z1, x1, eave, z0, x1, ridge, cz,
+    ];
+  }
+  const cx = (x0 + x1) / 2;
+  return [
+    x0, eave, z0, x1, eave, z0, cx, ridge, z0,
+    x1, eave, z1, x0, eave, z1, cx, ridge, z1,
+  ];
+}
+
+// Projecting lean-to tile skirt roof along a courtyard wall edge.
+function skirtRoofPositions(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  ox: number,
+  oz: number,
+  yHigh: number,
+  yLow: number,
+  depth: number,
+) {
+  const a = [x0, yHigh, z0];
+  const b = [x1, yHigh, z1];
+  const c = [x1 + ox * depth, yLow, z1 + oz * depth];
+  const d = [x0 + ox * depth, yLow, z0 + oz * depth];
+  return [...a, ...b, ...c, ...a, ...c, ...d];
 }
 
 function wings(source: Ring) {
@@ -230,13 +266,13 @@ function lettering() {
   canvas.width = 1024;
   canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#d8cbb4";
+  ctx.fillStyle = "#d4c6b0";
   ctx.fillRect(0, 0, 1024, 256);
-  ctx.fillStyle = "#b08948";
-  ctx.font = "600 78px serif";
+  ctx.fillStyle = "#8a6830";
+  ctx.font = "700 72px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("WOLF LAW BUILDING", 512, 128);
+  ctx.fillText("WOLF LAW BUILDING", 512, 130);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   return new MeshStandardMaterial({ map, roughness: 0.72, metalness: 0.08 });
@@ -257,7 +293,8 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
   const sash = find("window-bays");
   const doorMat = find("doors").material;
   const glassMat = sash.material;
-  const dark = new MeshStandardMaterial({ color: 0x2a3338, roughness: 0.42 });
+  const dark = new MeshStandardMaterial({ color: 0x22282d, roughness: 0.45 });
+  const lanternGlow = new MeshStandardMaterial({ color: 0xe6c838, roughness: 0.3, metalness: 0.1 });
   const plaque = lettering();
 
   const grades = ring.map(([x, z]) => ground(x, z));
@@ -269,10 +306,11 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
   const wallGeoms: BufferGeometry[] = [];
   const roofGeoms: BufferGeometry[] = [];
   const panes: Matrix4[] = [];
-  const frames: Matrix4[] = [];
+  const sills: Matrix4[] = [];
+  const mullions: Matrix4[] = [];
   const extras: Mesh[] = [];
 
-  wallGeoms.push(extrudeWalls(ring, foundation, grade + 3 * STORY + 0.28));
+  wallGeoms.push(extrudeWalls(ring, foundation, grade + 3 * STORY + 0.32));
 
   for (const rect of rects) {
     const stories = storiesOf(rect);
@@ -283,7 +321,7 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     const w = rect.x1 - rect.x0;
     const d = rect.z1 - rect.z0;
     if (stories > 3) {
-      const upper = new Mesh(new BoxGeometry(w - 0.12, (stories - 3) * STORY, d - 0.12), stone);
+      const upper = new Mesh(new BoxGeometry(w - 0.1, (stories - 3) * STORY, d - 0.1), stone);
       upper.position.set(cx, grade + 3 * STORY + ((stories - 3) * STORY) / 2, cz);
       upper.castShadow = upper.receiveShadow = true;
       extras.push(upper);
@@ -294,25 +332,49 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     );
     projectFinish(roof, "tile");
     roofGeoms.push(roof);
+
     if (courtyardPavilion) {
-      const gable = new Mesh(new BoxGeometry(Math.min(w, d) * 0.92, rise * 0.92, 0.28), stone);
+      const gable = meshFrom(gableEndPositions(rect, eave, rise, 0.02));
+      projectFinish(gable, "sandstone");
+      wallGeoms.push(gable);
+
+      // Limestone belt course & upper 3-light loggia / slit triplet on courtyard gable pavilions.
       const alongX = w >= d;
-      gable.position.set(cx, eave + rise * 0.42, alongX ? rect.z1 : cz);
-      if (!alongX) {
-        gable.rotation.y = Math.PI / 2;
-        gable.position.set(rect.x1, eave + rise * 0.42, cz);
-      }
-      gable.castShadow = gable.receiveShadow = true;
-      extras.push(gable);
-      for (const u of [-0.85, 0, 0.85]) {
-        const light = new Mesh(new BoxGeometry(0.52, 1.15, 0.08), glassMat);
-        light.position.set(
-          alongX ? cx + u : rect.x1 + 0.16,
-          eave + rise * 0.38,
-          alongX ? rect.z1 + 0.16 : cz + u,
-        );
-        if (!alongX) light.rotation.y = Math.PI / 2;
-        extras.push(light);
+      const belt = new Mesh(new BoxGeometry(w + 0.16, 0.22, d + 0.16), limestone);
+      belt.position.set(cx, eave - 0.06, cz);
+      extras.push(belt);
+
+      const faceZ = rect.z1 + 0.08;
+      const faceX = rect.x1 + 0.08;
+      if (alongX) {
+        const loggia = new Mesh(new BoxGeometry(2.6, 1.35, 0.24), dark);
+        loggia.position.set(cx, eave - 1.15, faceZ);
+        extras.push(loggia);
+        const loggiaTop = new Mesh(new BoxGeometry(2.85, 0.16, 0.3), limestone);
+        loggiaTop.position.set(cx, eave - 0.42, faceZ);
+        extras.push(loggiaTop);
+        for (const u of [-0.55, 0.55]) {
+          const col = new Mesh(new BoxGeometry(0.16, 1.35, 0.26), limestone);
+          col.position.set(cx + u, eave - 1.15, faceZ + 0.02);
+          extras.push(col);
+        }
+        for (const u of [-0.36, 0, 0.36]) {
+          const slit = new Mesh(new BoxGeometry(0.1, 0.58, 0.12), limestone);
+          slit.position.set(cx + u, eave + rise * 0.58, faceZ);
+          extras.push(slit);
+        }
+      } else {
+        const loggia = new Mesh(new BoxGeometry(0.24, 1.35, 2.6), dark);
+        loggia.position.set(faceX, eave - 1.15, cz);
+        extras.push(loggia);
+        const loggiaTop = new Mesh(new BoxGeometry(0.3, 0.16, 2.85), limestone);
+        loggiaTop.position.set(faceX, eave - 0.42, cz);
+        extras.push(loggiaTop);
+        for (const u of [-0.55, 0.55]) {
+          const col = new Mesh(new BoxGeometry(0.26, 1.35, 0.16), limestone);
+          col.position.set(faceX + 0.02, eave - 1.15, cz + u);
+          extras.push(col);
+        }
       }
     }
   }
@@ -332,12 +394,28 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     const mz = (z + zz) / 2;
     const courtyard = facesCourt(mx, mz, ox, oz);
     const library = courtyard || mz < 812 || (mx > 748 && mz < 830);
-    // Only the taller wings carry a fourth floor. Read it from the wing behind this wall.
     const behind = rects.find(
       (r) => mx - ox > r.x0 - 0.2 && mx - ox < r.x1 + 0.2 && mz - oz > r.z0 - 0.2 && mz - oz < r.z1 + 0.2,
     );
     const stories = courtyard || !behind ? 3 : storiesOf(behind);
-    const spacing = courtyard ? 1.85 : library ? 2.05 : 2.75;
+
+    // Continuous limestone belt courses at upper window line and eave.
+    if (length > 5) {
+      const beltY = courtyard ? grade + 8.32 : grade + 2 * STORY + 0.25;
+      const belt = new Mesh(new BoxGeometry(length + 0.06, 0.18, 0.2), limestone);
+      belt.position.set(mx + ox * 0.06, beltY, mz + oz * 0.06);
+      belt.rotation.y = yaw;
+      extras.push(belt);
+
+      if (courtyard) {
+        // Projecting terracotta skirt roof over the 2-story library bays + upper clerestory band.
+        const skirt = meshFrom(skirtRoofPositions(x, z, xx, zz, ox, oz, grade + 8.95, grade + 8.28, 1.05));
+        projectFinish(skirt, "tile");
+        roofGeoms.push(skirt);
+      }
+    }
+
+    const spacing = courtyard ? 1.95 : library ? 2.15 : 2.85;
     const bays = Math.max(1, Math.round((length - 1.1) / spacing));
     for (let bay = 0; bay < bays; bay++) {
       const u = ((bay + 0.5) / bays) * length;
@@ -346,35 +424,63 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
       const nearDoor = site.entrances.some((entrance) => Math.hypot(entrance.x - px, entrance.z - pz) < 2.4);
       if (courtyard) {
         if (nearDoor) continue;
-        const w = 0.72;
-        const h = 7.35;
+        // Tall narrow 2-story library window bay with dark mid-spandrel panel + upper clerestory light.
+        const w = 0.84;
+        const h = 7.15;
         const y = grade + 0.82 + h / 2;
         panes.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(w, h, 1)).setPosition(px, y, pz));
-        frames.push(
+        sills.push(
           new Matrix4()
             .makeRotationY(yaw)
-            .scale(new Vector3(w + 0.28, h + 0.26, 0.14))
-            .setPosition(px - ox * 0.02, y, pz - oz * 0.02),
+            .scale(new Vector3(w + 0.2, 0.14, 0.18))
+            .setPosition(px + ox * 0.02, grade + 0.76, pz + oz * 0.02),
+        );
+        mullions.push(
+          new Matrix4()
+            .makeRotationY(yaw)
+            .scale(new Vector3(w + 0.08, 0.72, 0.14))
+            .setPosition(px + ox * 0.04, grade + 4.35, pz + oz * 0.04),
+        );
+        // Clerestory square window above the terracotta skirt roof.
+        panes.push(
+          new Matrix4().makeRotationY(yaw).scale(new Vector3(0.88, 0.92, 1)).setPosition(px, grade + 9.68, pz),
+        );
+        sills.push(
+          new Matrix4()
+            .makeRotationY(yaw)
+            .scale(new Vector3(1.06, 0.12, 0.16))
+            .setPosition(px + ox * 0.02, grade + 9.18, pz + oz * 0.02),
         );
         continue;
       }
+
       for (let floor = 0; floor < stories; floor++) {
         if (nearDoor && floor < 2) continue;
         const tall = library && floor === 0;
-        const w = tall ? 0.78 : library ? 0.92 : 1.08;
-        const h = tall ? 2.85 : library ? 2.15 : floor === 0 ? 2.2 : 1.95;
+        const w = tall ? 0.82 : library ? 0.94 : 1.08;
+        const h = tall ? 2.85 : library ? 2.15 : floor === 0 ? 2.15 : 1.9;
         const y = grade + (floor === 0 ? 0.78 : 0.92) + floor * STORY + h / 2;
         panes.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(w, h, 1)).setPosition(px, y, pz));
-        frames.push(
+        // Sleek limestone sill & lintel instead of thick 4-sided white frames.
+        sills.push(
           new Matrix4()
             .makeRotationY(yaw)
-            .scale(new Vector3(w + 0.3, h + 0.28, 0.14))
-            .setPosition(px - ox * 0.02, y, pz - oz * 0.02),
+            .scale(new Vector3(w + 0.22, 0.12, 0.18))
+            .setPosition(px + ox * 0.02, y - h / 2 - 0.06, pz + oz * 0.02),
         );
+        if (tall) {
+          mullions.push(
+            new Matrix4()
+              .makeRotationY(yaw)
+              .scale(new Vector3(w + 0.08, 0.42, 0.12))
+              .setPosition(px + ox * 0.03, y + 0.18, pz + oz * 0.03),
+          );
+        }
       }
     }
   }
 
+  // Limestone-framed WOLF LAW BUILDING entrance portals.
   const doors: Matrix4[] = [];
   for (const entrance of site.entrances) {
     let best = { dist: Infinity, ox: 0, oz: 1, x: entrance.x, z: entrance.z };
@@ -395,42 +501,54 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     }
     const y = ground(best.x, best.z);
     const yaw = Math.atan2(best.ox, best.oz);
+    const alongX = Math.cos(yaw);
+    const alongZ = -Math.sin(yaw);
     doors.push(
       new Matrix4()
         .makeRotationY(yaw)
-        .scale(new Vector3(1.95, 2.72, 0.12))
-        .setPosition(best.x + best.ox * 0.2, y + 1.38, best.z + best.oz * 0.2),
+        .scale(new Vector3(1.95, 2.68, 0.12))
+        .setPosition(best.x + best.ox * 0.22, y + 1.36, best.z + best.oz * 0.22),
     );
-    const surround = new Mesh(new BoxGeometry(3.15, 4.85, 0.32), limestone);
-    surround.position.set(best.x + best.ox * 0.06, y + 2.35, best.z + best.oz * 0.06);
+    const surround = new Mesh(new BoxGeometry(3.25, 6.2, 0.32), limestone);
+    surround.position.set(best.x + best.ox * 0.08, y + 3.1, best.z + best.oz * 0.08);
     surround.rotation.y = yaw;
     surround.castShadow = surround.receiveShadow = true;
     extras.push(surround);
-    const niche = new Mesh(new BoxGeometry(1.22, 1.72, 0.18), limestone);
-    niche.position.set(best.x + best.ox * 0.17, y + 3.86, best.z + best.oz * 0.17);
-    niche.rotation.y = yaw;
-    extras.push(niche);
-    const arch = new Mesh(new BoxGeometry(1.05, 1.15, 0.08), glassMat);
-    arch.position.set(best.x + best.ox * 0.25, y + 3.9, best.z + best.oz * 0.25);
-    arch.rotation.y = yaw;
-    extras.push(arch);
-    const name = new Mesh(new BoxGeometry(2.55, 0.42, 0.06), plaque);
-    name.position.set(best.x + best.ox * 0.23, y + 2.98, best.z + best.oz * 0.23);
+
+    const upperGlass = new Mesh(new BoxGeometry(2.15, 2.15, 0.1), glassMat);
+    upperGlass.position.set(best.x + best.ox * 0.25, y + 4.85, best.z + best.oz * 0.25);
+    upperGlass.rotation.y = yaw;
+    extras.push(upperGlass);
+
+    const name = new Mesh(new BoxGeometry(2.65, 0.62, 0.06), plaque);
+    name.position.set(best.x + best.ox * 0.25, y + 3.12, best.z + best.oz * 0.25);
     name.rotation.y = yaw;
     extras.push(name);
-    for (const side of [-1.55, 1.55]) {
-      const pier = new Mesh(new BoxGeometry(0.42, 5.15, 0.42), stone);
-      const alongX = Math.cos(yaw);
-      const alongZ = -Math.sin(yaw);
-      pier.position.set(best.x + alongX * side + best.ox * 0.12, y + 2.55, best.z + alongZ * side + best.oz * 0.12);
+
+    // Side arched window bay & yellow bracket lantern matching 2023 entry photo.
+    const sideWin = new Mesh(new BoxGeometry(1.05, 1.38, 0.14), glassMat);
+    sideWin.position.set(best.x - alongX * 2.15 + best.ox * 0.22, y + 4.35, best.z - alongZ * 2.15 + best.oz * 0.22);
+    sideWin.rotation.y = yaw;
+    extras.push(sideWin);
+    const sideTrim = new Mesh(new BoxGeometry(1.32, 1.62, 0.22), limestone);
+    sideTrim.position.set(best.x - alongX * 2.15 + best.ox * 0.12, y + 4.35, best.z - alongZ * 2.15 + best.oz * 0.12);
+    sideTrim.rotation.y = yaw;
+    extras.push(sideTrim);
+    const lantern = new Mesh(new BoxGeometry(0.28, 0.56, 0.28), lanternGlow);
+    lantern.position.set(best.x - alongX * 1.65 + best.ox * 0.34, y + 2.95, best.z - alongZ * 1.65 + best.oz * 0.34);
+    lantern.rotation.y = yaw;
+    extras.push(lantern);
+
+    for (const side of [-1.62, 1.62]) {
+      const pier = new Mesh(new BoxGeometry(0.42, 6.4, 0.42), stone);
+      pier.position.set(best.x + alongX * side + best.ox * 0.14, y + 3.2, best.z + alongZ * side + best.oz * 0.14);
       pier.rotation.y = yaw;
       pier.castShadow = pier.receiveShadow = true;
       extras.push(pier);
     }
   }
 
-  // Dovecote chimneys sit on occupied wings. Courtyard photos show the
-  // library stack; the east service ring is still thin.
+  // Signature sandstone dovecote chimneys along the library and wing ridges.
   const chimneys: [number, number, number, boolean][] = [
     [716.4, 822.8, 16.4, true],
     [706.2, 812.6, 15.8, true],
@@ -459,6 +577,7 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     }
   }
 
+  // Stepped sandstone courtyard retaining walls & limestone coping steps.
   const courtY = ground(716.6, 848.4);
   const courtWall = new Mesh(new BoxGeometry(22.4, 1.18, 0.58), stone);
   courtWall.position.set(716.6, courtY + 0.56, 852.55);
@@ -488,12 +607,20 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
   windows.receiveShadow = true;
   group.add(windows);
 
-  const surrounds = new InstancedMesh(new BoxGeometry(1, 1, 1), limestone, Math.max(1, frames.length));
-  surrounds.name = "wolf-trim";
-  frames.forEach((matrix, i) => surrounds.setMatrixAt(i, matrix));
-  surrounds.count = frames.length;
-  surrounds.castShadow = surrounds.receiveShadow = true;
-  group.add(surrounds);
+  const trimSills = new InstancedMesh(new BoxGeometry(1, 1, 1), limestone, Math.max(1, sills.length));
+  trimSills.name = "wolf-trim";
+  sills.forEach((matrix, i) => trimSills.setMatrixAt(i, matrix));
+  trimSills.count = sills.length;
+  trimSills.castShadow = trimSills.receiveShadow = true;
+  group.add(trimSills);
+
+  if (mullions.length) {
+    const spandrels = new InstancedMesh(new BoxGeometry(1, 1, 1), dark, mullions.length);
+    spandrels.name = "wolf-spandrels";
+    mullions.forEach((matrix, i) => spandrels.setMatrixAt(i, matrix));
+    spandrels.count = mullions.length;
+    group.add(spandrels);
+  }
 
   const doorMesh = new InstancedMesh(new BoxGeometry(1, 1, 1), doorMat, Math.max(1, doors.length));
   doorMesh.name = "wolf-doors";

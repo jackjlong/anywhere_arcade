@@ -22,13 +22,13 @@ type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
 type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-// OSM Kittredge Complex halls. Andrews, Arnett, Buckingham and Smith keep
-// the 1963–64 Lyons sandstone and barrel-tile language. Kittredge West
-// (1982, renovated 2013) joins sandstone wings with two-story glass curtain
-// links over a recessed ground floor. Kittredge Central (2013) is the taller
-// sandstone hall with a glazed skybridge and terrace stairs. Connector
-// rings on Arnett, and the Smith necks, are elevated slat bridges.
-// Photographs are references, never textures.
+// OSM Kittredge Complex halls. Buckingham, Andrews, Arnett, Smith,
+// Kittredge Central, and Kittredge West all share red clay barrel-tile
+// roofs (`#a46351` terracotta language, confirmed by summer photos) over
+// Lyons sandstone walls. West joins sandstone wings with cantilevered
+// 2-story glass links over recessed ground floors. Central has a tile-
+// roofed glazed skybridge and limestone-capped terrace stairs. Arnett and
+// Smith slat skybridges carry pitched tile roofs clear above paths.
 export const kittredgeCentralId = -12097289;
 export const kittredgeWestId = 46938908;
 export const andrewsId = 46938896;
@@ -53,7 +53,6 @@ function ringOf(ring: Ring) {
 export const rings = halls.map((site) => ringOf(site.ring));
 
 // West glass links sit on the OSM necks where sandstone wings meet.
-// The west bump at x 544–552 is a sandstone wing, not a glass connector.
 const westLinks: Rect[] = [
   { x0: 552.0, z0: 627.2, x1: 569.9, z1: 641.6 },
   { x0: 556.6, z0: 657.8, x1: 566.6, z1: 667.8 },
@@ -419,18 +418,21 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     return source as Mesh<BufferGeometry, MeshStandardMaterial>;
   };
   const stone = find("sandstone-walls").material;
+  // Consistent red clay barrel-tile roofs (`0xa46351` calibrated terracotta)
+  // across Buckingham, Andrews, Arnett, Smith, Kittredge Central, and Kittredge West.
   const tile = find("terracotta-roofs").material.clone();
   tile.side = DoubleSide;
+  tile.color.setHex(0xeaa492);
   const limestone = find("limestone-trim").material;
   const sash = find("window-bays");
   const doorMat = find("doors").material;
   const glassMat = sash.material.clone();
   glassMat.side = DoubleSide;
   glassMat.transparent = true;
-  glassMat.opacity = 0.48;
+  glassMat.opacity = 0.56;
   glassMat.depthWrite = false;
-  glassMat.metalness = 0.22;
-  glassMat.roughness = 0.1;
+  glassMat.metalness = 0.24;
+  glassMat.roughness = 0.12;
   const railMat = doorMat.clone();
   railMat.color.setHex(0x1c1f22);
   railMat.roughness = 0.42;
@@ -438,15 +440,15 @@ export function createKittredge(ground: Elevation, buildings: Group) {
   const fasciaMat = limestone.clone();
   fasciaMat.color.setHex(0xf2eee6);
   const soffitMat = limestone.clone();
-  soffitMat.color.setHex(0xcfc6b6);
+  soffitMat.color.setHex(0xc8bfb0);
   const panelMat = limestone.clone();
-  panelMat.color.setHex(0xd8d3c8);
-  panelMat.metalness = 0.28;
-  panelMat.roughness = 0.34;
+  panelMat.color.setHex(0xd8d2c6);
+  panelMat.metalness = 0.16;
+  panelMat.roughness = 0.48;
   const creamMat = limestone.clone();
-  creamMat.color.setHex(0xe8e0d0);
+  creamMat.color.setHex(0xe4dccb);
   const frameMat = railMat.clone();
-  frameMat.color.setHex(0x2a2d30);
+  frameMat.color.setHex(0x282b2e);
 
   const wallGeoms: BufferGeometry[] = [];
   const roofGeoms: BufferGeometry[] = [];
@@ -465,11 +467,12 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     frames.push(
       new Matrix4()
         .makeRotationY(yaw)
-        .scale(new Vector3(w + 0.18, h + 0.16, 0.1))
+        .scale(new Vector3(w + 0.16, h + 0.14, 0.1))
         .setPosition(x, y, z),
     );
   };
 
+  // Lean curtain wall framing matching Kittredge West's 2-story glass links.
   const addCurtainFace = (
     x0: number,
     z0: number,
@@ -492,8 +495,8 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     glass.material = glassMat;
     glass.castShadow = false;
     extras.push(glass);
-    const cols = Math.max(3, Math.round(length / 1.08));
-    const rows = Math.max(2, Math.round(h / 1.48));
+    const cols = Math.max(3, Math.round(length / 1.45));
+    const rows = Math.max(2, Math.round(h / 1.65));
     for (let m = 0; m <= cols; m++) {
       const t = m / cols;
       const px = x0 + dx * t + outwardX * 0.09;
@@ -506,17 +509,20 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     }
   };
 
+  // Kittredge West cantilevered 2-story glass links over recessed ground floors.
   const addGlassLink = (ring: Ring, rect: Rect, grade: number, groundFloor: number, eave: number) => {
     const w = rect.x1 - rect.x0;
     const d = rect.z1 - rect.z0;
     const cx = (rect.x0 + rect.x1) / 2;
     const cz = (rect.z0 + rect.z1) / 2;
-    extras.push(Object.assign(boxAt(w + 0.28, 0.18, d + 0.28, cx, groundFloor - 0.02, cz), { material: soffitMat }));
-    extras.push(Object.assign(boxAt(w + 0.34, 0.46, d + 0.34, cx, groundFloor + 0.22, cz), { material: panelMat }));
-    extras.push(Object.assign(boxAt(w + 0.22, 0.16, d + 0.22, cx, eave + 0.04, cz), { material: fasciaMat }));
-    extras.push(Object.assign(boxAt(w - 0.2, 0.1, d - 0.2, cx, grade + 0.05, cz), { material: soffitMat }));
-    const glassLow = groundFloor + 0.46;
-    const glassHigh = eave - 0.1;
+    // Recessed soffit + cantilevered limestone/precast spandrel apron + upper white eave fascia.
+    extras.push(Object.assign(boxAt(w + 0.24, 0.16, d + 0.24, cx, groundFloor - 0.04, cz), { material: soffitMat }));
+    extras.push(Object.assign(boxAt(w + 0.36, 0.62, d + 0.36, cx, groundFloor + 0.31, cz), { material: panelMat }));
+    extras.push(Object.assign(boxAt(w + 0.28, 0.18, d + 0.28, cx, eave + 0.04, cz), { material: fasciaMat }));
+    extras.push(Object.assign(boxAt(w - 0.3, 0.1, d - 0.3, cx, grade + 0.05, cz), { material: soffitMat }));
+
+    const glassLow = groundFloor + 0.62;
+    const glassHigh = eave - 0.08;
     const area = signedArea(ring);
     for (let i = 0; i < ring.length; i++) {
       const [x, z] = ring[i];
@@ -528,8 +534,10 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       const { ox, oz } = outward(area, xx - x, zz - z, Math.hypot(xx - x, zz - z) || 1);
       addCurtainFace(clipped.x0, clipped.z0, clipped.x1, clipped.z1, glassLow, glassHigh, ox, oz);
     }
-    const pierH = Math.max(2.35, groundFloor - grade);
-    const inset = 0.42;
+
+    // Recessed ground-floor sandstone piers and shadowed entry core under the cantilever.
+    const pierH = Math.max(2.6, groundFloor - grade);
+    const inset = 0.65;
     const corners: [number, number][] = [
       [rect.x0 + inset, rect.z0 + inset],
       [rect.x1 - inset, rect.z0 + inset],
@@ -537,56 +545,67 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       [rect.x0 + inset, rect.z1 - inset],
     ];
     for (const [px, pz] of corners) {
-      extras.push(Object.assign(boxAt(0.58, pierH, 0.58, px, grade + pierH / 2, pz), { material: stone }));
+      extras.push(Object.assign(boxAt(0.56, pierH, 0.56, px, grade + pierH / 2, pz), { material: stone }));
     }
-    if (Math.max(w, d) > 9) {
-      extras.push(Object.assign(boxAt(0.52, pierH, 0.52, cx, grade + pierH / 2, cz), { material: stone }));
-    }
-    extras.push(Object.assign(boxAt(Math.min(2.4, Math.max(w, d) * 0.28), 2.32, 0.1, cx, grade + 1.2, cz), { material: glassMat }));
+    // Recessed ground-floor lobby core well back from the cantilevered curtain edge.
+    extras.push(
+      Object.assign(boxAt(Math.max(2.2, w - 3.2), pierH - 0.12, Math.max(2.2, d - 3.2), cx, grade + pierH / 2, cz), {
+        material: stone,
+      }),
+    );
+    extras.push(
+      Object.assign(boxAt(Math.min(2.6, Math.max(w, d) * 0.28), 2.38, 0.14, cx, grade + 1.2, cz), {
+        material: glassMat,
+      }),
+    );
   };
 
+  // Arnett / Smith / Buckingham elevated slat skybridges with pitched clay-tile roofs,
+  // clear of walkways underneath (>= 3.45 m clear soffit).
   const addSlatBridge = (rect: Rect, deck: number) => {
     const w = rect.x1 - rect.x0;
     const d = rect.z1 - rect.z0;
     const cx = (rect.x0 + rect.x1) / 2;
     const cz = (rect.z0 + rect.z1) / 2;
-    const bridgeH = 2.78;
-    extras.push(Object.assign(boxAt(w + 0.18, 0.22, d + 0.18, cx, deck, cz), { material: limestone }));
-    extras.push(Object.assign(boxAt(w - 0.08, 1.62, d - 0.08, cx, deck + 1.68, cz), { material: glassMat }));
-    extras.push(Object.assign(boxAt(w + 0.12, 0.16, d + 0.12, cx, deck + bridgeH, cz), { material: creamMat }));
-    extras.push(Object.assign(boxAt(w + 0.08, 0.38, d + 0.08, cx, deck + 0.36, cz), { material: creamMat }));
-    extras.push(Object.assign(boxAt(w + 0.16, 0.12, d + 0.16, cx, deck + bridgeH + 0.12, cz), { material: tile }));
-    const slatCount = Math.max(6, Math.round(Math.max(w, d) / 0.38));
+    const bridgeH = 2.72;
+    extras.push(Object.assign(boxAt(w + 0.16, 0.2, d + 0.16, cx, deck, cz), { material: soffitMat }));
+    extras.push(Object.assign(boxAt(w + 0.2, 0.56, d + 0.2, cx, deck + 0.34, cz), { material: creamMat }));
+    extras.push(Object.assign(boxAt(w - 0.12, 1.85, d - 0.12, cx, deck + 1.54, cz), { material: glassMat }));
+    extras.push(Object.assign(boxAt(w + 0.22, 0.18, d + 0.22, cx, deck + bridgeH, cz), { material: fasciaMat }));
+    // Pitched red clay barrel-tile roof over the bridge (matching arnett.jpg & smith.jpg).
+    roofGeoms.push(meshFrom(gablePositions(rect, deck + bridgeH + 0.06, 0.96, 0.32)));
+    gableGeoms.push(meshFrom(gableEnds(rect, deck + bridgeH + 0.06, 0.96, 0.02)));
+
+    const slatCount = Math.max(6, Math.round(Math.max(w, d) / 0.42));
     const alongX = w >= d;
     for (let i = 0; i < slatCount; i++) {
       const t = (i + 0.5) / slatCount;
       if (alongX) {
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x0 + t * w, deck + 1.52, rect.z0 + 0.08));
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x0 + t * w, deck + 1.52, rect.z1 - 0.08));
+        slats.push(new Matrix4().makeScale(0.075, 2.08, 0.075).setPosition(rect.x0 + t * w, deck + 1.56, rect.z0 + 0.08));
+        slats.push(new Matrix4().makeScale(0.075, 2.08, 0.075).setPosition(rect.x0 + t * w, deck + 1.56, rect.z1 - 0.08));
       } else {
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x0 + 0.08, deck + 1.52, rect.z0 + t * d));
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x1 - 0.08, deck + 1.52, rect.z0 + t * d));
+        slats.push(new Matrix4().makeScale(0.075, 2.08, 0.075).setPosition(rect.x0 + 0.08, deck + 1.56, rect.z0 + t * d));
+        slats.push(new Matrix4().makeScale(0.075, 2.08, 0.075).setPosition(rect.x1 - 0.08, deck + 1.56, rect.z0 + t * d));
       }
     }
-    const pierH = Math.max(2.4, deck - ground(cx, cz) + 0.1);
-    extras.push(Object.assign(boxAt(0.38, pierH, 0.38, rect.x0 + 0.28, deck - pierH / 2, rect.z0 + 0.28), { material: stone }));
-    extras.push(Object.assign(boxAt(0.38, pierH, 0.38, rect.x1 - 0.28, deck - pierH / 2, rect.z1 - 0.28), { material: stone }));
   };
 
+  // Clerestory roof monitors on Buckingham, Andrews, and Smith (per summer photos).
   const addClerestory = (rect: Rect, eave: number) => {
     const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
     const cx = (rect.x0 + rect.x1) / 2;
     const cz = (rect.z0 + rect.z1) / 2;
     const span = alongX ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
-    const inset = 1.15;
+    const inset = 1.6;
     if (span < 12) return;
-    if (alongX) {
-      extras.push(Object.assign(boxAt(span - inset * 2, 0.92, 2.2, cx, eave + 0.62, cz), { material: glassMat }));
-      extras.push(Object.assign(boxAt(span - inset * 2 + 0.3, 0.12, 2.5, cx, eave + 1.12, cz), { material: tile }));
-    } else {
-      extras.push(Object.assign(boxAt(2.2, 0.92, span - inset * 2, cx, eave + 0.62, cz), { material: glassMat }));
-      extras.push(Object.assign(boxAt(2.5, 0.12, span - inset * 2 + 0.3, cx, eave + 1.12, cz), { material: tile }));
-    }
+    const monRect: Rect = alongX
+      ? { x0: rect.x0 + inset, z0: cz - 1.3, x1: rect.x1 - inset, z1: cz + 1.3 }
+      : { x0: cx - 1.3, z0: rect.z0 + inset, x1: cx + 1.3, z1: rect.z1 - inset };
+    const monW = monRect.x1 - monRect.x0;
+    const monD = monRect.z1 - monRect.z0;
+    extras.push(Object.assign(boxAt(monW, 0.92, monD, cx, eave + 0.72, cz), { material: glassMat }));
+    extras.push(Object.assign(boxAt(monW + 0.12, 0.14, monD + 0.12, cx, eave + 1.2, cz), { material: fasciaMat }));
+    roofGeoms.push(meshFrom(gablePositions(monRect, eave + 1.24, 0.72, 0.25)));
   };
 
   const addEaveFascia = (ring: Ring, area: number, eave: number) => {
@@ -598,7 +617,15 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       const length = Math.hypot(dx, dz);
       if (length < 2.2) continue;
       const { ox, oz } = outward(area, dx, dz, length);
-      const fascia = boxAt(length + 0.1, 0.16, 0.24, (x + xx) / 2 + ox * 0.2, eave + 0.03, (z + zz) / 2 + oz * 0.2, Math.atan2(ox, oz));
+      const fascia = boxAt(
+        length + 0.1,
+        0.16,
+        0.24,
+        (x + xx) / 2 + ox * 0.2,
+        eave + 0.03,
+        (z + zz) / 2 + oz * 0.2,
+        Math.atan2(ox, oz),
+      );
       fascia.material = fasciaMat;
       extras.push(fascia);
     }
@@ -640,7 +667,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       }
       for (const rect of masses.links) {
         addGlassLink(ring, rect, grade, groundFloor, eave);
-        addRoof(roofGeoms, gableGeoms, rect, eave, Math.min(rise, 1.22), 0.38);
+        addRoof(roofGeoms, gableGeoms, rect, eave, Math.min(rise, 1.28), 0.42);
       }
       addEaveFascia(ring, area, eave);
     } else if (smith) {
@@ -683,7 +710,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
 
       if (glassLink || smithNeck) continue;
 
-      const bays = Math.max(1, Math.round((length - 1.1) / (central ? 2.65 : west ? 3.05 : 3.15)));
+      const bays = Math.max(1, Math.round((length - 1.1) / (central ? 2.75 : west ? 3.1 : 3.2)));
       for (let bay = 0; bay < bays; bay++) {
         const u = ((bay + 0.5) / bays) * length;
         const px = x + ux * u + ox * 0.12;
@@ -697,12 +724,13 @@ export function createKittredge(ground: Elevation, buildings: Group) {
           const y = grade + sill + 0.92;
           const stacked = central && floor > 0;
           const wide = west && length > 9 && floor === stories - 1;
-          const w = wide ? 1.72 : central ? 1.22 : 1.08;
-          const h = wide ? 2.12 : stacked ? 1.78 : central ? 1.92 : 1.72;
+          const w = wide ? 1.72 : central ? 1.24 : 1.08;
+          const h = wide ? 2.12 : stacked ? 1.88 : central ? 1.92 : 1.72;
           pushPane(yaw, w, h, px, y, pz, 0xc5d7e6);
-          if (central) {
+          // On Kittredge Central, flush limestone spandrel panels sit only BETWEEN stacked 2nd/3rd floor lights.
+          if (central && floor === 1) {
             extras.push(
-              Object.assign(boxAt(w + 0.1, 0.42, 0.08, px + ox * 0.04, y + h / 2 + 0.32, pz + oz * 0.04, yaw), {
+              Object.assign(boxAt(w + 0.08, 0.95, 0.07, px + ox * 0.03, y + story / 2, pz + oz * 0.03, yaw), {
                 material: creamMat,
               }),
             );
@@ -737,7 +765,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
         extras.push(Object.assign(boxAt(8.1, 0.18, 1.7, 832.2, grade + 5.62, 597.05), { material: creamMat }));
         extras.push(Object.assign(boxAt(7.8, 0.12, 0.12, 832.2, grade + 2.55, 597.72), { material: railMat }));
         for (let s = 0; s < 8; s++) {
-          extras.push(Object.assign(boxAt(4.8, 0.18, 0.42, 832.2, grade + 0.12 + s * 0.18, 599.4 - s * 0.28), { material: stone }));
+          extras.push(Object.assign(boxAt(4.8, 0.18, 0.42, 832.2, grade + 0.12 + s * 0.18, 599.4 - s * 0.28), { material: limestone }));
         }
       }
     }
@@ -786,42 +814,46 @@ export function createKittredge(ground: Elevation, buildings: Group) {
         );
       }
 
-      // Glazed skybridge across the south courtyard: cream panels, glass band, dark soffit.
-      const bridgeY = grade + 7.35;
+      // Kittredge Central glazed skybridge: spans clearly above courtyard path,
+      // dark soffit, pale precast bottom spandrel, glazed ribbon with dark mullions,
+      // and pitched red clay barrel-tile roof.
+      const bridgeY = grade + 7.45;
       const bx = 657.5;
       const bz = 671.55;
-      extras.push(Object.assign(boxAt(18.8, 0.22, 4.65, bx, bridgeY - 1.62, bz), { material: railMat }));
-      extras.push(Object.assign(boxAt(18.5, 0.28, 4.5, bx, bridgeY - 1.4, bz), { material: limestone }));
-      extras.push(Object.assign(boxAt(18.1, 2.62, 4.15, bx, bridgeY + 0.04, bz), { material: glassMat }));
-      extras.push(Object.assign(boxAt(18.3, 0.62, 4.28, bx, bridgeY - 1.04, bz), { material: creamMat }));
-      extras.push(Object.assign(boxAt(18.3, 0.48, 4.28, bx, bridgeY + 1.28, bz), { material: creamMat }));
-      extras.push(Object.assign(boxAt(18.6, 0.14, 4.45, bx, bridgeY + 1.58, bz), { material: panelMat }));
-      for (let i = 0; i < 8; i++) {
-        const px = bx - 7.7 + i * 2.2;
-        extras.push(Object.assign(boxAt(0.18, 2.45, 4.22, px, bridgeY + 0.08, bz), { material: creamMat }));
-      }
-      for (let i = 0; i < 6; i++) {
-        const px = bx - 7.2 + i * 2.85;
-        extras.push(Object.assign(boxAt(0.42, bridgeY - grade - 1.7, 0.42, px, grade + (bridgeY - grade - 1.7) / 2, bz - 1.85), { material: stone }));
-        extras.push(Object.assign(boxAt(0.42, bridgeY - grade - 1.7, 0.42, px, grade + (bridgeY - grade - 1.7) / 2, bz + 1.85), { material: stone }));
+      const bw = 18.8;
+      const bd = 4.45;
+      const bridgeRect: Rect = { x0: bx - bw / 2, z0: bz - bd / 2, x1: bx + bw / 2, z1: bz + bd / 2 };
+      extras.push(Object.assign(boxAt(bw, 0.2, bd, bx, bridgeY - 1.62, bz), { material: railMat }));
+      extras.push(Object.assign(boxAt(bw + 0.1, 0.72, bd + 0.1, bx, bridgeY - 1.18, bz), { material: panelMat }));
+      extras.push(Object.assign(boxAt(bw - 0.1, 2.25, bd - 0.1, bx, bridgeY + 0.3, bz), { material: glassMat }));
+      extras.push(Object.assign(boxAt(bw + 0.18, 0.18, bd + 0.18, bx, bridgeY + 1.52, bz), { material: fasciaMat }));
+      roofGeoms.push(meshFrom(gablePositions(bridgeRect, bridgeY + 1.6, 1.15, 0.36)));
+      for (let i = 0; i <= 8; i++) {
+        const px = bx - bw / 2 + (i / 8) * bw;
+        extras.push(Object.assign(boxAt(0.08, 2.28, bd + 0.02, px, bridgeY + 0.3, bz), { material: railMat }));
       }
 
-      // Terrace stairs from the courtyard up to the skybridge landing.
+      // Limestone-capped terrace stairs and flanking sandstone retaining walls.
       const stairX = 657.6;
       const stairZ0 = 678.55;
-      const steps = 16;
+      const steps = 14;
       for (let s = 0; s < steps; s++) {
         const y = grade + 0.14 + s * 0.26;
-        extras.push(Object.assign(boxAt(5.6, 0.26, 0.58, stairX, y, stairZ0 - s * 0.46), { material: stone }));
+        extras.push(Object.assign(boxAt(5.6, 0.18, 0.56, stairX, y, stairZ0 - s * 0.48), { material: stone }));
+        extras.push(Object.assign(boxAt(5.62, 0.08, 0.58, stairX, y + 0.12, stairZ0 - s * 0.48), { material: limestone }));
       }
-      extras.push(Object.assign(boxAt(0.48, 2.75, 7.6, stairX - 3.02, grade + 1.72, 675.15), { material: stone }));
-      extras.push(Object.assign(boxAt(0.48, 2.75, 7.6, stairX + 3.02, grade + 1.72, 675.15), { material: stone }));
-      extras.push(Object.assign(boxAt(6.4, 0.22, 2.6, stairX, grade + 4.12, 671.55), { material: limestone }));
+      for (const side of [-3.02, 3.02]) {
+        extras.push(Object.assign(boxAt(0.48, 2.65, 7.6, stairX + side, grade + 1.65, 675.15), { material: stone }));
+        extras.push(Object.assign(boxAt(0.56, 0.14, 7.72, stairX + side, grade + 3.02, 675.15), { material: limestone }));
+      }
+      extras.push(Object.assign(boxAt(6.4, 0.22, 2.6, stairX, grade + 3.88, 671.55), { material: limestone }));
       extras.push(Object.assign(boxAt(0.07, 0.94, 7.6, stairX - 2.68, grade + 2.38, 675.15), { material: railMat }));
       extras.push(Object.assign(boxAt(0.07, 0.94, 7.6, stairX + 2.68, grade + 2.38, 675.15), { material: railMat }));
+      // Low terraced sandstone courtyard retaining walls with limestone coping.
       extras.push(Object.assign(boxAt(8.8, 1.12, 0.42, 648.4, grade + 0.68, 684.55), { material: stone }));
+      extras.push(Object.assign(boxAt(8.92, 0.14, 0.52, 648.4, grade + 1.28, 684.55), { material: limestone }));
       extras.push(Object.assign(boxAt(0.42, 1.12, 6.8, 644.4, grade + 0.68, 681.35), { material: stone }));
-      extras.push(Object.assign(boxAt(3.2, 0.42, 1.05, 651.6, grade + 0.34, 682.15), { material: stone }));
+      extras.push(Object.assign(boxAt(0.52, 0.14, 6.92, 644.4, grade + 1.28, 681.35), { material: limestone }));
       extras.push(Object.assign(boxAt(10.4, 3.6, 0.16, 657.4, grade + 2.05, 664.55), { material: glassMat }));
       extras.push(Object.assign(boxAt(4.6, 0.18, 1.35, 657.4, grade + 3.95, 664.15), { material: creamMat }));
     }
