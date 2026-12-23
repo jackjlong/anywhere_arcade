@@ -15,6 +15,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "three";
+import { palette, settle } from "./look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import data from "../data/processed/boulder/main-campus/core/folsom.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
@@ -47,13 +48,23 @@ export const folsomRings = [
 ];
 
 // Street-facing Daktronics cladding: corrugated metal, COLORADO BUFFALOES,
-// CU buffalo mark and the two dark outward screens. Original canvas drawing.
+// official CU buffalo mark (logo-main.svg) and the two dark outward screens.
+const LOGO_BUFFALO_D =
+  "M58.3349 17.321L58.3005 16.9774C57.9912 14.0905 55.2281 10.8463 54.7676 10.4751L54.6851 10.4064C54.149 9.94584 52.7193 8.7155 49.8806 7.82195C48.5265 7.38892 46.8494 7.31332 46.0864 7.33394C46.0796 7.33394 46.0727 7.32706 46.0589 7.32019C45.9352 7.15523 45.6603 6.79093 45.5091 6.54349C44.7736 5.32002 43.5433 4.06218 41.8386 2.81121L41.7974 2.77684L41.7287 2.72186C41.1788 2.30258 39.5154 1.03099 36.1268 0.357391C31.5422 -0.549904 28.5798 0.474239 26.9851 1.03099L26.5246 1.1822C21.617 2.7356 19.2869 5.7393 18.7508 6.50912C18.5652 6.69471 17.2317 8.96982 16.6062 9.5953C15.0666 9.78776 11.025 10.8325 9.07982 13.142C7.97319 13.1008 6.21359 13.1282 6.19297 13.1282C5.47126 13.1832 4.85265 13.6369 4.61895 14.2967C4.57084 14.4205 4.51585 14.6335 4.51585 14.881C4.51585 15.2934 4.66019 15.8433 5.23756 16.3931C5.59498 16.7368 6.1861 17.1148 6.80471 17.4448C6.55039 18.3796 6.40605 19.6305 6.40605 20.7784C6.40605 21.287 6.44042 21.7613 6.4954 22.1874C6.21359 22.3249 5.94553 22.4693 5.76682 22.5861C5.33379 22.8817 4.4265 23.6652 3.79414 24.7444C3.38861 25.4317 3.20302 25.961 3.14804 27.2875C3.14116 27.5144 3.1068 28.2017 2.95558 28.4698C2.76312 28.7997 2.13764 29.7001 1.79397 30.1813L1.42968 30.7036C1.18223 31.0817 1.02414 31.5903 0.831687 32.2777L0.756079 32.532C0.694218 32.7176 0.467394 33.2399 0.384913 33.3843C0.103102 33.8173 0 34.3122 0 34.8208C0 35.3295 0.109975 35.8931 0.233697 36.4017C0.563622 37.7214 1.88332 39.8247 2.99682 41.5087L3.14804 41.7355L3.11367 41.6805C3.40923 42.2167 3.82163 42.5535 4.34402 42.6841C5.11384 42.8696 5.68434 42.4916 5.9524 42.306L6.08987 42.2167C6.99717 41.6599 7.48518 40.9038 7.77387 40.4502C7.77387 40.4502 7.81511 40.3952 7.84947 40.3402C7.96632 40.2577 8.1519 40.1134 8.1519 40.1134C8.71553 39.7079 9.06607 39.4467 9.30664 39.1511C10.2277 38.0376 10.6745 36.3536 10.7363 35.5563L10.7982 34.8964C10.9631 33.2193 11.0113 32.5114 11.0181 32.1333C11.0181 32.0715 11.0181 31.9477 11.0319 31.8171C11.0319 31.6865 11.1075 31.4047 11.19 31.171C11.6849 31.2948 12.3241 31.5353 12.5234 31.6522C13.1352 32.0096 14.8398 32.8482 17.4311 32.8344C20.2767 32.8207 21.8232 32.4357 22.2356 32.3189C22.8267 32.1471 24.3939 31.5491 24.3939 31.5491C24.6963 31.4185 25.1224 31.2192 25.5142 30.9167C26.9989 30.8686 28.1193 30.8686 28.9509 30.8961C28.4492 31.4391 27.968 32.1402 27.6725 33.02C27.3632 33.9273 27.157 35.1783 27.0676 36.7248C27.0264 37.4053 26.9989 37.9208 26.9989 38.3125C26.9989 39.1992 27.1295 39.5017 27.5281 39.8591L28.0986 40.3815L31.3292 39.8247L31.2604 39.8384H31.7209L32.8276 39.7835C33.5149 39.6941 34.5184 39.4398 35.2676 38.9861C36.0787 38.4981 36.8073 37.5977 36.9791 37.3846C37.1716 37.1922 37.9483 36.6079 38.2301 36.4155C38.2645 36.4017 38.5669 36.2574 38.5669 36.2574L39.5154 35.7556C39.5154 35.7556 41.2269 34.5115 41.873 33.8104C42.0792 33.5905 42.361 33.2537 42.6497 32.91C42.8078 33.1025 42.9728 33.2881 43.1446 33.4736L43.2683 33.6111C43.9832 34.4291 44.8973 34.4909 45.461 34.2985L45.5916 34.2572L45.7153 34.1885C46.1827 33.9342 47.2618 33.3293 47.6811 33.0475C47.7704 33.0062 48.011 32.9581 48.121 32.9513C48.7946 32.9513 49.4338 32.5526 49.7775 32.2158C49.75 32.2433 49.8531 32.1471 49.8531 32.1471C51.8189 30.3325 55.3518 26.9507 56.8571 24.7031C57.5582 23.6584 58.0119 22.7923 58.2456 21.4795C58.5892 19.548 58.5549 19.0669 58.3624 17.3279L58.3349 17.321ZM23.6034 30.1606C23.3697 30.2844 22.4899 30.5937 21.7888 30.793C21.1908 30.9648 19.7062 31.2329 17.4173 31.2466C15.4996 31.2535 14.0906 30.738 13.3139 30.2844C12.9152 30.0507 11.733 29.6039 11.0044 29.5214C10.7363 29.4939 10.2002 29.8376 9.93213 30.1538C9.66406 30.4699 9.45786 31.3429 9.43724 32.0165C9.41662 32.6901 9.21041 34.8758 9.16917 35.4188C9.12106 35.9618 8.76364 37.3228 8.09004 38.1407C7.89759 38.3744 7.01091 38.9586 6.74285 39.1855C6.47478 39.4123 6.15173 40.3196 5.26506 40.8626C4.85265 41.1169 4.72893 41.3162 4.50211 40.9107C4.40588 40.732 2.12389 37.4602 1.76647 36.0099C1.64963 35.5494 1.44342 34.6353 1.71149 34.2297C1.87645 33.9754 2.17201 33.2881 2.26136 33.0131C2.35072 32.7382 2.57754 31.8309 2.75625 31.5628C2.93496 31.2879 4.01409 29.7963 4.3234 29.2465C4.63957 28.7035 4.70144 27.9749 4.72893 27.3425C4.77017 26.2634 4.89389 25.9953 5.16196 25.5348C5.64997 24.6963 6.3923 24.0639 6.66037 23.8852C6.92843 23.7065 7.62265 23.3766 7.93883 23.2872C8.15878 23.2253 8.24126 22.6961 8.18627 22.538C7.78761 21.4107 8.0488 18.139 8.54369 17.2729C8.68803 17.0255 8.73615 16.5581 8.45434 16.455C7.65014 16.1663 6.7291 15.6233 6.33044 15.2521C5.88367 14.826 6.19297 14.7091 6.30982 14.7023C6.42667 14.6954 9.07982 14.7023 9.2654 14.7023C9.47848 14.716 9.85652 14.661 9.97337 14.5029C11.7605 12.0354 16.4619 10.915 17.8297 10.695L16.3382 20.7853L18.902 23.8646H23.2254L22.6549 27.7274L24.2701 29.8376C23.9883 29.9957 23.6928 30.1057 23.6034 30.1538V30.1606ZM56.6647 21.1977C56.4791 22.2631 56.1079 22.9435 55.5237 23.8165C53.7435 26.4696 48.7327 30.9992 48.6296 31.1023C48.5265 31.2054 48.2584 31.3704 48.0591 31.3704C47.8598 31.3704 47.1518 31.4735 46.815 31.714C46.4782 31.9546 44.9317 32.8 44.9317 32.8C44.9317 32.8 44.698 32.8688 44.4299 32.5595C44.1619 32.257 43.3852 31.4735 43.2202 30.8961C43.1584 30.683 42.7185 30.1469 42.2786 30.793C42.0242 31.1779 41.1719 32.2227 40.6977 32.7313C40.2234 33.2399 38.8143 34.2985 38.5806 34.4634C38.3469 34.6353 37.5702 34.9446 37.3709 35.0751C37.1716 35.2126 35.9894 36.0649 35.7557 36.3674C35.522 36.6698 34.9446 37.3228 34.4428 37.6252C33.9411 37.9345 33.1644 38.1338 32.6282 38.2026C32.0921 38.2713 31.281 38.2026 30.9786 38.2713C30.6762 38.34 28.5935 38.6768 28.5935 38.6768C28.5935 38.6768 28.5798 35.3913 29.164 33.508C29.6245 32.0371 30.4906 31.2192 31.4116 30.7724H35.9687L39.0824 27.7618L40.7801 16.2625H42.038L42.5329 12.9427H37.096L35.0477 26.7858H27.0126L27.4457 23.8646H30.8137L34.0442 20.8128L34.7109 16.2832H30.6212L30.0851 19.8986H28.0299L29.054 12.9908H23.5965L23.1085 16.2763H24.3595L23.8234 19.8986H20.7234L22.2356 9.70527H31.6316L31.1436 13.0045H35.2058L35.8106 8.91483L33.5287 5.77366H21.5345C22.6549 4.74952 24.4351 3.50543 27.0126 2.69436C28.3461 2.27508 31.1436 0.982874 35.8244 1.91079C39.0893 2.55689 40.4983 3.78037 40.8695 4.0553C41.2407 4.32337 43.1927 5.72555 44.1619 7.35456C44.3956 7.75322 44.8698 8.37183 45.0004 8.50929C45.1379 8.64676 45.7084 8.95607 45.9765 8.91483C46.2102 8.88046 48.066 8.90108 49.4063 9.32036C52.1969 10.207 53.441 11.4305 53.7778 11.7054C54.1146 11.9804 56.486 14.8466 56.7403 17.1492C56.9396 19.0188 57.0083 19.2937 56.6715 21.1977H56.6647Z";
+const LOGO_SILHOUETTE_D = LOGO_BUFFALO_D.slice(0, LOGO_BUFFALO_D.indexOf("M23.6034"));
+const LOGO_REG_OUTER_D =
+  "M42.4366 35.1646C41.6256 35.1646 40.9382 35.8176 40.9382 36.6974C40.9382 37.5772 41.6599 38.2301 42.4366 38.2301C43.3096 38.2301 43.9488 37.5153 43.9488 36.6974C43.9488 35.8244 43.2821 35.1577 42.4366 35.1577V35.1646ZM42.4366 38.0927C41.6874 38.0927 41.0688 37.4878 41.0688 36.6974C41.0688 35.9069 41.6874 35.3021 42.4366 35.3021C43.2271 35.3021 43.8113 35.9275 43.8113 36.7042C43.8113 37.4809 43.234 38.0995 42.4435 38.0995L42.4366 38.0927Z";
+const LOGO_REG_INNER_D =
+  "M42.7803 36.6767C43.1171 36.5874 43.1721 36.3537 43.1721 36.2162C43.1721 36.0375 43.0758 35.8382 42.8696 35.7694C42.7528 35.7282 42.6222 35.7213 42.4229 35.7213H41.8043V37.6596H42.1411V36.7867C42.6222 36.7867 42.6428 36.8279 42.7047 37.2335C42.7459 37.474 42.7528 37.5428 42.8078 37.6527H43.1927C43.1102 37.4809 43.0896 37.3434 43.0484 37.0754C43.014 36.8623 42.959 36.7455 42.7803 36.6698V36.6767ZM42.4229 36.5118H42.1411V35.9894H42.3541C42.5603 35.9894 42.6222 35.9894 42.6909 36.0169C42.794 36.065 42.8284 36.1681 42.8284 36.2437C42.8284 36.5118 42.5603 36.5118 42.4229 36.5118Z";
+const LOGO_HORN_D =
+  "M48.121 21.4246C48.3959 20.9984 48.664 19.61 48.664 19.61C48.8083 18.9295 49.317 17.4861 50.4373 15.5409C50.5198 15.3966 50.5061 15.3484 50.4648 15.3347C50.403 15.3209 50.2861 15.3759 50.238 15.4034C50.2242 15.4034 50.2174 15.4103 50.2174 15.4103C49.0558 16.0152 45.7084 17.8435 45.6397 20.7991C45.6397 20.7991 45.7015 22.1669 47.0693 22.105C47.0693 22.105 47.6742 22.105 48.121 21.4246Z";
+
 function display() {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
   canvas.height = 640;
   const g = canvas.getContext("2d")!;
-  const gold = "#e0b14a",
+  const gold = "#cfb87c",
     black = "#121214";
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
     g.fillStyle = color;
@@ -88,42 +99,28 @@ function display() {
   type("COLORADO BUFFALOES", 1024, 58, 1040, 92, black);
   type("FOLSOM FIELD", 1024, 606, 368, 46, gold);
   g.save();
-  g.translate(1024, 332);
-  g.scale(1.42, 1.42);
-  g.lineJoin = "round";
-  g.lineCap = "round";
-  g.beginPath();
-  g.moveTo(-150, 8);
-  g.bezierCurveTo(-168, -6, -166, -34, -142, -46);
-  g.bezierCurveTo(-150, -78, -118, -96, -92, -78);
-  g.quadraticCurveTo(-108, -118, -70, -104);
-  g.quadraticCurveTo(-78, -78, -58, -70);
-  g.bezierCurveTo(-28, -108, 22, -112, 48, -78);
-  g.bezierCurveTo(92, -96, 138, -62, 142, -18);
-  g.bezierCurveTo(162, 2, 158, 36, 132, 50);
-  g.lineTo(118, 86);
-  g.lineTo(96, 54);
-  g.lineTo(78, 90);
-  g.lineTo(58, 52);
-  g.bezierCurveTo(18, 70, -28, 68, -62, 48);
-  g.lineTo(-78, 86);
-  g.lineTo(-98, 50);
-  g.bezierCurveTo(-128, 46, -150, 28, -150, 8);
-  g.closePath();
+  g.translate(1024, 344);
+  const sx = 8;
+  // Compensate for the 38.4x13.6 panel vs 2048x640 canvas ratio so the mark stays 1:1 in 3D.
+  const sy = (sx * (640 / 13.6)) / (2048 / 38.4);
+  g.scale(sx, sy);
+  g.translate(-29.25, -21.36);
+  g.shadowColor = "rgba(0, 0, 0, 0.34)";
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 5;
   g.fillStyle = black;
-  g.fill();
-  g.strokeStyle = gold;
-  g.lineWidth = 9;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(-92, -78);
-  g.quadraticCurveTo(-124, -112, -78, -96);
-  g.quadraticCurveTo(-70, -78, -92, -78);
+  g.fill(new Path2D(LOGO_SILHOUETTE_D));
+  g.shadowColor = "transparent";
+  g.shadowBlur = 0;
+  g.shadowOffsetY = 0;
+  g.fillStyle = gold;
+  g.fill(new Path2D(LOGO_BUFFALO_D));
+  g.fillStyle = "#ffffff";
+  g.fill(new Path2D(LOGO_HORN_D));
   g.fillStyle = black;
-  g.fill();
-  g.stroke();
+  g.fill(new Path2D(LOGO_REG_OUTER_D));
+  g.fill(new Path2D(LOGO_REG_INNER_D));
   g.restore();
-  type("CU", 1048, 348, 268, 176, gold);
   for (const x of [344, 1704]) {
     rect(x - 292, 148, 584, 392, "#070709");
     rect(x - 280, 160, 560, 368, "#0c0c10");
@@ -158,6 +155,7 @@ function brickFinish() {
       g.fillRect(x + shift, y, brickW, brickH);
     }
   }
+  settle(g, palette.brick, 0.95);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
@@ -247,8 +245,8 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     const span = Math.hypot(dx, dz);
     const a = Math.atan2(-dz, dx);
     const base = ground(x + dx * 0.5, z + dz * 0.5) - level;
-    for (let i = 0; i < span; i += 0.16)
-      box(x + (i * dx) / span, base + 1, z + (i * dz) / span, 0.048, 5, 0.055, steel, a);
+    for (let i = 0; i < span; i += 0.24)
+      box(x + (i * dx) / span, base + 1, z + (i * dz) / span, 0.052, 5, 0.055, steel, a);
     for (const y of [0.52, 2.68, 3.46]) box(x + dx * 0.5, base + y, z + dz * 0.5, span, 0.12, 0.1, black, a);
   }
   // North horseshoe closes against Dal Ward. Dress the connector so the
@@ -299,22 +297,22 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
   ) => {
     const r = w / 2;
     bay(s, y, 0.24, w, h, 0.16, 0x101114);
-    for (let k = 0; k < 16; k++) {
-      const t = (Math.PI * (k + 0.5)) / 16;
-      bay(s + Math.cos(t) * r * 0.72, y + h / 2 + Math.sin(t) * r * 0.72, 0.25, 0.22, 0.22, 0.14, 0x101114);
+    for (let k = 0; k < 10; k++) {
+      const t = (Math.PI * (k + 0.5)) / 10;
+      bay(s + Math.cos(t) * r * 0.72, y + h / 2 + Math.sin(t) * r * 0.72, 0.25, 0.34, 0.28, 0.14, 0x101114);
     }
     bay(s, y - h / 2 - 0.12, 0.3, w + 0.62, 0.2, 0.4, limestone);
     for (const side of [-1, 1]) bay(s + side * (w / 2 + 0.18), y + r * 0.12, 0.3, 0.34, h + r * 0.28, 0.42, limestone);
-    for (let k = 0; k < 17; k++) {
-      const t = (Math.PI * (k + 0.5)) / 17;
+    for (let k = 0; k < 11; k++) {
+      const t = (Math.PI * (k + 0.5)) / 11;
       bay(
         s + Math.cos(t) * (r + 0.16),
         y + h / 2 + Math.sin(t) * (r + 0.12),
         0.32,
-        0.26,
-        0.26,
+        0.38,
+        0.3,
         0.44,
-        k === 8 ? 0xddd9d2 : limestone,
+        k === 5 ? 0xddd9d2 : limestone,
       );
     }
     bay(s, y + h / 2 + r + 0.24, 0.34, 0.38, 0.46, 0.46, 0xddd9d2);
@@ -326,16 +324,15 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     w: number,
     h: number,
   ) => {
-    bay(s, y, 0.22, w + 0.1, h + 0.1, 0.08, 0x1a1c20);
+    bay(s, y, 0.22, w + 0.12, h + 0.12, 0.08, 0x1a1c20);
     bay(s, y, 0.26, w, h, 0.06, 0x101216);
-    const slats = Math.max(6, Math.round(h / 0.2));
+    const slats = Math.max(3, Math.round(h / 0.58));
     for (let k = 0; k < slats; k++) {
-      const t = ((k + 0.5) / slats - 0.5) * (h - 0.1);
-      bay(s, y + t, 0.3, w - 0.06, 0.038, 0.045, 0x2c3034);
+      const t = ((k + 0.5) / slats - 0.5) * (h - 0.14);
+      bay(s, y + t, 0.3, w - 0.04, 0.055, 0.045, 0x2c3034);
     }
-    for (const side of [-1, 1]) bay(s + side * (w / 2 + 0.04), y, 0.28, 0.06, h + 0.08, 0.16, 0x1c1e22);
-    bay(s, y + h / 2 + 0.05, 0.28, w + 0.12, 0.07, 0.18, 0x1c1e22);
-    bay(s, y - h / 2 - 0.06, 0.3, w + 0.16, 0.08, 0.22, 0x2a2c30);
+    bay(s, y + h / 2 + 0.05, 0.28, w + 0.14, 0.07, 0.18, 0x1c1e22);
+    bay(s, y - h / 2 - 0.06, 0.3, w + 0.18, 0.08, 0.22, 0x2a2c30);
   };
   // Street wall follows the outer survey ring only. The inner lip stays
   // open so the bowl and concourse are not filled with a solid slab.
@@ -387,7 +384,7 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     }
     if (south) {
       const fence = 1.72;
-      for (let j = 0; j < span; j += 0.18) bay(j - span / 2, base + 1.12, fence, 0.038, 2.18, 0.038, iron);
+      for (let j = 0; j < span; j += 0.3) bay(j - span / 2, base + 1.12, fence, 0.044, 2.18, 0.044, iron);
       for (const y of [0.18, 1.12, 2.12]) bay(0, base + y, fence, span, 0.05, 0.05, iron);
     }
     const slot = gates.indexOf(i);
@@ -407,7 +404,7 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
         bay(side * (width * 0.5 + 0.28), base + 3.15, 0.5, 0.15, 0.36, 0.05, 0xf2d39b);
       }
       arched(bay, 0, base + 1.85, width * 0.78, 3.15);
-      for (let j = -width * 0.36; j < width * 0.36; j += 0.16) bay(j, base + 1.72, 0.32, 0.042, 3.55, 0.05, steel);
+      for (let j = -width * 0.36; j < width * 0.36; j += 0.24) bay(j, base + 1.72, 0.32, 0.048, 3.55, 0.05, steel);
       for (const y of [0.42, 2.55]) bay(0, base + y, 0.33, width * 0.74, 0.09, 0.07, steel);
       bay(0, base + 5.05, 0.34, width + 0.42, 0.64, 0.3, black);
       bay(0, base + 5.42, 0.48, width + 0.78, 0.14, 1.15, copper);
@@ -480,11 +477,11 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
       box(x, y, (bend - 143) / 2, tread, rise, bend + 143, tint);
       box(x, y + rise / 2, (bend - 143) / 2, tread - 0.08, 0.05, bend + 141, i % 4 === 0 ? aisle : 0xc5c3bc);
     }
-    for (let j = 0; j < 28; j++) {
-      const a = Math.PI * ((j + 0.5) / 28 - 0.5);
+    for (let j = 0; j < 20; j++) {
+      const a = Math.PI * ((j + 0.5) / 20 - 0.5);
       const r = (reach(i, a) + reach(i + 1, a)) / 2;
       const depth = reach(i + 1, a) - reach(i, a);
-      box(mid + r * Math.sin(a), y, bend + r * Math.cos(a), (r * Math.PI) / 28 + 0.12, rise, depth + 0.1, tint, a);
+      box(mid + r * Math.sin(a), y, bend + r * Math.cos(a), (r * Math.PI) / 20 + 0.12, rise, depth + 0.1, tint, a);
     }
   }
   // Upper tiers climb on to the glass of each club, as in the 2016 photographs.
@@ -527,8 +524,8 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
   const plan = new Shape();
   const wall = folsomOutline.slice(0, 29);
   wall.forEach(([x, z], i) => (i ? plan.lineTo(x, -z) : plan.moveTo(x, -z)));
-  for (let j = 0; j <= 28; j++) {
-    const a = Math.PI * (0.5 - j / 28);
+  for (let j = 0; j <= 20; j++) {
+    const a = Math.PI * (0.5 - j / 20);
     const r = reach(rows, a) - 0.3;
     plan.lineTo(mid + r * Math.sin(a), -(bend + r * Math.cos(a)));
   }
@@ -576,7 +573,7 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
   for (const y of [19.2, 25.2]) {
     box(westGlass + 0.1, y, westClub.z, 0.2, 4.2, westClub.l - 1.2, 0x1a2832);
     box(westGlass + 0.2, y - 2.2, westClub.z, 0.5, 0.3, westClub.l - 0.4, 0xeceae4);
-    for (let i = 1; i < westClub.l - 1; i += 2.4)
+    for (let i = 1; i < westClub.l - 1; i += 3)
       box(westGlass + 0.22, y, westClub.z - westClub.l / 2 + i, 0.08, 4.2, 0.08, steel);
   }
   box(westClub.x, westClub.h, westClub.z, westClub.w + 1.6, 0.28, westClub.l + 1.4, limestone);
@@ -599,7 +596,7 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     box(field - 0.12, floor, eastClub.z, 0.22, 4.35, eastClub.l - 0.7, 0x1a2832);
     box(field - 0.28, floor - 2.28, eastClub.z, 0.7, 0.32, eastClub.l - 0.2, 0xeceae4);
     box(field - 0.26, floor + 2.22, eastClub.z, 0.58, 0.18, eastClub.l - 0.25, 0xe4e1da);
-    for (let i = 0.55; i < eastClub.l - 0.45; i += 1.42)
+    for (let i = 0.55; i < eastClub.l - 0.45; i += 1.9)
       box(field - 0.28, floor, eastClub.z - eastClub.l / 2 + i, 0.09, 4.38, 0.07, 0x1c1e22);
   }
   box(field - 0.18, eastClub.h - 0.85, eastClub.z, 0.38, 1.7, eastClub.l - 0.15, 0xeeebe4);
@@ -608,7 +605,7 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
   for (const floor of [eastClub.h - 3.4, eastClub.h - 8.2]) {
     box(street + 0.12, floor, eastClub.z, 0.22, 4.2, eastClub.l - 1.1, 0x1a2832);
     box(street + 0.24, floor - 2.22, eastClub.z, 0.48, 0.28, eastClub.l - 0.35, 0xeceae4);
-    for (let i = 0.8; i < eastClub.l - 0.7; i += 1.55)
+    for (let i = 0.8; i < eastClub.l - 0.7; i += 2.1)
       box(street + 0.26, floor, eastClub.z - eastClub.l / 2 + i, 0.09, 4.22, 0.07, 0x1c1e22);
   }
   for (const gz of [eastClub.z - 27.5, eastClub.z, eastClub.z + 27.5]) {
@@ -649,22 +646,22 @@ export function createFolsom(ground: (x: number, z: number) => number, buildings
     box(x, 12.7, z + 0.72, 0.7, 0.62, 1.62, 0x121214);
     box(x, 9.2, z - 0.62, 0.16, 5.6, 0.16, 0x3a3a3c);
   }
-  for (let s = -19.6; s < 19.8; s += 1.15) {
+  for (let s = -19.6; s < 19.8; s += 1.8) {
     const z = 36.18 - 0.009 * s * s;
-    box(336 + s, 12.55, z + 0.42, 1.22, 0.48, 0.55, 0x121214);
+    box(336 + s, 12.55, z + 0.42, 1.86, 0.48, 0.55, 0x121214);
   }
-  for (let s = -19.4; s < 19.6; s += 0.92) {
+  for (let s = -19.2; s < 19.6; s += 1.5) {
     const z = 36.18 - 0.009 * s * s;
     const a = Math.atan(0.018 * s);
-    box(336 + s, 19.44, z - 1.22, 0.98, 13.7, 2.35, 0x3a3a3c, a);
-    box(336 + s, 26.35, z - 0.12, 1.02, 0.7, 1.22, 0xe4e1da, a);
-    box(336 + s, 26.08, z - 1.18, 1.04, 0.24, 2.62, 0xcfcbc4, a);
-    box(336 + s, 12.62, z - 0.12, 1.02, 0.62, 1.28, 0x121214, a);
-    box(336 + s, 12.36, z + 0.58, 1.04, 0.46, 0.46, 0x121214, a);
-    box(336 + s, 11.72, z - 0.38, 0.98, 0.12, 2.48, 0x2f2f32, a);
-    if (Math.abs(s) > 18.6) box(336 + s, 19.44, z - 0.35, 0.28, 13.9, 2.42, 0x2a2a2c, a);
+    box(336 + s, 19.44, z - 1.22, 1.56, 13.7, 2.35, 0x3a3a3c, a);
+    box(336 + s, 26.35, z - 0.12, 1.58, 0.7, 1.22, 0xe4e1da, a);
+    box(336 + s, 26.08, z - 1.18, 1.6, 0.24, 2.62, 0xcfcbc4, a);
+    box(336 + s, 12.62, z - 0.12, 1.58, 0.62, 1.28, 0x121214, a);
+    box(336 + s, 12.36, z + 0.58, 1.6, 0.46, 0.46, 0x121214, a);
+    box(336 + s, 11.72, z - 0.38, 1.56, 0.12, 2.48, 0x2f2f32, a);
+    if (Math.abs(s) > 18.2) box(336 + s, 19.44, z - 0.35, 0.28, 13.9, 2.42, 0x2a2a2c, a);
   }
-  for (let s = -18.6; s < 18.8; s += 1.15) {
+  for (let s = -18.6; s < 18.8; s += 1.8) {
     const z = 36.18 - 0.009 * s * s;
     box(336 + s, 11.42, z - 0.22, 0.07, 0.07, 2.22, 0x4a4a4c);
     box(336 + s, 15.6, z - 2.28, 0.07, 6.4, 0.07, 0x4a4a4c);
