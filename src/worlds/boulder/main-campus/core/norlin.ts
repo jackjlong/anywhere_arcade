@@ -102,8 +102,8 @@ function finishMap(finish: Finish) {
     ? ["#ba5132", "#a1442e", "#cd623c", "#b95338", "#c05b3e", "#a7482e", "#df8a58"]
     : panels
       ? ["#d7a686", "#e0b48d", "#e0af89", "#e3b992", "#ccaa94", "#dda57d"]
-      : ["#bf9374", "#b9866b", "#ad785d", "#d6af90", "#c39982", "#d3a482", "#bd8c6d", "#a97559"];
-  ctx.fillStyle = tile ? "#67372b" : panels ? "#e6c6ab" : "#8a7567";
+      : ["#c49e94", "#b48c82", "#a5847b", "#d6bcae", "#c9ab97", "#dcc6b4", "#bda489", "#9c7a72"];
+  ctx.fillStyle = tile ? "#67372b" : panels ? "#e6c6ab" : "#83726a";
   ctx.fillRect(0, 0, size, size);
   function panelWidth(remaining: number) {
     // Leave room for a full block at the end of the row.

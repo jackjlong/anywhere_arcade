@@ -66,9 +66,13 @@ function start() {
     treeZ = Infinity;
   const { sun, scene } = world;
 
+  // Inspection can hold the camera where a reference photo was taken, so a
+  // facade is compared from the same spot through the same lens.
+  let pinned: { x: number; y: number; z: number; yaw: number; pitch: number; fov: number } | undefined;
   if (new URLSearchParams(location.search).has("inspect")) {
     Object.assign(window, {
       campusVisit: walker.teleport,
+      campusCamera: (pose?: typeof pinned) => (pinned = pose),
       campusGround: () => ({ rings: world.rings, trunks: world.trunks, walks: world.walks }),
       campusSnapshot: () => ({
         headNdc: walker.position
@@ -99,7 +103,7 @@ function start() {
     // A subtle widening at a sprint eases back out as the runner coasts.
     const desired = reduced.matches ? 0 : Math.max(0, Math.min(1, (walker.speed - 2) / 3.4)) * 2.6;
     strideZoom += (desired - strideZoom) * (1 - Math.exp(-4 * dt));
-    const fov = (camera.aspect < 0.85 ? 67 : 52) + strideZoom;
+    const fov = pinned?.fov ?? (camera.aspect < 0.85 ? 67 : 52) + strideZoom;
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -118,8 +122,13 @@ function start() {
       sun.shadow.updateMatrices(sun);
     }
     walker.placeCamera(camera, world);
+    if (pinned) {
+      camera.position.set(pinned.x, pinned.y, pinned.z);
+      camera.rotation.set(pinned.pitch, pinned.yaw, 0, "YXZ");
+      camera.updateMatrixWorld();
+    }
     canopyFocus.value.copy(feet).y += 0.95;
-    student.group.visible = walker.showAvatar;
+    student.group.visible = walker.showAvatar && !pinned;
     student.group.position.copy(feet);
     student.group.rotation.y = walker.yaw;
     student.animate(dt, walker.speed, walker.jumpHeight);

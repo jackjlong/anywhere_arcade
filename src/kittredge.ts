@@ -16,6 +16,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
+import { outwardSash } from "./landmarkMesh.ts";
 
 type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
@@ -674,7 +675,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       const ux = dx / length;
       const uz = dz / length;
       const { ox, oz } = outward(area, dx, dz, length);
-      const yaw = Math.atan2(ox, oz) + Math.PI;
+      const yaw = Math.atan2(ox, oz);
       const mx = (x + xx) / 2;
       const mz = (z + zz) / 2;
       const glassLink = west && westLinkEdge(mx, mz) && length > 3.4;
@@ -845,7 +846,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     group.add(gables);
   }
 
-  const windows = new InstancedMesh(sash.geometry, glassMat, panes.length);
+  const windows = new InstancedMesh(outwardSash(sash.geometry), sash.material, panes.length);
   windows.name = "kittredge-windows";
   const color = new Color();
   panes.forEach((matrix, i) => {

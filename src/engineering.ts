@@ -143,16 +143,16 @@ function boardFormedMaterial() {
     ctx.fillRect(x, 0, boardW - 1.4, size);
     for (let y = 0; y < size; y += 2) {
       const wobble = Math.sin(y * 0.037 + i * 1.7) * 1.4;
-      ctx.fillStyle = i % 2 ? "#5a5854aa" : "#d0ccc4aa";
+      ctx.fillStyle = i % 2 ? "#5a585433" : "#d0ccc444";
       ctx.fillRect(x + 2 + wobble, y, 1.1, 2);
-      ctx.fillStyle = "#4a4844aa";
+      ctx.fillStyle = "#4a484422";
       ctx.fillRect(x + boardW * 0.48, y, 0.8, 2);
     }
-    ctx.fillStyle = "#3a3834cc";
+    ctx.fillStyle = "#3a383466";
     ctx.fillRect(x + boardW - 1.6, 0, 1.6, size);
   }
   for (let y = 0; y < size; y += size / 8) {
-    ctx.fillStyle = "#454340aa";
+    ctx.fillStyle = "#45434066";
     ctx.fillRect(0, y, size, 2.4);
   }
   for (let row = 0; row < 10; row++) {
@@ -255,9 +255,9 @@ function shedRoof(ring: Ring, eave: number, rise: number) {
   const flat = solid(geometry);
   const position = flat.getAttribute("position");
   for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    if (y < eave + 0.16) continue;
-    position.setY(i, eave + 0.12 + riseAt(ring, position.getX(i), position.getZ(i), rise));
+    // Tilt the underside too. A level one leaves tile faces flush with the walls.
+    const lift = position.getY(i) < eave + 0.16 ? 0.03 : 0.34;
+    position.setY(i, eave + lift + riseAt(ring, position.getX(i), position.getZ(i), rise));
   }
   flat.computeVertexNormals();
   projectFinish(flat, "tile");
@@ -286,7 +286,6 @@ function addWindows(
     style === "wide" ? 2.15 : style === "sparse" ? 1.28 : style === "tower" ? 1.58 : style === "colonnade" ? 2.28 : 1.52;
   const spacing =
     style === "wide" ? 3.15 : style === "sparse" ? 4.4 : style === "tower" ? 3.35 : style === "colonnade" ? 2.85 : 2.55;
-  const revealD = style === "punched" || style === "colonnade" ? 0.58 : 0.28;
   const revealPad = style === "punched" || style === "colonnade" ? 0.48 : 0.3;
   for (let i = 0; i < ring.length; i++) {
     const [x, z] = ring[i];
@@ -316,8 +315,8 @@ function addWindows(
         reveals.push(
           basis
             .clone()
-            .scale(new Vector3(bayW + revealPad, h + revealPad * 0.85, revealD))
-            .setPosition(px - ox * 0.1, y, pz - oz * 0.1),
+            .scale(new Vector3(bayW + revealPad, h + revealPad * 0.85, 0.12))
+            .setPosition(px - ox * 0.08, y, pz - oz * 0.08),
         );
       }
     }
@@ -357,7 +356,7 @@ function addDoors(site: Site, ground: Elevation, doors: Matrix4[], reveals: Matr
       basis
         .clone()
         .scale(new Vector3(2.15, 2.85, 0.12))
-        .setPosition(best.x + best.ox * 0.08, y + 1.42, best.z + best.oz * 0.08),
+        .setPosition(best.x + best.ox * 0.17, y + 1.42, best.z + best.oz * 0.17),
     );
     reveals.push(
       basis
@@ -717,7 +716,7 @@ export function createEngineering(ground: Elevation, buildings: Group) {
     [shaftW / 2 + 0.08, 0, Math.PI / 2],
   ] as const) {
     const band = mesh(
-      new BoxGeometry(dx === 0 ? shaftW - 1.4 : 0.12, 1.55, dz === 0 ? shaftD - 1.4 : 0.12),
+      new BoxGeometry((dx === 0 ? shaftW : shaftD) - 1.4, 1.55, 0.12),
       louverMat,
       "ecot-crown-band",
       false,

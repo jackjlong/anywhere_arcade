@@ -17,6 +17,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
+import { outwardSash } from "./landmarkMesh.ts";
 
 type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
@@ -331,7 +332,11 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     const mz = (z + zz) / 2;
     const courtyard = facesCourt(mx, mz, ox, oz);
     const library = courtyard || mz < 812 || (mx > 748 && mz < 830);
-    const stories = courtyard ? 3 : library ? 4 : mz > 860 ? 4 : 3;
+    // Only the taller wings carry a fourth floor. Read it from the wing behind this wall.
+    const behind = rects.find(
+      (r) => mx - ox > r.x0 - 0.2 && mx - ox < r.x1 + 0.2 && mz - oz > r.z0 - 0.2 && mz - oz < r.z1 + 0.2,
+    );
+    const stories = courtyard || !behind ? 3 : storiesOf(behind);
     const spacing = courtyard ? 1.85 : library ? 2.05 : 2.75;
     const bays = Math.max(1, Math.round((length - 1.1) / spacing));
     for (let bay = 0; bay < bays; bay++) {
@@ -354,10 +359,10 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
         continue;
       }
       for (let floor = 0; floor < stories; floor++) {
-        if (nearDoor && floor === 0) continue;
+        if (nearDoor && floor < 2) continue;
         const tall = library && floor === 0;
         const w = tall ? 0.78 : library ? 0.92 : 1.08;
-        const h = tall ? 4.15 : library ? 2.55 : floor === 0 ? 2.35 : 2.05;
+        const h = tall ? 2.85 : library ? 2.15 : floor === 0 ? 2.2 : 1.95;
         const y = grade + (floor === 0 ? 0.78 : 0.92) + floor * STORY + h / 2;
         panes.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(w, h, 1)).setPosition(px, y, pz));
         frames.push(
@@ -394,7 +399,7 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
       new Matrix4()
         .makeRotationY(yaw)
         .scale(new Vector3(1.95, 2.72, 0.12))
-        .setPosition(best.x + best.ox * 0.1, y + 1.38, best.z + best.oz * 0.1),
+        .setPosition(best.x + best.ox * 0.2, y + 1.38, best.z + best.oz * 0.2),
     );
     const surround = new Mesh(new BoxGeometry(3.15, 4.85, 0.32), limestone);
     surround.position.set(best.x + best.ox * 0.06, y + 2.35, best.z + best.oz * 0.06);
@@ -402,15 +407,15 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     surround.castShadow = surround.receiveShadow = true;
     extras.push(surround);
     const niche = new Mesh(new BoxGeometry(1.22, 1.72, 0.18), limestone);
-    niche.position.set(best.x + best.ox * 0.1, y + 3.72, best.z + best.oz * 0.1);
+    niche.position.set(best.x + best.ox * 0.17, y + 3.86, best.z + best.oz * 0.17);
     niche.rotation.y = yaw;
     extras.push(niche);
     const arch = new Mesh(new BoxGeometry(1.05, 1.15, 0.08), glassMat);
-    arch.position.set(best.x + best.ox * 0.16, y + 3.78, best.z + best.oz * 0.16);
+    arch.position.set(best.x + best.ox * 0.25, y + 3.9, best.z + best.oz * 0.25);
     arch.rotation.y = yaw;
     extras.push(arch);
     const name = new Mesh(new BoxGeometry(2.55, 0.42, 0.06), plaque);
-    name.position.set(best.x + best.ox * 0.18, y + 2.72, best.z + best.oz * 0.18);
+    name.position.set(best.x + best.ox * 0.23, y + 2.98, best.z + best.oz * 0.23);
     name.rotation.y = yaw;
     extras.push(name);
     for (const side of [-1.55, 1.55]) {
@@ -475,7 +480,7 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     group.add(roofs);
   }
 
-  const windows = new InstancedMesh(sash.geometry, glassMat, Math.max(1, panes.length));
+  const windows = new InstancedMesh(outwardSash(sash.geometry), glassMat, Math.max(1, panes.length));
   windows.name = "wolf-windows";
   panes.forEach((matrix, i) => windows.setMatrixAt(i, matrix));
   windows.count = panes.length;

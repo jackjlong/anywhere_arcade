@@ -7,6 +7,8 @@ import { artsNames } from "../../../../arts.ts";
 import { quad, eatonTower } from "./quad.ts";
 import { eastern, championsTower } from "./eastern.ts";
 import { southern } from "./southern.ts";
+import { halls } from "./halls.ts";
+import { ids as dalWardIds } from "../../../../dalWard.ts";
 import { renderBatches } from "./batches.ts";
 import { coreBuildings } from "./footprints.ts";
 import {
@@ -31,7 +33,7 @@ export function createCoreBuildings(elevationAt: Facade["elevationAt"]) {
 }
 
 // Return true when a district has supplied the complete facade, including its entrances.
-const districts = [quad, eastern, southern, science, residences, central, labs];
+const districts = [quad, eastern, southern, science, residences, central, labs, halls];
 
 export function buildFacadeBatches(elevationAt: Facade["elevationAt"]): FacadeBatches {
   const materials = {
@@ -50,6 +52,7 @@ export function buildFacadeBatches(elevationAt: Facade["elevationAt"]): FacadeBa
     if (
       historicNames.has(building.name) ||
       artsNames.has(building.name) ||
+      dalWardIds.has(building.id) ||
       building.role === "umc" ||
       building.name === "CU Student Recreation Center" ||
       building.name === "Balch Fieldhouse" ||

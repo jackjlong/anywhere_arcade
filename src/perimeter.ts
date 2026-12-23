@@ -1,4 +1,10 @@
 import { entranceFront } from "./districtFronts.ts";
+import { leedsIds } from "./koelbel.ts";
+import { engineeringIds } from "./engineering.ts";
+import { eventsCenterIds } from "./eventsCenter.ts";
+import { fiskeIds } from "./fiske.ts";
+import { ids as kittredgeIds } from "./kittredge.ts";
+import { wolfLawIds } from "./wolfLaw.ts";
 import { sites, works, rails, engineeringBridge } from "./districts.ts";
 import {
   BufferGeometry,
@@ -447,6 +453,16 @@ function campusFloors(id: number, name: string, levels: number, area: number) {
   return levels;
 }
 
+// Buildings with their own photo-matched module. The generic pass must not draw them too.
+const modeled = new Set<number>([
+  ...leedsIds,
+  ...engineeringIds,
+  ...eventsCenterIds,
+  ...fiskeIds,
+  ...kittredgeIds,
+  ...wolfLawIds,
+]);
+
 export function eastSkyline(ground: (x: number, z: number) => number) {
   const positions: number[] = [],
     colors: number[] = [];
@@ -471,7 +487,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   }
 
   for (const { id, ring, levels, district, entrances, name } of sites) {
-    if (id === 136249436 || id === 1000962570) continue;
+    if (modeled.has(id)) continue;
     const mainCampus = district === 46226108;
     const dorm = /Hall|Stearns|Darley|Court|Kittredge/.test(name);
     const lab =

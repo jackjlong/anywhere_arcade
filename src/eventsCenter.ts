@@ -12,6 +12,7 @@ import {
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
+import { outwardSash } from "./landmarkMesh.ts";
 
 type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
@@ -177,7 +178,7 @@ export function createEventsCenter(ground: Elevation, buildings: Group) {
     }
   }
 
-  const windows = new InstancedMesh(sash.geometry, glassMat, Math.max(1, panes.length));
+  const windows = new InstancedMesh(outwardSash(sash.geometry), glassMat, Math.max(1, panes.length));
   windows.name = "events-windows";
   panes.forEach((matrix, i) => windows.setMatrixAt(i, matrix));
   windows.count = panes.length;

@@ -18,7 +18,14 @@ import type { Camera, Frustum } from "three";
 import { publicCourts, fieldThresholds } from "./courts.ts";
 import { createVarsity } from "./varsity.ts";
 import { createFolsom, folsomRings } from "./folsom.ts";
-import { createKoelbel } from "./koelbel.ts";
+import { createKoelbel, gradeLeeds } from "./koelbel.ts";
+import { createEngineering } from "./engineering.ts";
+import { createDalWard } from "./dalWard.ts";
+import { createEventsCenter } from "./eventsCenter.ts";
+import { createFiske } from "./fiske.ts";
+import { createKittredge } from "./kittredge.ts";
+import { createWolfLaw } from "./wolfLaw.ts";
+import { mergeStatic } from "./landmarkMesh.ts";
 import { createSewall, sewallRings, sewallObstacles, sewallField } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { createBicycles } from "./bicycles.ts";
@@ -142,7 +149,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
 
   const daylight = campusDaylight(scene, renderer, sky, sun);
 
-  const lake = createVarsity(buildElevation());
+  const lake = createVarsity(gradeLeeds(buildElevation()));
   const elevationAt = lake.terrain;
   scene.add(lake.group);
   const terrace = norlinWalkway(elevationAt);
@@ -214,7 +221,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       continue;
     const pine = scatter() < 0.22;
     const height = 9 + scatter() * 9;
-    trees.push({
+    const tree: TreeInstance = {
       x,
       z,
       height,
@@ -222,7 +229,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       trunk: 0.17 + height * 0.009,
       mapped: false,
       form: pine ? "conifer" : "broadleaf",
-    });
+    };
+    if (!blocksFacade(tree)) trees.push(tree);
   }
   // Street trees on the east verge of Franklin Field, clear of the turf.
   for (let i = 0; i < 14; i++) {
@@ -310,7 +318,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     if (x >= -40 && Math.abs(z) < 24) entranceTrees.add(specimen);
   }
 
-  trees.push(...ground.extraTrees);
+  trees.push(...ground.extraTrees.filter((tree) => !blocksFacade(tree)));
   rings.push(...districtWalls);
   // The same continuous surface carries both lawns and paths here.
   const landscape = createMainCampusLandscape({ greens, trees, elevationAt, includeLawn: false });
@@ -340,16 +348,24 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     createSouth(elevationAt, buildings),
     createSewall(elevationAt, buildings),
     createFolsom(elevationAt, buildings),
+    createKoelbel(elevationAt, buildings).group,
+    createEngineering(elevationAt, buildings).group,
+    createDalWard(elevationAt, buildings).group,
+    createEventsCenter(elevationAt, buildings),
+    createFiske(elevationAt, buildings),
+    createKittredge(elevationAt, buildings),
+    createWolfLaw(elevationAt, buildings),
   ];
+  landmarks.forEach(mergeStatic);
   scene.add(...landmarks);
   scene.add(buildings, oldMain.group);
 
   const umc = createUmc(buildings, elevationAt);
+  mergeStatic(umc.group);
   scene.add(umc.group);
-  const leeds = createKoelbel(elevationAt, buildings);
-  scene.add(leeds.group);
   const cullLandmarks = landmarkVisibility([
     ...landmarks,
+    umc.group,
     furniture.group,
     buildings.getObjectByName("norlin-west-terrace")!,
   ]);
@@ -496,6 +512,14 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
 
 /** Procedural crowns in front of the three facades, and on the lawn sightlines, come out. */
 function blocksFacade(tree: TreeInstance): boolean {
+  // The limestone bay and balcony on the UMC west front.
+  if (!tree.mapped && tree.x > -127 && tree.x < -98 && tree.z > 199 && tree.z < 233) return true;
+  // Leeds south steps. The photographed spruces stand to either side.
+  if (Math.abs(tree.x - 631.86) < 4.6 && tree.z > 376 && tree.z < 404) return true;
+  // The west lawn of Leeds is open in the aerial and in both west photographs.
+  if (!tree.mapped && tree.x > 535 && tree.x < 612 && tree.z > 228 && tree.z < 352) return true;
+  // Rustandy's east court.
+  if (!tree.mapped && tree.x > 645 && tree.x < 676 && tree.z > 258 && tree.z < 290) return true;
   if (tree.x > 86 && tree.x < 120 && tree.z > -99 && tree.z < -74) return true;
   if (tree.x > 483 && tree.x < 521 && tree.z > 419 && tree.z < 446) return true;
   if (!tree.mapped && tree.x > 455 && tree.x < 535 && tree.z > 417 && tree.z < 448) return true;

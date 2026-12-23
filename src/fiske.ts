@@ -20,6 +20,7 @@ import {
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
+import { outwardSash } from "./landmarkMesh.ts";
 
 type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
@@ -102,7 +103,7 @@ function boardFormed(horizontal: boolean) {
   const board = size / boards;
   for (let i = 0; i < boards; i++) {
     const tone = 168 + ((i * 17) % 18) - 8;
-    ctx.fillStyle = `rgb(${tone},${tone - 8},${tone - 18})`;
+    ctx.fillStyle = `rgb(${tone + 14},${tone + 8},${tone})`;
     if (horizontal) ctx.fillRect(0, i * board, size, board - 1.4);
     else ctx.fillRect(i * board, 0, board - 1.4, size);
   }
@@ -121,7 +122,7 @@ function boardFormed(horizontal: boolean) {
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 8;
   return new MeshStandardMaterial({
-    color: 0xc4b8a6,
+    color: 0xe2ddd6,
     map,
     bumpMap: map,
     bumpScale: 0.045,
@@ -155,17 +156,11 @@ function geodesic(radius: number, detail: number) {
     const by = position.getY(b);
     const cy = position.getY(c);
     if ((ay + by + cy) / 3 < -0.02) return;
-    kept.push(
-      position.getX(a),
-      ay,
-      position.getZ(a),
-      position.getX(b),
-      by,
-      position.getZ(b),
-      position.getX(c),
-      cy,
-      position.getZ(c),
-    );
+    // Every panel is a shallow pyramid, which gives the shell its quilted glint.
+    const corners = [a, b, c].map((i) => new Vector3().fromBufferAttribute(position, i));
+    const peak = corners[0].clone().add(corners[1]).add(corners[2]).setLength(radius * 1.035);
+    for (let i = 0; i < 3; i++)
+      for (const p of [corners[i], corners[(i + 1) % 3], peak]) kept.push(p.x, p.y, p.z);
   };
   if (index) {
     for (let i = 0; i < index.count; i += 3) tri(index.getX(i), index.getX(i + 1), index.getX(i + 2));
@@ -287,10 +282,15 @@ export function createFiske(ground: Elevation, buildings: Group) {
   const grades = ring.map(([x, z]) => ground(x, z));
   const grade = grades.reduce((sum, y) => sum + y, 0) / grades.length;
   const foundation = Math.min(...grades) - 1.2;
-  const lobbyEave = grade + 6.15;
+  const lobbyEave = grade + 4.8;
   const drumTop = grade + 8.55;
 
-  const lobbyGeom = extrude(lobbyRing, foundation, lobbyEave);
+  // The photos show stacked sandstone below a deep concrete fascia.
+  const veneerTop = grade + 2.3;
+  const veneer = extrude(lobbyRing, foundation, veneerTop);
+  projectFinish(veneer, "sandstone");
+  group.add(mesh(veneer, stone, "fiske-sandstone"));
+  const lobbyGeom = extrude(lobbyRing, veneerTop, lobbyEave);
   projectConcrete(lobbyGeom);
   group.add(mesh(lobbyGeom, lobbyConcrete, "fiske-concrete"));
   const roofGeom = extrude(lobbyRing, lobbyEave, lobbyEave + 0.26);
@@ -319,7 +319,7 @@ export function createFiske(ground: Elevation, buildings: Group) {
   parapet.position.set(DRUM.x, drumTop + 0.08, DRUM.z);
   group.add(parapet);
 
-  const dome = mesh(geodesic(11.28, 3), silver, "fiske-dome");
+  const dome = mesh(geodesic(11.28, 2), silver, "fiske-dome");
   dome.position.set(DRUM.x, drumTop - 0.08, DRUM.z);
   group.add(dome);
 
@@ -347,7 +347,7 @@ export function createFiske(ground: Elevation, buildings: Group) {
 
   const doors = new InstancedMesh(new BoxGeometry(1, 1, 1), doorMat, 2);
   doors.name = "fiske-doors";
-  const glass = new InstancedMesh(sash.geometry, glassMat, 2);
+  const glass = new InstancedMesh(outwardSash(sash.geometry), glassMat, 2);
   glass.name = "fiske-door-glass";
   for (const [i, side] of [-0.74, 0.74].entries()) {
     doors.setMatrixAt(
