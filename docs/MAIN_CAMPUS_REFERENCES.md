@@ -57,7 +57,32 @@ This brief was rechecked against the live walk on `feat/main-campus-1to1` and ag
 - West entries sit under a deep concrete canopy.
 - Rustandy is a separate, lighter, more glazed connector. Do not clone Koelbel’s dome or tile hip onto it.
 
-**Live-model mismatch.** `src/campus.ts` calls `createKoelbel`. `eastSkyline` skips Koelbel and Rustandy ids `136249436` and `1000962570`. The live mesh owns both footprints, twin south gables, limestone surrounds, mixed window heights, the lettered balcony, dome, lantern, west canopies, annex portal, and a glazed Rustandy curtain with a lighter sandstone tint, RUSTANDY lettering, and a flat roof. Remaining gaps: mixed rose-buff stone variation, exact gable window counts, and the intersecting hip-and-gable roofscape. The east lawn photo still shows a longer, lower wing than a single hip extrusion. The 2025 south photos show three upper lights in each gable and taller first-floor pavilion lights.
+**Measured from photographs.** `src/koelbel.ts` is laid out from a camera solve, not by eye. Corners were picked by hand in nine photographs (the seven above, a dusk view from the south and the aerial). A least-squares fit then found where each photographer stood and the position of every corner, with the surveyed south front setting the scale. The picks agree to about 7 pixels. As a check, the fit was not told several surveyed walls and recovered them to within 0.1 to 0.4 m.
+
+Heights below are metres from the limestone course under the third floor. The ground floor is at -8.7.
+
+| Part | Measured |
+| --- | --- |
+| Main eaves / roof peaks | 4.1 / 8.8 |
+| Entry landing to main eaves | 12.8 |
+| Side terraces, one storey | top at -4.0 |
+| Dome | 18 at the top, centred over the entry |
+| Louvred lanterns | 12.3 at the peak |
+| 1970 wing eaves, west / east | -0.1 / -0.9 |
+| Rustandy tower | about 9.6, uncertain by 1 m |
+
+The inspection build can render from any solved camera with `campusCamera({ x, y, z, yaw, pitch, fov })`. Yaw and pitch are radians, `fov` is horizontal degrees and `y` is world height.
+
+| Photograph | x | y | z | yaw | pitch | fov |
+| --- | --- | --- | --- | --- | --- | --- |
+| Formal south entry, 2025 | 626.19 | -8.70 | 411.58 | -0.110 | 0.212 | 61.9 |
+| Oblique south, 2025 | 597.08 | -8.19 | 429.82 | -0.461 | 0.100 | 36.5 |
+| Dome and cupola close | 579.91 | -5.93 | 407.80 | -0.801 | 0.097 | 37.8 |
+| West lawn, 2015 | 546.00 | -5.26 | 312.92 | -1.933 | 0.136 | 38.4 |
+| Arched north-west entry | 578.38 | -7.13 | 332.64 | -2.130 | 0.176 | 44.2 |
+| Leeds aerial | 1019.40 | 148.58 | 392.16 | 1.193 | -0.352 | 46.8 |
+
+**Remaining differences.** Rustandy's height and the depth of its west face come from one cropped photograph. The lower court west of the arched entry is not modelled. Planting, benches, signs and the lamp posts in the photographs are not matched one for one. The two window tints and the stone colour were matched to the photographs by average colour, not calibrated.
 
 **Missing elevations.** Commons has no Rustandy street set. Use the CU aerial and the Coloradan west-glass photo. Koelbel north toward Rustandy is only partly visible in the aerial.
 
@@ -412,6 +437,6 @@ Ranked by visual impact on the Main Campus walk.
 7. **Wolf Law.** Live district paint and chimney prisms are not the courtyard, stepped wings, dovecotes, and lettered entry in the photos. Unused `src/wolfLaw.ts` is closer.
 8. **Folsom Field.** The dedicated stadium now carries brick cladding, piers, gates, and club levels. Gate rhythm, the current west street elevation, and the board graphic remain estimates.
 9. **UMC.** The dedicated union is closer than the district halls, including the west bay and southwest colonnade. South and north elevations still lack a reliable Commons facade photo.
-10. **Koelbel / Rustandy.** The dedicated builder is live and much closer than the earlier extrusion. Remaining gaps are mixed stone color, roof intersections, and Rustandy’s Commons coverage.
+10. **Koelbel / Rustandy.** Rebuilt from measured photographs. Remaining gaps are the lower court by the arched entry, Rustandy's exact height, and planting.
 
 Unused source files `src/engineering.ts`, `src/dalWard.ts`, `src/kittredge.ts`, `src/fiske.ts`, `src/wolfLaw.ts`, `src/eventsCenter.ts`, and `src/worlds/boulder/main-campus/core/halls.ts` do not change the live mismatches until they are wired into `src/campus.ts` or `src/worlds/boulder/main-campus/core/buildings.ts`.
