@@ -112,13 +112,13 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   const stone = shared("sandstone-walls").clone();
   stone.side = DoubleSide;
   // Koelbel's 2007 stone is a cool mauve; the shared campus mix is browner.
-  stone.color.setRGB(0.95, 0.94, 1.06);
+  stone.color.setRGB(0.86, 0.83, 0.98);
   // The 1970 wing and Rustandy use a more golden mix than the 2007 front.
   const goldStone = stone.clone();
   goldStone.color.setRGB(0.97, 0.88, 0.82);
   const tile = shared("terracotta-roofs").clone();
   tile.side = DoubleSide;
-  tile.color.setRGB(0.92, 0.96, 1.05);
+  tile.color.setRGB(0.82, 0.84, 0.96);
   const limestone = shared("limestone-trim").clone();
   limestone.color.multiply(new Color().setRGB(0.88, 0.96, 1.16));
   const finish = (color: number, roughness: number, metalness = 0) =>

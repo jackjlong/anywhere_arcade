@@ -176,7 +176,7 @@ function boardFormedMaterial() {
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 8;
-  settle(ctx, palette.concrete, 0.55);
+  settle(ctx, palette.concrete, 0.9);
   return new MeshStandardMaterial({
     map,
     bumpMap: map,

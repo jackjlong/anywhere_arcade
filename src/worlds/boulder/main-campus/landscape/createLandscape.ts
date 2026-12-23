@@ -61,10 +61,10 @@ function treeView(shader: WebGLProgramParametersWithUniforms) {
 }
 
 const BARK = ["#806754", "#75655a", "#8a7667", "#6c594d"]
-const BROAD = ["#87a24c", "#9dad54", "#7a9a50", "#92a84e", "#aeae56", "#6f924e"]
+const BROAD = ["#5f7f3e", "#7b9246", "#567b43", "#6b8a46", "#80903f", "#4c713c"]
 const quadTrees = { west: -205, east: -35, halfWidth: 33 }
-const QUAD = ["#93a850", "#839f4e", "#7c9a50", "#9cac52", "#89a24c", "#76954a"]
-const NEEDLE = ["#5c8056", "#67885c", "#5a7a5c", "#648052"]
+const QUAD = ["#6d8a44", "#5e7f42", "#587b45", "#718c42", "#628042", "#527540"]
+const NEEDLE = ["#3f644a", "#4a6d53", "#406052", "#456142"]
 
 /** World rectangle the lawn texture covers. UVs and the bake use the same frame. */
 export const LAWN_FRAME = { minX: -510, maxX: 600, minZ: -220, maxZ: 490 }
@@ -283,7 +283,7 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
         `
         vec4 leaf = texture2D(map, vMapUv);
         float value = dot(leaf.rgb, vec3(.333));
-        diffuseColor *= vec4(vec3(mix(.86, value * 1.7, .34)), leaf.a);
+        diffuseColor *= vec4(vec3(mix(.86, value * 1.8, .6)), leaf.a);
         `,
       )
     }

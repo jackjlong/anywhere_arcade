@@ -159,7 +159,7 @@ function brickFinish() {
       g.fillRect(x + shift, y, brickW, brickH);
     }
   }
-  settle(g, palette.brick, 0.6);
+  settle(g, palette.brick, 0.95);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;

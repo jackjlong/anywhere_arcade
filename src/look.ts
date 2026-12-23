@@ -21,23 +21,23 @@ import {
  * before the first frame. See docs/STYLE.md for the rules behind the numbers.
  */
 export const palette = {
-  sandstone: 0xb9806a,
-  brick: 0xad6b52,
-  limestone: 0xe2d3b8,
-  concrete: 0xc3b8a8,
-  tile: 0xb9502f,
+  sandstone: 0xb58e70,
+  brick: 0x9f6049,
+  limestone: 0xe0d4bd,
+  concrete: 0xb9ab99,
+  tile: 0xad5337,
   bark: 0x86684f,
-  path: 0xd6c4a6,
-  asphalt: 0x77737c,
-  grass: 0x8fa653,
-  dryGrass: 0xa9a75c,
-  leaf: 0x7f9b48,
-  pine: 0x4f7358,
+  path: 0xc9c0ae,
+  asphalt: 0x65676a,
+  grass: 0x6b9042,
+  dryGrass: 0x8f9652,
+  leaf: 0x587a3c,
+  pine: 0x3c5c49,
   shade: 0x5c6c93,
   gold: 0xcfb87c,
   /** The darkest value in the world. Frames, doors and iron, never black. */
-  ink: 0x3b3f4e,
-  glass: 0x53688a,
+  ink: 0x2e3138,
+  glass: 0x43566c,
   water: 0x3f8a94,
 } as const;
 
@@ -53,11 +53,11 @@ export const sky = {
 
 export const light = {
   sun: 0xffeed3,
-  sunIntensity: 2.6,
+  sunIntensity: 3,
   /** Open shade is skylight: blue-violet above, warm bounce from below. */
-  skyFill: 0xb9c4ea,
-  groundFill: 0xd0b8a0,
-  fillIntensity: 1.55,
+  skyFill: 0xb7c8e6,
+  groundFill: 0xcdb89c,
+  fillIntensity: 1.3,
   exposure: 1,
   environment: 0.16,
 } as const;
@@ -67,7 +67,7 @@ export const sunOffset = new Vector3(-120, 70, 53);
 
 export const air = {
   /** Haze per metre. */
-  density: 1 / 2900,
+  density: 1 / 4200,
   /** Haze separates layers and never erases them. */
   most: 0.86,
 } as const;
@@ -139,7 +139,7 @@ export function installLook() {
   const facing = "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );";
   const twoTone = /* glsl */ `
     float facing = dot( geometryNormal, directLight.direction );
-    float dotNL = .84 * smoothstep( -.02, .3, facing ) + .16 * saturate( facing );
+    float dotNL = .5 * smoothstep( -.02, .3, facing ) + .5 * saturate( facing );
   `;
   edit("lights_physical_pars_fragment", facing, twoTone);
   edit("lights_lambert_pars_fragment", facing, twoTone);
@@ -157,7 +157,7 @@ export function installLook() {
       }
       // Lift the deepest tones toward the shade color, never to black.
       float value = dot(color, vec3(.213,.715,.072));
-      return color + ${glsl(palette.shade)} * .16 * (1. - smoothstep(0., .16, value));
+      return color + ${glsl(palette.shade)} * .07 * (1. - smoothstep(0., .12, value));
     }`,
   );
 
@@ -188,19 +188,20 @@ export function installLook() {
     #endif
   `;
 
-  // Flat color first, texture second. Repeating finishes melt into their own
-  // average with distance, and broad brush marks keep large walls alive.
+  // Stone and tile keep their coursing at any distance, because that pattern
+  // is what makes the campus look like itself. It only eases a little far
+  // away, and broad patches keep large walls from looking printed.
   edit(
     "map_fragment",
     "diffuseColor *= sampledDiffuseColor;",
     `
     #if defined( LOOK_FINISH ) && defined( USE_FOG )
-      float closeUp = 1. - smoothstep(7., 38., length(vFogRay));
+      float closeUp = 1. - smoothstep(60., 320., length(vFogRay));
       vec3 flatTone = textureLod(map, vMapUv, 12.).rgb;
-      sampledDiffuseColor.rgb = mix(flatTone, sampledDiffuseColor.rgb, mix(.14, .8, closeUp));
+      sampledDiffuseColor.rgb = mix(flatTone, sampledDiffuseColor.rgb, mix(.6, 1., closeUp));
       vec3 brushAt = vFogRay + cameraPosition;
       float brush = lookNoise(brushAt * vec3(.21, .34, .21)) * .6 + lookNoise(brushAt * vec3(.8, 1.7, .8)) * .4 - .5;
-      sampledDiffuseColor.rgb *= 1. + brush * vec3(.2, .17, .11);
+      sampledDiffuseColor.rgb *= 1. + brush * vec3(.16, .17, .15);
     #endif
     diffuseColor *= sampledDiffuseColor;
     `,
@@ -220,7 +221,7 @@ export function installLook() {
       vec3 bounce = reflect(ray, paneNormal);
       bounce.y = abs(bounce.y) * .8 + .06 + .16 * pane;
       float edgeOn = pow(1. - min(1., abs(dot(ray, paneNormal))), 3.);
-      vec3 mirror = mix(${glsl(palette.glass)} * .62, paintedSky(normalize(bounce)) * .82, min(.86, .34 + .2 * pane + .5 * edgeOn));
+      vec3 mirror = mix(${glsl(palette.glass)} * .42, paintedSky(normalize(bounce)) * .74, min(.86, .14 + .2 * pane + .6 * edgeOn));
       #ifdef USE_MAP
         float sash = smoothstep(.16, .3, dot(sampledDiffuseColor.rgb, vec3(.333)));
         outgoingLight = mix(outgoingLight, mirror, sash);
@@ -325,10 +326,10 @@ export function harmonize(color: Color) {
       near = family;
     }
   }
-  let L = own[0] + (near[0] - own[0]) * 0.28;
+  let L = own[0];
   // Ease anything darker than ink up to it instead of clipping.
-  if (L < darkest + 0.06) L = darkest + 0.06 * Math.exp((L - darkest - 0.06) / 0.12);
-  return fromLab([L, own[1] + (near[1] - own[1]) * 0.6, own[2] + (near[2] - own[2]) * 0.6], color);
+  if (L < darkest + 0.03) L = darkest + 0.03 * Math.exp((L - darkest - 0.03) / 0.12);
+  return fromLab([L, own[1] + (near[1] - own[1]) * 0.15, own[2] + (near[2] - own[2]) * 0.15], color);
 }
 
 function harmonizeAttribute(attribute: BufferAttribute) {
@@ -366,7 +367,7 @@ export function applyLook(...roots: Object3D[]) {
         if (material.map) {
           if (!glass && material.map instanceof CanvasTexture && material.map.wrapS === RepeatWrapping) {
             flag(material, "LOOK_FINISH");
-            material.bumpScale *= 0.5;
+            material.bumpScale *= 0.8;
           }
         } else if (!glass) harmonize(material.color);
       }

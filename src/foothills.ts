@@ -15,10 +15,10 @@ import { palette } from "./look.ts";
 
 // Late sun leaves the east faces in open light. Keep the paint a little
 // lighter than the campus so haze can separate the ridges.
-const forest = new Color(0x456354);
+const forest = new Color(0x34513f);
 const meadow = new Color(0x9aa266);
 const cliff = new Color(0xb08a7c);
-const slabStone = new Color(palette.sandstone).lerp(new Color(0xe6b09a), 0.7);
+const slabStone = new Color(palette.sandstone).lerp(new Color(0xc08a72), 0.8);
 const crevice = new Color(0x6f5a68);
 
 /**
@@ -31,11 +31,19 @@ const crevice = new Color(0x6f5a68);
  * `crest` is the top edge across the slab, north to south.
  */
 const flatirons = [
-  { z: 1480, top: 545, width: 400, height: 370, proud: 74, crest: [0.2, 0.5, 0.7, 0.93, 1, 0.9, 0.62, 0.42, 0.24] },
-  { z: 1850, top: 530, width: 310, height: 330, proud: 66, crest: [0.2, 0.44, 0.78, 1, 0.9, 0.7, 0.82, 0.6, 0.3] },
-  { z: 2215, top: 575, width: 410, height: 410, proud: 84, crest: [0.22, 0.54, 0.86, 0.97, 1, 0.92, 0.72, 0.5, 0.26] },
-  { z: 2570, top: 620, width: 270, height: 350, proud: 62, crest: [0.2, 0.42, 0.9, 0.78, 1, 0.62, 0.74, 0.5, 0.3] },
-  { z: 2860, top: 520, width: 240, height: 290, proud: 58, crest: [0.16, 0.36, 0.84, 0.76, 1, 0.9, 0.52, 0.4, 0.2] },
+  { z: 1470, top: 560, width: 300, height: 400, proud: 80, crest: [0.3, 0.5, 0.74, 0.9, 1, 0.84, 0.6, 0.4, 0.2] },
+  { z: 1850, top: 520, width: 200, height: 330, proud: 64, crest: [0.24, 0.5, 0.82, 1, 0.8, 0.66, 0.78, 0.5, 0.24] },
+  { z: 2190, top: 590, width: 300, height: 440, proud: 88, crest: [0.2, 0.46, 0.76, 0.92, 1, 0.9, 0.66, 0.4, 0.2] },
+  { z: 2560, top: 610, width: 170, height: 360, proud: 58, crest: [0.2, 0.42, 0.86, 0.72, 1, 0.62, 0.7, 0.42, 0.2] },
+  { z: 2830, top: 500, width: 150, height: 290, proud: 54, crest: [0.16, 0.4, 0.8, 0.74, 1, 0.86, 0.5, 0.36, 0.16] },
+  // Unnamed fins that break the pines around the five and toward Bear Peak.
+  { z: 1290, top: 430, width: 110, height: 190, proud: 40, crest: [0.2, 0.6, 1, 0.7, 0.3] },
+  { z: 1670, top: 420, width: 90, height: 170, proud: 36, crest: [0.3, 0.8, 1, 0.5, 0.2] },
+  { z: 2030, top: 640, width: 100, height: 170, proud: 40, crest: [0.2, 0.7, 1, 0.6, 0.3] },
+  { z: 2400, top: 430, width: 90, height: 180, proud: 34, crest: [0.2, 0.5, 1, 0.8, 0.2] },
+  { z: 3120, top: 560, width: 130, height: 260, proud: 46, crest: [0.2, 0.6, 1, 0.8, 0.3] },
+  { z: 3420, top: 480, width: 110, height: 210, proud: 40, crest: [0.3, 1, 0.7, 0.8, 0.2] },
+  { z: 3780, top: 600, width: 150, height: 280, proud: 50, crest: [0.2, 0.5, 1, 0.7, 0.3] },
 ];
 
 function slabs(ground: (x: number, z: number) => number) {
@@ -57,7 +65,7 @@ function slabs(ground: (x: number, z: number) => number) {
     };
     const foot = climb(top - height),
       summit = climb(top - proud);
-    const columns = 26,
+    const columns = Math.max(8, Math.round(width / 14)),
       rows = 12;
     const edge = (u: number) => {
       const t = u * (crest.length - 1),
@@ -70,7 +78,7 @@ function slabs(ground: (x: number, z: number) => number) {
       const u = i / columns;
       const v = (j / rows) * edge(u);
       const x = foot + (summit - foot) * v;
-      const zz = z + (u - 0.5) * width * (1 - 0.16 * v);
+      const zz = z + (u - 0.5) * width * (1 - 0.5 * v);
       const plane = top - height + height * v + (rib[i] - 0.5) * 13 * v;
       return [x, Math.max(plane, ground(x, zz) + 10 + proud * 0.55 * v), zz];
     };

@@ -95,17 +95,18 @@ function mineralField(width: number, height: number, random: () => number) {
 type Finish = "sandstone" | "panels" | "tile";
 
 // Lyons sandstone is split along its bedding and laid in thin, broken courses.
-// Shares and tones follow the UMC west front: mostly red-brown, with scattered
-// buff and grey pieces standing out and a dark shadow under each ledge.
+// The pieces follow the UMC west front and the Recreation Center: buff, tan and
+// rose in similar shares, with cream and brown pieces standing out and a dark
+// shadow under each ledge.
 const ledgeStones: [number, string][] = [
-  [0.24, "#a67d6e"],
-  [0.18, "#946c60"],
-  [0.16, "#b8907a"],
-  [0.1, "#845e54"],
-  [0.14, "#c09a80"],
-  [0.1, "#d0b494"],
-  [0.06, "#cdc6ba"],
-  [0.02, "#b88a62"],
+  [0.2, "#b98f6c"],
+  [0.17, "#a87a63"],
+  [0.18, "#c5a07a"],
+  [0.1, "#8f6450"],
+  [0.13, "#b48471"],
+  [0.12, "#dcc09b"],
+  [0.05, "#d5cbb9"],
+  [0.05, "#a27a4c"],
 ];
 
 function ledgestone(ctx: CanvasRenderingContext2D, size: number, random: () => number) {
@@ -235,9 +236,9 @@ function finishMap(finish: Finish) {
     for (let c = 0; c < 3; c++) data.data[i + c] = original[j + c] + grain;
   }
   ctx.putImageData(data, 0, 0);
-  if (finish === "sandstone") settle(ctx, palette.sandstone, 0.72);
-  else if (tile) settle(ctx, palette.tile, 0.62);
-  else settle(ctx, 0xdcbf9f, 0.7);
+  if (finish === "sandstone") settle(ctx, palette.sandstone, 1.05);
+  else if (tile) settle(ctx, palette.tile, 0.85);
+  else settle(ctx, 0xcfb79a, 0.9);
   return texture(ctx);
 }
 

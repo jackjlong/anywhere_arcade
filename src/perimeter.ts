@@ -1423,10 +1423,10 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
        if (sash.x+sash.y>0.) {
           vec2 frame=abs(sash-.5);
           float bars=max(smoothstep(.445,.49,max(frame.x,frame.y)),1.-smoothstep(.006,.023,abs(sash.y-.71)));
-          vec3 sky=vec3(.2,.31,.47)*(.62+.5*sash.y);
+          vec3 sky=vec3(.11,.17,.25)*(.6+.7*sash.y);
           diffuseColor.rgb=mix(diffuseColor.rgb*.3+sky,${glsl(palette.ink)},bars);
        } else if(normalAxis.y<.18 && diffuseColor.r>diffuseColor.g*1.25){
-          diffuseColor.rgb*=1.+nearby*(.2*(seed-.5)-.2*joint);
+          diffuseColor.rgb*=1.+nearby*(.4*(seed-.5)-.34*joint);
        }
     `,
         )

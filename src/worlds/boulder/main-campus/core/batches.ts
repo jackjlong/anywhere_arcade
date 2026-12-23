@@ -132,7 +132,7 @@ export function renderBatches(batches: FacadeBatches, elevationAt: Facade["eleva
   brick.color.copy(tint(palette.brick));
   addMesh(group, "buff-walls", buff, brick, true);
   const roseStone = finishes.sandstone.clone();
-  roseStone.color.copy(tint(0xbd8478));
+  roseStone.color.copy(tint(0xb48878));
   addMesh(group, "rose-walls", rose, roseStone, true);
   const tileMat = finishes.tile;
   tileMat.side = DoubleSide;
