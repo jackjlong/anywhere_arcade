@@ -68,6 +68,8 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
   const mirror = new Matrix4().makeScale(1, -1, 1).setPosition(0, 2 * waterLevel, 0);
   let lake = false;
   return {
+    /** Fog transmits less than 0.4% of the surface color beyond 720 m. */
+    reach: 720,
     update(camera: Camera, lightDirection?: Vector3) {
       shadowRay = lightDirection;
       camera.updateMatrixWorld();
@@ -112,8 +114,7 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
       );
     },
     box(b: Box3) {
-      // Fog transmits less than 0.4% of the surface color beyond 720 m.
-      if(b.distanceToPoint(eye)>720)return false;
+      if (b.distanceToPoint(eye) > this.reach) return false;
       return (
         (lake && reflection.intersectsBox(b)) ||
         (direct.intersectsBox(b) &&

@@ -108,7 +108,18 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 - South side faces Euclid and the terrace; north side faces Trumbo Court.
 - Keep the OSM footprint. Roof hips, chimneys, and the west bay are photo features on that ring.
 
-**Live-model mismatch.** `src/umc.ts` adds a west limestone bay, six dovecote stacks, shield plaques, tile hips, a southwest colonnade with round columns and UNIVERSITY MEMORIAL CENTER lettering, and wider terrace lights. The west Commons photo supports the bay, balcony, and two visible stacks. The colonnade matches the SKYDB southwest lead. Chimney count on the unseen elevations, the exact south-terrace arcade, and the north Trumbo face still need a clear Commons photo.
+**Measured from photographs.** `src/umc.ts` is laid out from a camera solve of the west Commons photo, two southwest terrace photos, a 2012 north entrance photo and the Commons aerial. Plan positions stay on OSM way `46217915`. Heights are world heights, anchored to the surveyed ground at the west podium.
+
+The inspection build can render from any solved camera with `campusCamera({ x, y, z, yaw, pitch, fov })`.
+
+| Photograph | x | y | z | yaw | pitch | fov |
+| --- | --- | --- | --- | --- | --- | --- |
+| West elevation, 2011 | -139.71 | 8.71 | 212.74 | -1.754 | 0.140 | 53.5 |
+| Southwest terrace | -109.25 | 9.66 | 287.01 | -0.465 | 0.095 | 57.1 |
+| South terrace arcade | -89.38 | 8.01 | 281.45 | -0.538 | 0.193 | 67.6 |
+| North entrance, 2012 | -86.46 | 3.95 | 132.67 | 3.149 | 0.153 | 44.9 |
+
+**Remaining differences.** The west bay limestone is still lighter than the 2011 photograph. North doors read darker than the glass in the 2012 view. The south terrace stairs, lamp posts, plant beds and fountain-court furniture are not matched one for one. Neighboring halls on the west drive still use the shared facade system.
 
 **Missing elevations.** Commons still has no usable UMC south/Euclid or north/Trumbo facade. Historic south-side views sit in the [Carnegie Library Paddock set](https://localhistory.boulderlibrary.org/islandora/object/islandora%3A19241) and are not current reconstruction photos. Official CU pages describe the terrace and fountain court without a clean elevation.
 

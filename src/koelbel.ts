@@ -1,30 +1,32 @@
 import {
   BoxGeometry,
   BufferGeometry,
-  CanvasTexture,
   CylinderGeometry,
   DoubleSide,
-  ExtrudeGeometry,
-  Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
-  Path,
-  Shape,
   SphereGeometry,
   Color,
-  SRGBColorSpace,
   Vector3,
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
+import {
+  blockOf,
+  crossSection,
+  extruded,
+  hip,
+  lettering,
+  masonryKit,
+  surface,
+  type Elevation,
+  type P2,
+  type P3,
+  type Side,
+  type Wall,
+} from "./masonry.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
-
-type Elevation = (x: number, z: number) => number;
-type P2 = [number, number];
-type P3 = [number, number, number];
-type Side = "N" | "S" | "E" | "W";
 
 export const koelbelId = 136249436;
 export const rustandyId = 1000962570;
@@ -47,7 +49,15 @@ const west = 608.15;
 const east = mirror(west);
 const southWall = 369.67;
 const northWall = 350.24;
-const bay = { outer: 617.5, inner: 627.62, peak: 624.41, front: 376, eave: 4.08, crown: 8.76, step: 6.49 };
+const bay = {
+  outer: 617.5,
+  inner: 627.62,
+  peak: 624.41,
+  front: 376,
+  eave: 4.08,
+  crown: 8.76,
+  step: 6.49,
+};
 const recess = { z: 371.5, top: 6.55 };
 const eave = 4.09;
 const cap = 8.78;
@@ -56,7 +66,14 @@ const floor = -8.7;
 const footing = -15;
 const terraceTop = -4.02;
 
-const wing = { west: 610.65, east: 653.45, north: 281, south: 341, ridge: 631.3, crown: 7.4 };
+const wing = {
+  west: 610.65,
+  east: 653.45,
+  north: 281,
+  south: 341,
+  ridge: 631.3,
+  crown: 7.4,
+};
 const porch = { west: 605.05, north: 294, south: 301.2 };
 const tower = { west: 610.6, east: 653.35, north: 266, south: 280.6, top: 9.6 };
 
@@ -79,87 +96,6 @@ export function gradeLeeds(base: Elevation): Elevation {
     }
     return y;
   };
-}
-
-function surface(polygons: P3[][], finish: "sandstone" | "tile") {
-  const positions = polygons.flatMap((ring) =>
-    ring.slice(2).flatMap((point, i) => [...ring[0], ...ring[i + 1], ...point]),
-  );
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  projectFinish(geometry, finish);
-  return geometry;
-}
-
-function extruded(points: P2[], depth: number, holes: P2[][] = []) {
-  const path = <T extends Path>(target: T, ring: P2[]) => {
-    ring.forEach(([a, b], i) => (i ? target.lineTo(a, b) : target.moveTo(a, b)));
-    target.closePath();
-    return target;
-  };
-  const shape = path(new Shape(), points);
-  for (const hole of holes) shape.holes.push(path(new Path(), hole));
-  return new ExtrudeGeometry(shape, { bevelEnabled: false, depth }).toNonIndexed();
-}
-
-/** A solid whose north and south faces have the given x,y outline. */
-function crossSection(points: P2[], z0: number, z1: number) {
-  const geometry = extruded(points, z1 - z0).translate(0, 0, z0);
-  projectFinish(geometry, "sandstone");
-  return geometry;
-}
-
-const blockOf = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
-  crossSection(
-    [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ],
-    z0,
-    z1,
-  );
-
-/** Four equal slopes rising from an eave to a flat cap. */
-function hip(x0: number, z0: number, x1: number, z1: number, eaveY: number, slope: number, top: number, over = 0.35) {
-  const inset = Math.min((top - eaveY) / slope, (x1 - x0) / 2, (z1 - z0) / 2);
-  const low = eaveY - slope * over;
-  const high = eaveY + slope * inset;
-  const a: P3[] = [
-    [x0 - over, low, z0 - over],
-    [x1 + over, low, z0 - over],
-    [x1 + over, low, z1 + over],
-    [x0 - over, low, z1 + over],
-  ];
-  const b: P3[] = [
-    [x0 + inset, high, z0 + inset],
-    [x1 - inset, high, z0 + inset],
-    [x1 - inset, high, z1 - inset],
-    [x0 + inset, high, z1 - inset],
-  ];
-  return a.map((corner, i) => [corner, b[i], b[(i + 1) % 4], a[(i + 1) % 4]]);
-}
-
-function lettering(text: string, ink: string, ground: string | null, width: number, spacing: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d")!;
-  if (ground) {
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, width, 128);
-  }
-  ctx.fillStyle = ink;
-  ctx.font = `600 ${ground ? 62 : 88}px ${ground ? "Helvetica, Arial, sans-serif" : "Palatino, Times, serif"}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  [...text].forEach((letter, i) => ctx.fillText(letter, width / 2 + (i - (text.length - 1) / 2) * spacing, 68));
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 8;
-  return new MeshStandardMaterial({ map, roughness: 0.8, transparent: !ground, side: DoubleSide });
 }
 
 export function createKoelbel(elevationAt: Elevation, buildings: Group) {
@@ -194,93 +130,13 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   const stucco = finish(0xcfa884, 0.94);
   const lobby = finish(0x7a4335, 0.86);
 
-  const add = (geometry: BufferGeometry, material: MeshStandardMaterial, name = "") => {
-    const mesh = new Mesh(geometry, material);
-    mesh.name = name;
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  };
-  const boxes = new Map<MeshStandardMaterial, Matrix4[]>();
-  const push = (material: MeshStandardMaterial, matrix: Matrix4) => {
-    const batch = boxes.get(material);
-    if (batch) batch.push(matrix);
-    else boxes.set(material, [matrix]);
-  };
-  const box = (m: MeshStandardMaterial, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
-    push(
-      m,
-      new Matrix4()
-        .makeScale(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0))
-        .setPosition((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
-    );
-  /** A bar between two points: gutters, rakes, rails and dome ribs. */
-  const bar = (m: MeshStandardMaterial, a: P3, b: P3, w: number, h = w) => {
-    const from = new Vector3(...a);
-    const along = new Vector3(...b).sub(from);
-    const length = along.length();
-    const dir = along.clone().normalize();
-    const side = new Vector3(0, 1, 0).cross(dir);
-    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
-    side.normalize();
-    const up = dir.clone().cross(side);
-    push(
-      m,
-      new Matrix4()
-        .makeBasis(dir, up, side)
-        .scale(new Vector3(length, h, w))
-        .setPosition(from.addScaledVector(along, 0.5)),
-    );
-  };
-
-  // Facade coordinates: `a` runs along the wall and `d` stands out from it.
-  const onWall =
-    (side: Side, plane: number) =>
-    (m: MeshStandardMaterial, a0: number, a1: number, y0: number, y1: number, d0: number, d1: number) => {
-      const out = side === "S" || side === "E" ? 1 : -1;
-      const p0 = plane + out * d0;
-      const p1 = plane + out * d1;
-      if (side === "N" || side === "S") box(m, a0, a1, y0, y1, p0, p1);
-      else box(m, p0, p1, y0, y1, a0, a1);
-    };
-  type Wall = ReturnType<typeof onWall>;
-
-  /** Glass set behind a projecting surround, with real mullions. */
-  function opening(
-    wall: Wall,
-    at: number,
-    y0: number,
-    y1: number,
-    width: number,
-    {
-      trim = 0.26,
-      head = trim,
-      cols = 2,
-      rows = 3,
-      frame = limestone,
-    }: { trim?: number; head?: number; cols?: number; rows?: number; frame?: MeshStandardMaterial | null } = {},
-  ) {
-    const a0 = at - width / 2;
-    const a1 = at + width / 2;
-    wall(glass, a0, a1, y0, y1, 0.01, 0.05);
-    for (const a of [a0, a1]) wall(metal, a - 0.035, a + 0.035, y0, y1, 0.02, 0.1);
-    for (const y of [y0, y1]) wall(metal, a0, a1, y - 0.035, y + 0.035, 0.02, 0.1);
-    for (let i = 1; i < cols; i++) {
-      const a = a0 + (width * i) / cols;
-      wall(metal, a - 0.02, a + 0.02, y0, y1, 0.02, 0.085);
-    }
-    for (let i = 1; i < rows; i++) {
-      const y = y0 + ((y1 - y0) * i) / rows;
-      wall(metal, a0, a1, y - 0.02, y + 0.02, 0.02, 0.08);
-    }
-    if (!frame) return;
-    wall(frame, a0 - trim, a0, y0, y1, 0, 0.16);
-    wall(frame, a1, a1 + trim, y0, y1, 0, 0.16);
-    wall(frame, a0 - trim, a1 + trim, y1, y1 + head, 0, 0.17);
-    wall(frame, a0 - trim - 0.05, a1 + trim + 0.05, y0 - 0.14, y0, 0, 0.21);
-  }
-  const upper = (wall: Wall, at: number, width = 1.16) =>
-    opening(wall, at, 0.14, 2.54, width, { head: 0.58, rows: 4 });
+  const { add, push, box, bar, onWall, opening, course, rail, flush } = masonryKit(group, {
+    glass,
+    metal,
+    trim: limestone,
+    name: "leeds-parts",
+  });
+  const upper = (wall: Wall, at: number, width = 1.16) => opening(wall, at, 0.14, 2.54, width, { head: 0.58, rows: 4 });
   const middle = (wall: Wall, at: number, width = 1.16) => opening(wall, at, -3.95, -2.2, width);
   /** Two storeys of glass joined by a dark metal spandrel. */
   const paired = (wall: Wall, at: number, y0: number, y1: number, y2: number, y3: number, width: number) => {
@@ -290,24 +146,6 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
     wall(limestone, at - width / 2 - 0.26, at - width / 2, y0, y2, 0, 0.16);
     wall(limestone, at + width / 2, at + width / 2 + 0.26, y0, y2, 0, 0.16);
   };
-  const course = (m: MeshStandardMaterial, line: P2[], y0: number, y1: number, proud: number) =>
-    line.slice(1).forEach(([bx, bz], i) => {
-      const [ax, az] = line[i];
-      box(m, Math.min(ax, bx) - proud, Math.max(ax, bx) + proud, y0, y1, Math.min(az, bz) - proud, Math.max(az, bz) + proud);
-    });
-  const rail = (line: P2[], y: number, height = 0.95) =>
-    line.slice(1).forEach(([bx, bz], i) => {
-      const [ax, az] = line[i];
-      for (const h of [0.12, height]) bar(metal, [ax, y + h, az], [bx, y + h, bz], 0.045);
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.24));
-      for (let k = 0; k <= n; k++) {
-        const x = ax + ((bx - ax) * k) / n;
-        const z = az + ((bz - az) * k) / n;
-        const w = k % 8 ? 0.018 : 0.05;
-        box(metal, x - w / 2, x + w / 2, y, y + height, z - w / 2, z + w / 2);
-      }
-    });
-
   // ---- 2007 front -----------------------------------------------------------
   const roofs: P3[][] = hip(west, northWall, east, southWall, eave, pitch, cap);
   const front: BufferGeometry[] = [
@@ -430,7 +268,10 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
     const northFace = onWall("N", northWall);
     for (const x of [610.5, 613.3]) upper(northFace, m(x));
     opening(onWall(sign > 0 ? "W" : "E", m(bay.outer)), 372.75, 1.15, 2.72, 1.3, { cols: 2, rows: 2 });
-    opening(onWall(sign > 0 ? "W" : "E", m(back.x)), 347.4, 1.45, 2.5, 1.3, { cols: 2, rows: 2 });
+    opening(onWall(sign > 0 ? "W" : "E", m(back.x)), 347.4, 1.45, 2.5, 1.3, {
+      cols: 2,
+      rows: 2,
+    });
 
     // One-storey terraces. The survey outline includes them, the wings stop short.
     const ta = 601.41;
@@ -443,7 +284,15 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
       [ta, tz1],
       [west, tz1],
     ])
-      box(limestone, m(x) - sign * 0.07, m(x + (x === ta ? 1.05 : -0.95)), -12.5, terraceTop - 0.6, z === tz0 ? tz0 - 0.07 : tz1 - 0.9, z === tz0 ? tz0 + 0.9 : tz1 + 0.07);
+      box(
+        limestone,
+        m(x) - sign * 0.07,
+        m(x + (x === ta ? 1.05 : -0.95)),
+        -12.5,
+        terraceTop - 0.6,
+        z === tz0 ? tz0 - 0.07 : tz1 - 0.9,
+        z === tz0 ? tz0 + 0.9 : tz1 + 0.07,
+      );
     rail(
       [
         [m(west), tz1 - 0.35],
@@ -510,7 +359,12 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
     [mirror(bay.inner), cap, crest],
     [bay.inner, cap, crest],
   ]);
-  bar(gutter, [bay.inner, recess.top - 0.3, recess.z + 0.35], [mirror(bay.inner), recess.top - 0.3, recess.z + 0.35], 0.16);
+  bar(
+    gutter,
+    [bay.inner, recess.top - 0.3, recess.z + 0.35],
+    [mirror(bay.inner), recess.top - 0.3, recess.z + 0.35],
+    0.16,
+  );
   box(roofing, shoulder, mirror(shoulder), cap - 0.1, cap, back.z0 - 0.2, crest);
   box(roofing, west + 6.88, east - 6.88, cap - 0.1, cap - 0.01, 357.1, 362.8);
 
@@ -538,7 +392,11 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   // ---- Portico --------------------------------------------------------------
   const hub = { x: axisX, z: 376.6 };
   const ringPart = (r: number, y0: number, y1: number, open = false) =>
-    new CylinderGeometry(r, r, y1 - y0, 48, 1, open, -Math.PI / 2 - 0.14, Math.PI + 0.28).translate(hub.x, (y0 + y1) / 2, hub.z);
+    new CylinderGeometry(r, r, y1 - y0, 48, 1, open, -Math.PI / 2 - 0.14, Math.PI + 0.28).translate(
+      hub.x,
+      (y0 + y1) / 2,
+      hub.z,
+    );
   for (const [r, y0, y1] of [
     [4.42, -0.12, 0.02],
     [4.3, -0.52, -0.12],
@@ -579,7 +437,11 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
     back3(limestone, x - 0.2, x + 0.2, floor, -1.5, 0.02, 0.26);
   opening(back3, axisX, -4.6, -2.2, 1.95, { cols: 3, frame: null });
   back3(metal, axisX - 1, axisX + 1, -6.1, -4.6, 0.05, 0.12);
-  opening(back3, axisX, floor + 0.05, -6.1, 1.95, { cols: 2, rows: 3, frame: null });
+  opening(back3, axisX, floor + 0.05, -6.1, 1.95, {
+    cols: 2,
+    rows: 3,
+    frame: null,
+  });
   back3(metal, axisX - 0.05, axisX + 0.05, floor, -6.6, 0.05, 0.14);
   for (const x of [629.15, mirror(629.15)]) {
     opening(back3, x, -4.2, -2.4, 0.75, { trim: 0.18 });
@@ -829,9 +691,16 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   doors(metal, porch.north + 0.2, porch.south - 0.2, floor, -5.3, 0, 0.03);
   for (let i = 0; i < 4; i++) {
     const z = 295.95 + i * 1.12;
-    opening(doors, z + 0.4, floor + 0.1, -6.35, 0.94, { frame: null, cols: 1, rows: 2 });
+    opening(doors, z + 0.4, floor + 0.1, -6.35, 0.94, {
+      frame: null,
+      cols: 1,
+      rows: 2,
+    });
   }
-  const plaque = new Mesh(new BoxGeometry(0.04, 0.3, 1.1), lettering("Leeds School of Business", "#f4ece2", "#9b2f27", 1024, 38));
+  const plaque = new Mesh(
+    new BoxGeometry(0.04, 0.3, 1.1),
+    lettering("Leeds School of Business", "#f4ece2", "#9b2f27", 1024, 38),
+  );
   plaque.position.set(porch.west - 0.09, -4.28, 297.5);
   group.add(plaque);
 
@@ -874,7 +743,9 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   projectFinish(porchWall, "sandstone");
   front.push(porchWall);
   add(
-    extruded([...arch(1.78, -5.3, -5.3).slice(2), ...arch(1.4, -5.3, -5.3).slice(2).reverse()], 0.16).rotateY(Math.PI / 2).translate(west - 0.12, 0, 347.15),
+    extruded([...arch(1.78, -5.3, -5.3).slice(2), ...arch(1.4, -5.3, -5.3).slice(2).reverse()], 0.16)
+      .rotateY(Math.PI / 2)
+      .translate(west - 0.12, 0, 347.15),
     limestone,
   );
   box(limestone, west - 0.08, west + 0.62, -5.62, -5.3, 344.4, 345.95);
@@ -890,7 +761,11 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   ]);
   bar(gutter, [west - 0.33, hood.low - 0.2, hood.z0 - 0.35], [west - 0.33, hood.high + 0.06, northWall], 0.1, 0.24);
   front.push(blockOf(west + 0.5, 610.2, floor, hood.low, hood.z0, hood.z0 + 0.4));
-  for (const z of [345.2, 347.1, 349]) opening(onWall("W", 615.38), z, floor + 0.1, -5.9, 1.1, { cols: 2, rows: 4 });
+  for (const z of [345.2, 347.1, 349])
+    opening(onWall("W", 615.38), z, floor + 0.1, -5.9, 1.1, {
+      cols: 2,
+      rows: 4,
+    });
 
   // Service link on the east, between the front block and the wing.
   old.push(blockOf(mirror(back.x) - 0.3, wing.east, footing, 1.58, 340.5, northWall));
@@ -946,20 +821,35 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
     const edges = [1.7, ...lights.flat(), 12.95];
     for (let i = 0; i < edges.length; i += 2) wall(limestone, z(edges[i + 1]), z(edges[i]), floor, 4.62, 0, 0.3);
     for (const [a, b] of lights) {
-      opening(wall, z((a + b) / 2), -3.2, 4.62, b - a, { frame: null, cols: 2, rows: 5 });
+      opening(wall, z((a + b) / 2), -3.2, 4.62, b - a, {
+        frame: null,
+        cols: 2,
+        rows: 5,
+      });
       wall(metal, z(b), z(a), -4.1, -3.2, 0.02, 0.1);
       wall(metal, z(b), z(a), 3.6, 4.62, 0.05, 0.12);
     }
     for (const [a, b] of [lights[0], lights[4]])
-      opening(wall, z((a + b) / 2), floor + 0.15, -4.55, b - a, { frame: null, cols: 2, rows: 3 });
+      opening(wall, z((a + b) / 2), floor + 0.15, -4.55, b - a, {
+        frame: null,
+        cols: 2,
+        rows: 3,
+      });
     wall(limestone, z(10.72), z(3.55), floor, -5.75, 0, 0.2);
     wall(metal, z(9.95), z(4.4), floor, -5.95, 0.2, 0.24);
     for (let i = 0; i < 5; i++)
-      opening((m, a0, a1, y0, y1, d0, d1) => wall(m, a0, a1, y0, y1, d0 + 0.22, d1 + 0.22), z(4.95 + i * 1.11), floor + 0.05, -6.1, 1, {
-        frame: null,
-        cols: 1,
-        rows: 2,
-      });
+      opening(
+        (m, a0, a1, y0, y1, d0, d1) => wall(m, a0, a1, y0, y1, d0 + 0.22, d1 + 0.22),
+        z(4.95 + i * 1.11),
+        floor + 0.05,
+        -6.1,
+        1,
+        {
+          frame: null,
+          cols: 1,
+          rows: 2,
+        },
+      );
     wall(metal, z(10.2), z(4.15), -5.98, -5.82, 0, 0.75);
     const out = side === "E" ? 1 : -1;
     const plate = new Mesh(new BoxGeometry(5.2, 0.65, 0.03), nameplate);
@@ -969,7 +859,12 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   }
   const bridgeFace = onWall("E", tower.east);
   box(concrete, 638.5, tower.east + 0.08, -1.5, -0.6, 243.5, tower.north);
-  for (let i = 0; i < 7; i++) opening(bridgeFace, 247.8 + i * 2.88, -0.6, 6, 1.15, { trim: 0.2, cols: 1, rows: 5 });
+  for (let i = 0; i < 7; i++)
+    opening(bridgeFace, 247.8 + i * 2.88, -0.6, 6, 1.15, {
+      trim: 0.2,
+      cols: 1,
+      rows: 5,
+    });
   box(glass, 639, 650.6, footing, -1.5, 256.5, tower.north);
   for (let z = 257; z < tower.north; z += 1.5) box(metal, 650.6, 650.72, footing, -1.5, z - 0.05, z + 0.05);
   // West link: small windows over a dark glazed floor and a concrete band.
@@ -988,14 +883,6 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   for (const geometry of old) add(geometry, goldStone, "rustandy-walls");
   add(surface(roofs, "tile"), tile, "koelbel-roof");
   add(plain, tile, "koelbel-roof");
-  const cube = new BoxGeometry(1, 1, 1);
-  for (const [material, matrices] of boxes) {
-    const mesh = new InstancedMesh(cube, material, matrices.length);
-    mesh.name = "leeds-parts";
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
-  }
+  flush();
   return { group };
 }

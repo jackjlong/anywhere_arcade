@@ -162,24 +162,7 @@ export function publicCourts(grade: Grade) {
     bed(-162.45 + s * 11.8, -111.1, 13);
     bed(-162.45 + s * 6.24, -117.6, 3);
   }
-  // UMC south terrace. Leave the pathway between the mapped south doors
-  // clear. Keep the canopy high enough for the camera at normal pitch.
-  const door = -61.69,
-    sill = grade(door, 238.84);
-  // Leave space above the compressed jump camera under the canopy.
-  const canopy = sill + 5.27;
-  box(door, canopy, 240.44, 8.85, 0.16, 3.44, iron);
-  box(door, canopy + 0.15, 240.44, 9, 0.14, 3.55, stone);
-  lettering("UNIVERSITY MEMORIAL CENTER", door, canopy - 0.1, 242.256, 8.84, 0.54);
-  box(door, canopy - 0.11, 242.17, 8.9, 0.58, 0.12, iron);
-  for (const side of [-1, 1]) {
-    const x = door + side * 4;
-    box(x, sill + 2.5, 241.83, 0.32, 5.58, 0.32, iron);
-    box(x, sill + 0.26, 241.83, 0.55, 0.88, 0.55, stone);
-    block(x, 241.83, 0.55, 0.55);
-    tall.push(rings[rings.length - 1]);
-    bed(door + side * 5.7, 242.29, 2.44);
-  }
+  // UMC south terrace.
   // Fixed picnic tables, four individual seats on steel pedestals.
   for (const x of [-75.5, -70.2, -54.1, -49.1]) {
     const z = x < -60 ? 246 : 245.6;

@@ -4,7 +4,7 @@ import { breezeTime } from "./breeze.ts";
 import { addSwifts } from "./air.ts";
 import { createPeople } from "./people.ts";
 import { captureQuad } from "./reflections.ts";
-import { Clock, LoadingManager, PerspectiveCamera, WebGLRenderer } from "three";
+import { Clock, type FogExp2, LoadingManager, PerspectiveCamera, WebGLRenderer } from "three";
 import { createCampus } from "./campus.ts";
 import { createWalker } from "./walk.ts";
 import { createStudent } from "./student.ts";
@@ -67,8 +67,12 @@ function start() {
   const { sun, scene } = world;
 
   // Inspection can hold the camera where a reference photo was taken, so a
-  // facade is compared from the same spot through the same lens.
-  let pinned: { x: number; y: number; z: number; yaw: number; pitch: number; fov: number } | undefined;
+  // facade is compared from the same spot through the same lens. `shift` moves
+  // the picture centre for a cropped photo and `clear` lifts the haze for aerials.
+  type Lens = { x: number; y: number; z: number; yaw: number; pitch: number; fov: number; shift?: number; clear?: boolean };
+  let pinned: Lens | undefined;
+  let shifted = 0;
+  let haze = 0;
   if (new URLSearchParams(location.search).has("inspect")) {
     Object.assign(window, {
       campusVisit: walker.teleport,
@@ -104,9 +108,15 @@ function start() {
     const desired = reduced.matches ? 0 : Math.max(0, Math.min(1, (walker.speed - 2) / 3.4)) * 2.6;
     strideZoom += (desired - strideZoom) * (1 - Math.exp(-4 * dt));
     const fov = pinned?.fov ?? (camera.aspect < 0.85 ? 67 : 52) + strideZoom;
-    if (Math.abs(camera.fov - fov) > 0.01) {
+    const shift = pinned?.shift ?? 0;
+    if (Math.abs(camera.fov - fov) > 0.01 || shift !== shifted) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
+      shifted = shift;
+      if (shift) {
+        camera.projectionMatrix.elements[9] += 2 * shift;
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      }
     }
     people.update(dt, feet.x, feet.z);
     // Fix the light projection between tree batches to avoid shimmering.
@@ -139,11 +149,16 @@ function start() {
     if (sun.shadow.needsUpdate) shadowAge = 0;
     if (!startup.ready) world.daylight.prepareSky();
     world.daylight.update(feet.x, feet.z);
+    const fog = scene.fog as FogExp2;
+    if (pinned?.clear) {
+      haze = fog.density || haze;
+      fog.density = 0;
+    } else fog.density ||= haze;
     if (!startup.ready) {
       captureQuad(renderer, world);
       world.daylight.installGrade();
     }
-    people.cull(world.cull(camera));
+    people.cull(world.cull(camera, pinned?.clear));
     renderer.render(scene, camera);
     if (!startup.ready) {
       // The library reflection's shadow pass uploaded the unculled instance

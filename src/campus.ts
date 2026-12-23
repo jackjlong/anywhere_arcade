@@ -106,7 +106,7 @@ export interface CampusWorld {
   elevationAt: (x: number, z: number) => number;
   rings: { x: number; z: number }[][];
   cameraRings: { x: number; z: number }[][];
-  cull: (camera: Camera) => Volumes;
+  cull: (camera: Camera, clear?: boolean) => Volumes;
   compact: (x: number, z: number) => void;
   updateFlag: () => void;
   nearTrunks: NearTrunk[];
@@ -297,10 +297,6 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     [-113, -12, 17, 6.9, 0],
     [-187, -108, 15, 3.2, 1],
     [-137, -107, 12.4, 3.1, 1],
-    [-70, 253, 13.8, 6.4, 0],
-    [-63, 262, 16.4, 7.3, 0],
-    [-32, 259, 15.5, 7.4, 0],
-    [-27, 249, 11.6, 3.4, 1],
   ]) {
     if (z > 235 && ground.onPaving(x, z)) continue;
     const specimen: TreeInstance = {
@@ -415,7 +411,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   ]);
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
-  function cull(camera: Camera) {
+  function cull(camera: Camera, clear = false) {
+    view.reach = clear ? Infinity : 720;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
@@ -513,7 +510,12 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
 /** Procedural crowns in front of the three facades, and on the lawn sightlines, come out. */
 function blocksFacade(tree: TreeInstance): boolean {
   // The limestone bay and balcony on the UMC west front.
-  if (!tree.mapped && tree.x > -127 && tree.x < -98 && tree.z > 199 && tree.z < 233) return true;
+  if (tree.x > -145 && tree.x < -98 && tree.z > 195 && tree.z < 235) return true;
+  // Its south-west colonnade and terrace stand behind low shrubs in every photograph.
+  if (tree.x > -114 && tree.x < -58 && tree.z > 240 && tree.z < 294) return true;
+  // South arcade from the terrace photographs.
+  if (tree.x > -78 && tree.x < -18 && tree.z > 242 && tree.z < 278) return true;
+  if (!tree.mapped && tree.x > -104 && tree.x < -84 && tree.z > 160 && tree.z < 178) return true;
   // Leeds south steps. The photographed spruces stand to either side.
   if (Math.abs(tree.x - 631.86) < 4.6 && tree.z > 376 && tree.z < 404) return true;
   // The west lawn of Leeds is open in the aerial and in both west photographs.
