@@ -3,6 +3,7 @@ import { grassVisibility, type Volumes } from "./visibility.ts";
 import { eastSkyline, paintPerimeter, paintCrossing, perimeterRoads } from "./perimeter.ts";
 import { paintBridgeAprons } from "./varsitySite.ts";
 import { breezeTime, breezeVertex } from "./breeze.ts";
+import { glsl, palette } from "./look.ts";
 import {
   BufferGeometry,
   DataTexture,
@@ -355,9 +356,17 @@ function paintSurveyedWalks(
 // door. Each rectangle is measured from the nearest OSM edge to the entry.
 function paintEntranceAprons(ctx: CanvasRenderingContext2D) {
   ctx.strokeStyle = ctx.fillStyle;
-  // Paved court between Cristol and the UMC.
+  // Paved court between Cristol and the UMC, and chamfered Norlin west apron.
   ctx.fillRect(-89, 135, 45, 36);
-  ctx.fillRect(-43.1, -14.3, 16.2, 26.6);
+  ctx.beginPath();
+  ctx.moveTo(-41.9, -10.47);
+  ctx.lineTo(-38.24, -14.23);
+  ctx.lineTo(-26.9, -14.23);
+  ctx.lineTo(-26.9, 12.0);
+  ctx.lineTo(-38.13, 12.0);
+  ctx.lineTo(-41.9, 9.97);
+  ctx.closePath();
+  ctx.fill();
   // Baker south porch sits 12.0 m north of Baker Drive. The court opens
   // between the south wings; stop both pads at the street edge.
   ctx.fillRect(255.09, 221.28, 8.56, 12.22);
@@ -384,18 +393,15 @@ function paintEntranceAprons(ctx: CanvasRenderingContext2D) {
   ctx.fillRect(95.7, 101.6, 3.7, 8.1);
   ctx.fillRect(37.1, 277.1, 10.6, 6.2);
   ctx.fillRect(43.9, 252.8, 6.4, 5.1);
-  ctx.fillRect(-82.2, 238.6, 4.5, 4.5);
   ctx.fillRect(-3, -179.3, 6, 10.6);
   ctx.fillRect(-67, -204.58, 9, 4.15);
   ctx.fillRect(-180, -120, 35, 9);
   // Follow the crosswalk axis up to the three portals of Macky.
   ctx.fillRect(-165.3, -115, 5.5, 13);
-  // UMC south terrace runs the Euclid facade. The surveyed south walk
-  // only reaches the west door; the east colonnade and terrace doors
-  // sit up to 30 m off that footway.
-  ctx.fillRect(-85.1, 238.55, 62.1, 10.7);
-  ctx.fillRect(-64, 247, 4.5, 4.6);
-  ctx.fillRect(-86.2, 252.4, 8.1, 3.8);
+  // UMC south terrace runs the Euclid facade. Keep one continuous pad
+  // across the south colonnade and flush with the SW wing wall.
+  ctx.fillRect(-84.95, 238.55, 61.95, 13.05);
+  ctx.fillRect(-84.95, 249.0, 6.85, 7.1);
   // Folsom's south plaza already meets the horseshoe. East and north
   // gates still sit 2–6.5 m off the nearest service street.
   ctx.lineCap = ctx.lineJoin = "round";
@@ -609,7 +615,6 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
     shader.uniforms.paving = { value: paving };
     shader.fragmentShader =
       masks +
-      quadLawn +
       "uniform sampler2D grass, paving;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
@@ -617,48 +622,43 @@ export function campusSurface(elevationAt: Elevation, mask: Texture, loader: Tex
       vec2 uv = vec2(vMapUv.x, 1.0-vMapUv.y);
       vec2 p = uv * ${span}.0 + vec2(${left}.0,${top}.0);
       vec3 m = coverage(p,map);
-      float edge = clamp(fwidth(m.r),0.045,0.45);
-      float paved = smoothstep(.48-edge,.48+edge,m.r);
+      // 5-tap rotated Gaussian filter eliminates 25 cm / 50 cm bilinear diamond
+      // scallops on diagonal path edges while keeping field lines sharp.
+      vec2 d = vec2(.12, .29);
+      vec3 mAvg = m * .24 + (
+        coverage(p + d, map) +
+        coverage(p - d, map) +
+        coverage(p + vec2(-d.y, d.x), map) +
+        coverage(p + vec2(d.y, -d.x), map)
+      ) * .19;
+      float pathEdge = clamp(fwidth(mAvg.r) * 1.15, 0.075, 0.35);
+      float paved = smoothstep(.48 - pathEdge, .48 + pathEdge, mAvg.r);
       vec3 closeup = texture2D(grass, p / 3.2).rgb;
       vec3 broad = texture2D(grass, mat2(.8,-.6,.6,.8)*p / 22.).rgb;
-      // Subtle mowing bands across the quad. Use the two existing turf
-      // samples for warm, drier patches instead of repeating another tile.
-      float mow = 1.+.072*tanh(3.*sin(p.y*1.64+p.x*.12));
+      // Flat color first. Broad patches of drier turf and soft mowing bands
+      // carry the lawn, and single blades only show around the feet.
+      float near = 1. - smoothstep(4., 30., length(vViewPosition));
+      float drift = lookNoise(vec3(p * .034, 1.)) * .65 + lookNoise(vec3(p * .13, 7.)) * .35;
+      float dry = smoothstep(.5, .92, drift + (broad.r - .2) * .5);
+      vec3 turf = mix(${glsl(palette.grass)}, ${glsl(palette.dryGrass)}, dry * .75);
       float field = smoothstep(.03,.18,m.g-m.r);
-      mow=mix(mow,.94+.095*tanh(5.*sin(p.x*.55)),field);
-      float lightness = dot(closeup,vec3(.9,2.7,.4)) * (.67 + 1.6 * broad.g);
-      float dry = smoothstep(.13,.36,broad.r*.68 + closeup.r*.32);
-      vec3 turf = mix(vec3(.091,.202,.039),vec3(.135,.223,.055),dry) * lightness * mow;
-      // The library lawn has a close cut. Broader passes across the
-      // approach and softer highlights keep the 3.2 m tile from sparkling.
-      float quad = quadLawn(p);
-      float cut = 1. + .095 * tanh(2.6 * sin(p.x * .96 + p.y * .19 + broad.g * .48));
-      vec3 lawn = mix(vec3(.067,.159,.033), vec3(.131,.209,.049), dry);
-      turf = mix(turf, lawn * (.39 + .54 * lightness) * cut, quad);
-      turf = mix(turf, vec3(.58,.61,.51), .85*smoothstep(.19,.72,m.g-m.r));
-      turf *= 1.-.34*smoothstep(.04,.45,m.r);
+      float mow = mix(tanh(3.*sin(p.y*1.64+p.x*.12)) * .035, tanh(5.*sin(p.x*.55)) * .075, field);
+      turf *= 1. + mow * (1. - smoothstep(90., 260., length(vViewPosition)));
+      turf *= mix(1., .8 + 1.35 * dot(closeup, vec3(.4,1.,.2)), .55 * near + .12);
+      turf = mix(turf, vec3(.78,.76,.62), .85*smoothstep(.19,.72,m.g-m.r));
+      turf *= 1.-.2*smoothstep(.04,.45,mAvg.r);
       vec3 stone = texture2D(paving, p/5.).rgb;
-      float value = m.g/max(m.r,.01);
-      // Keep asphalt cooler and lighter than cast shadows. Fine aggregate
-      // breaks up the large stretches of road without another texture.
-      vec3 asphalt = vec3(.070,.075,.084) * (.73 + .74*stone.g + .72*closeup.g);
+      vec3 slab = textureLod(paving, p/5., 12.).rgb;
+      float value = mAvg.g/max(mAvg.r,.01);
+      vec3 grain = mix(vec3(1.), stone / slab, .16 + .4 * near) * (.94 + .12 * drift);
+      vec3 asphalt = ${glsl(palette.asphalt)} * mix(vec3(1.), grain, .6);
       float concrete = smoothstep(.29,.49,value);
-      vec3 path = mix(asphalt, stone * (value*value*3.1), concrete);
-      float wet = (1.-smoothstep(.025,.09,m.g))*paved;
-      vec3 water=mix(vec3(.04,.15,.19),vec3(.12,.29,.32),stone.r*closeup.g*3.);
-      diffuseColor.rgb *= mix(mix(turf,path,paved),water,wet)*m.b;
+      vec3 path = mix(asphalt, ${glsl(palette.path)} * grain * clamp(value * 1.36, .7, 1.08), concrete);
+      float wet = (1.-smoothstep(.025,.09,mAvg.g))*paved;
+      vec3 water=${glsl(palette.water)} * (.85 + .3 * drift);
+      diffuseColor.rgb *= mix(mix(turf,path,paved),water,wet)*mix(vec3(.5,.55,.72), vec3(1.), mAvg.b);
     `,
       );
-    // Give sunlit grass and concrete separate warm tones. Reflected sky
-    // light stays cool in shade. The paved mask excludes road asphalt.
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `
-        vec3 tint = mix(vec3(.29,.22,-.12), vec3(1.08,.17,-.77) * concrete, paved);
-        outgoingLight += reflectedLight.directDiffuse * tint * quad;
-        #include <opaque_fragment>
-      `,
-    );
   };
   const surface = new Mesh(grid, material);
   surface.add(eastSkyline(elevationAt));
@@ -772,10 +772,10 @@ export function lawnBlades(
           transformed.xz += gust * flex * .27;
           transformed.y -= dot(gust, gust) * flex * .04;
         }
-        vec3 tip = vec3(.24,.334,.086);
-        vec3 base = vec3(.091,.162,.036);
-        vColor = mix(.5 * vColor, position.y > 0. ? tip : base, .68 * quad) * mask.b;
-        lawnBounce = .14 * quad;
+        vec3 tip = ${glsl(palette.grass)} * 1.12;
+        vec3 base = ${glsl(palette.grass)} * .72;
+        vColor = mix(.5 * vColor, position.y > 0. ? tip : base, .82) * mix(vec3(.5,.55,.72), vec3(1.), mask.b);
+        lawnBounce = .04;
       `,
         );
     // Match the indirect light on the underlying turf in canopy shade.

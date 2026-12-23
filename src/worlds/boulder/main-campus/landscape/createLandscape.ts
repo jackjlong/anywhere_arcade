@@ -61,10 +61,10 @@ function treeView(shader: WebGLProgramParametersWithUniforms) {
 }
 
 const BARK = ["#806754", "#75655a", "#8a7667", "#6c594d"]
-const BROAD = ["#607b3d", "#889c54", "#588348", "#739052", "#879a40", "#4a713b"]
+const BROAD = ["#5f7f3e", "#7b9246", "#567b43", "#6b8a46", "#80903f", "#4c713c"]
 const quadTrees = { west: -205, east: -35, halfWidth: 33 }
-const QUAD = ["#809354", "#68864d", "#64854e", "#758e46", "#66814a", "#59783d"]
-const NEEDLE = ["#40664e", "#4c705a", "#416358", "#476345"]
+const QUAD = ["#6d8a44", "#5e7f42", "#587b45", "#718c42", "#628042", "#527540"]
+const NEEDLE = ["#3f644a", "#4a6d53", "#657562", "#456142"]
 
 /** World rectangle the lawn texture covers. UVs and the bake use the same frame. */
 export const LAWN_FRAME = { minX: -510, maxX: 600, minZ: -220, maxZ: 490 }
@@ -277,6 +277,14 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
       ).replace(
         "#include <opaque_fragment>",
         "outgoingLight += diffuseColor.rgb * 0.14;\n#include <opaque_fragment>",
+      ).replace(
+        "#include <map_fragment>",
+        // Paint leaves as masses. Keep the cutout, soften each leaf's value.
+        `
+        vec4 leaf = texture2D(map, vMapUv);
+        float value = dot(leaf.rgb, vec3(.333));
+        diffuseColor *= vec4(vec3(mix(.86, value * 1.8, .6)), leaf.a);
+        `,
       )
     }
     const variants = pine ? 1 : 2

@@ -68,7 +68,8 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
   const mirror = new Matrix4().makeScale(1, -1, 1).setPosition(0, 2 * waterLevel, 0);
   let lake = false;
   return {
-    /** Fog transmits less than 0.4% of the surface color beyond 720 m. */
+    /** How far solid buildings and ground are drawn. Smaller parts pass a
+     * shorter limit to `box`, and the mountains pass none. */
     reach: 720,
     update(camera: Camera, lightDirection?: Vector3) {
       shadowRay = lightDirection;
@@ -104,7 +105,8 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
       }
       return true;
     },
-    sphere(s: Sphere) {
+    sphere(s: Sphere, limit?: number) {
+      if (limit !== undefined && this.reach < Infinity && s.center.distanceTo(eye) - s.radius > limit) return false;
       if (lake && reflection.intersectsSphere(s)) return true;
       if (!direct.intersectsSphere(s)) return false;
       const { x, y, z } = s.center,
@@ -113,8 +115,9 @@ export function cameraVolumes(wall?: Box3, westWalls: Box3[] = []) {
         !screen?.hides(x - r, y - r, x + r, y + r, z + r) && !behindLibrary(x - r, y - r, z - r, y + r, z + r)
       );
     },
-    box(b: Box3) {
-      if (b.distanceToPoint(eye) > this.reach) return false;
+    box(b: Box3, limit?: number) {
+      // An unlimited view, such as an aerial still, lifts every limit.
+      if (this.reach < Infinity && b.distanceToPoint(eye) > (limit ?? this.reach)) return false;
       return (
         (lake && reflection.intersectsBox(b)) ||
         (direct.intersectsBox(b) &&
@@ -129,11 +132,11 @@ export type Volumes = ReturnType<typeof cameraVolumes>;
 
 /** Only rigid groups with a fixed world transform belong here. Keep
  * anything touching the directional light volume for its shadow pass. */
-export function landmarkVisibility(landmarks: Object3D[]) {
+export function landmarkVisibility(landmarks: Object3D[], limit?: number) {
   const bounds = landmarks.map((object) => new Box3().setFromObject(object).expandByScalar(1));
   return (view: Volumes, shadow: Frustum) => {
     for (let i = 0; i < landmarks.length; i++) {
-      landmarks[i].visible = view.box(bounds[i]) || shadow.intersectsBox(bounds[i]);
+      landmarks[i].visible = view.box(bounds[i], limit) || shadow.intersectsBox(bounds[i]);
     }
   };
 }
@@ -149,7 +152,7 @@ function uploadPrefix(attribute: BufferAttribute | null | undefined, count: numb
  * Swapping instead of deleting keeps all transforms available for shadows,
  * a turn in place, or the next mirror pass. Rebuild bounds only on a new
  * population, e.g. when the walker has covered another six metres. */
-export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
+export function dynamicVisibility(mesh: InstancedMesh, padding = 0, limit?: number) {
   const bounds: Sphere[] = [];
   const transform = new Matrix4();
   const matrix = mesh.instanceMatrix;
@@ -209,7 +212,7 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
       }
     },
     cull(view: Volumes) {
-      mesh.count = visible = partition(0, view.sphere);
+      mesh.count = visible = partition(0, (s) => view.sphere(s, limit));
       casters = mesh.castShadow ? partition(visible, view.castsIntoView) : total;
       if (dirty) {
         // Upload the full local population so a turn can expose an already
@@ -225,7 +228,7 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0) {
 
 /** Retain the shared terrain grid for feet, grass and shading.
  * Only the index list changes, and only when a tile enters or leaves view. */
-export function terrainVisibility(geometry: PlaneGeometry) {
+export function terrainVisibility(geometry: PlaneGeometry, limit?: number) {
   const { widthSegments: w, heightSegments: h } = geometry.parameters;
   const positions = geometry.getAttribute("position");
   const indices = geometry.getIndex()!;
@@ -249,13 +252,13 @@ export function terrainVisibility(geometry: PlaneGeometry) {
       tiles.push({ box, data, active: true });
     }
   }
-  return indexVisibility(geometry, tiles);
+  return indexVisibility(geometry, tiles, limit);
 }
 
 /** Coordinates in each material batch are already in world space. Bound each
  * building once, including its towers, roof overhangs and projecting details.
  * The same draw must also retain off-camera buildings casting shadows. */
-export function buildingVisibility(geometry: BufferGeometry, ends: number[]) {
+export function buildingVisibility(geometry: BufferGeometry, ends: number[], limit?: number) {
   const index = geometry.getIndex()!;
   const positions = geometry.getAttribute("position");
   const corner = new Vector3();
@@ -265,7 +268,7 @@ export function buildingVisibility(geometry: BufferGeometry, ends: number[]) {
     for (let j = start; j < end; j++) box.expandByPoint(corner.fromBufferAttribute(positions, index.getX(j)));
     return { box, data: index.array.slice(start, end), active: true };
   });
-  return indexVisibility(geometry, tiles);
+  return indexVisibility(geometry, tiles, limit);
 }
 
 /** The GPU wraps the same 1 m squares around the eye. Retain the entire
@@ -301,13 +304,14 @@ export function grassVisibility(geometry: BufferGeometry, reach: number) {
 function indexVisibility(
   geometry: BufferGeometry,
   tiles: { box: Box3; data: ArrayLike<number>; active: boolean }[],
+  limit?: number,
 ) {
   const indices = geometry.getIndex()!;
   indices.setUsage(DynamicDrawUsage);
   return (view: Volumes, shadow?: Frustum) => {
     let changed = false;
     for (const tile of tiles) {
-      const active = view.box(tile.box) || !!shadow?.intersectsBox(tile.box);
+      const active = view.box(tile.box, limit) || !!shadow?.intersectsBox(tile.box);
       if (tile.active !== active) changed = true;
       tile.active = active;
     }
@@ -328,7 +332,7 @@ function indexVisibility(
 /** Static instances are usually built in spatial order, e.g. along a facade.
  * Cache short runs of transforms
  * and submit only those intersecting the view, water or light volume. */
-export function instanceVisibility(mesh: InstancedMesh, span = 24) {
+export function instanceVisibility(mesh: InstancedMesh, span = 24, limit?: number) {
   mesh.updateWorldMatrix(true, false);
   let visible = mesh.count,
     total = mesh.count;
@@ -340,8 +344,8 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24) {
   mesh.onAfterShadow = () => {
     mesh.count = visible;
   };
-  const source = mesh.instanceMatrix.array.slice();
-  const colors = mesh.instanceColor?.array.slice();
+  let source = mesh.instanceMatrix.array.slice();
+  let colors = mesh.instanceColor?.array.slice();
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.instanceColor?.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
@@ -349,20 +353,32 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24) {
   const matrix = new Matrix4(),
     current = new Box3();
   mesh.geometry.computeBoundingBox();
-  for (let start = 0; start < mesh.count; start += span) {
-    const box = new Box3();
-    const end = Math.min(start + span, mesh.count);
-    for (let i = start; i < end; i++) {
-      mesh.getMatrixAt(i, matrix);
-      matrix.premultiply(mesh.matrixWorld);
-      box.union(current.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix));
+  function buildRuns(initialActive: number) {
+    runs.length = 0;
+    for (let start = 0; start < mesh.count; start += span) {
+      const box = new Box3();
+      const end = Math.min(start + span, mesh.count);
+      for (let i = start; i < end; i++) {
+        mesh.getMatrixAt(i, matrix);
+        matrix.premultiply(mesh.matrixWorld);
+        box.union(current.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix));
+      }
+      runs.push({ box, start, end, active: initialActive });
     }
-    runs.push({ box, start, end, active: 1 });
   }
-  return (view: Volumes, shadow: Frustum) => {
+  buildRuns(1);
+  function refresh() {
+    mesh.updateWorldMatrix(true, false);
+    source = mesh.instanceMatrix.array.slice(0, mesh.count * 16);
+    colors = mesh.instanceColor?.array.slice(0, mesh.count * 3);
+    visible = total = mesh.count;
+    mesh.visible = total > 0;
+    buildRuns(-1);
+  }
+  const filter = (view: Volumes, shadow: Frustum) => {
     let changed = false;
     for (const run of runs) {
-      const active = view.box(run.box) ? 1 : mesh.castShadow && shadow.intersectsBox(run.box) ? 2 : 0;
+      const active = view.box(run.box, limit) ? 1 : mesh.castShadow && shadow.intersectsBox(run.box) ? 2 : 0;
       if (active !== run.active) changed = true;
       run.active = active;
     }
@@ -383,4 +399,5 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24) {
     uploadPrefix(mesh.instanceMatrix, count);
     uploadPrefix(mesh.instanceColor, count);
   };
+  return Object.assign(filter, { refresh });
 }
