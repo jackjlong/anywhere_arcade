@@ -18,6 +18,7 @@ import type { Camera, Frustum } from "three";
 import { publicCourts, fieldThresholds } from "./courts.ts";
 import { createVarsity } from "./varsity.ts";
 import { createFolsom, folsomRings } from "./folsom.ts";
+import { createKoelbel } from "./koelbel.ts";
 import { createSewall, sewallRings, sewallObstacles, sewallField } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { createBicycles } from "./bicycles.ts";
@@ -345,6 +346,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
 
   const umc = createUmc(buildings, elevationAt);
   scene.add(umc.group);
+  const leeds = createKoelbel(elevationAt, buildings);
+  scene.add(leeds.group);
   const cullLandmarks = landmarkVisibility([
     ...landmarks,
     furniture.group,

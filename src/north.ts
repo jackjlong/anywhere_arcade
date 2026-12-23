@@ -11,6 +11,7 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  Path,
   PlaneGeometry,
   Shape,
   SphereGeometry,
@@ -208,6 +209,7 @@ export function createNorth(grade: Grade, buildings: Group) {
   const matrices: Matrix4[] = [],
     colors: Color[] = [];
   const stone = 0xd4bda4,
+    limestone = 0xe4d2bc,
     metal = 0x262628,
     bronze = 0x615246;
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, a = 0) {
@@ -249,55 +251,132 @@ export function createNorth(grade: Grade, buildings: Group) {
       box(center + (i % 2 ? -1 : 1) * step * 0.34, base + 1.09, z + 0.12, 0.042, 0.44, 0.055, stone);
     }
   }
+  function darkDoors(x: number, base: number, z: number, width: number, count: number, h: number) {
+    const step = width / count;
+    box(x, base + h / 2, z, width + 0.18, h + 0.22, 0.12, metal);
+    for (let i = 0; i < count; i++) {
+      const center = x + (i - (count - 1) / 2) * step;
+      box(center, base + h / 2, z + 0.05, step - 0.08, h - 0.1, 0.06, 0x1a1b1e);
+      box(center, base + h * 0.52, z + 0.09, step - 0.22, 0.06, 0.04, metal);
+    }
+  }
+  function archRing(
+    x: number,
+    spring: number,
+    z: number,
+    r: number,
+    yaw = 0,
+  ) {
+    for (let j = 0; j < 21; j++) {
+      const a = (Math.PI * (j + 0.5)) / 21;
+      const lx = r * Math.cos(a),
+        ly = r * Math.sin(a);
+      matrices.push(
+        new Matrix4()
+          .makeRotationY(yaw)
+          .multiply(new Matrix4().makeRotationZ(a - Math.PI / 2))
+          .scale(new Vector3(0.4, r * 0.16, 0.26))
+          .setPosition(x + lx * Math.cos(yaw), spring + ly, z - lx * Math.sin(yaw)),
+      );
+      colors.push(new Color(j % 2 ? limestone : 0xd4c0a4));
+    }
+  }
 
   const rec = grade(108.39, -98.19);
-  // Entrance proportions from CU's fall 2021 photo. OSM parts 1352396537,
-  // 1352396538 and 1352405862–66 locate the projecting arch and five bays.
+  // South entry from the June 2025 Commons photo, CU Recreation west view,
+  // and Davis Partnership elevations: five-bay arcade, limestone portal,
+  // four doors, and a wide upper light over the lettered arch.
   shell("CU Student Recreation Center", rec + 4);
+  // Upper story sits behind the OSM arcade (part 1352396537). Hip eave
+  // follows the 13 m south roof parts.
+  block(100.5, rec + 7.55, -102.05, 26.9, 4.9, 3.55);
   block(100.54, rec + 4.32, -100, 26.9, 1.05, 3.62);
-  block(106.7, rec + 4.69, -100.05, 7.6, 1.56, 3.82);
+  block(106.7, rec + 4.78, -100.12, 7.85, 1.72, 4.05);
   for (const [x, w] of [
     [94.99, 15.79],
     [112.31, 3.56],
   ])
-    box(x, rec + 4.86, -100, w, 0.11, 3.83, stone);
-  box(106.7, rec + 5.49, -100.05, 7.85, 0.13, 4.06, stone);
-  for (const x of [88.93, 91.96, 95, 98.02, 101.03, 112.26]) {
+    box(x, rec + 4.86, -100, w, 0.11, 3.83, limestone);
+  box(106.7, rec + 5.62, -100.12, 8.15, 0.18, 4.28, limestone);
+  box(100.5, rec + 5.18, -98.28, 26.4, 0.22, 0.34, limestone);
+  for (const x of [88.93, 91.96, 95, 98.02, 101.03]) {
     const base = grade(x, -98.19);
-    box(x, base + 1.49, -98.18, 2.31, 3.3, 0.07, metal);
-    panes.face(0, x, base + 1.66, -98.131, 2.14, 2.84);
-    box(x, base + 0.14, -98.14, 2.28, 0.29, 0.21, stone);
-    box(x, base + 3.14, -98.16, 2.45, 0.18, 0.2, bronze);
+    box(x, base + 1.58, -98.42, 2.18, 3.22, 0.1, metal);
+    panes.face(0, x, base + 1.7, -98.34, 2.02, 2.78);
+    box(x, base + 0.14, -98.12, 2.28, 0.29, 0.28, limestone);
+    box(x, base + 3.22, -98.14, 2.48, 0.2, 0.3, limestone);
+    // Jack-arch voussoirs over each rectangular arcade bay.
+    for (let j = 0; j < 9; j++) {
+      const t = (j - 4) / 4;
+      box(x + t * 1.12, base + 3.4 + 0.1 * (1 - t * t), -98.1, 0.26, 0.3, 0.26, j % 2 ? stone : limestone);
+    }
   }
-  // Close the entry at the mapped facade. Shaped limestone spandrel above.
-  doors(106.8, rec, -98.15, 4.54, 4, 2.46);
-  panes.face(0, 106.8, rec + 3.11, -98.08, 4.68, 1.38);
-  const lintel = new Shape();
-  lintel.moveTo(-2.42, 3.15);
-  lintel.quadraticCurveTo(0, 4.15, 2.42, 3.15);
-  lintel.lineTo(2.42, 4.23);
-  lintel.lineTo(-2.42, 4.23);
-  lintel.closePath();
-  const arch = new ExtrudeGeometry(lintel, { depth: 0.14, bevelEnabled: false }).translate(
+  // Shallow segmental limestone portal; photos show a flattened arch, not a semicircle.
+  doors(106.8, rec, -98.18, 4.54, 4, 2.46);
+  panes.face(0, 106.8, rec + 3.18, -98.1, 4.42, 1.18);
+  const surround = new Shape();
+  surround.moveTo(-3.08, 0.02);
+  surround.lineTo(3.08, 0.02);
+  surround.lineTo(3.08, 5.42);
+  surround.lineTo(-3.08, 5.42);
+  surround.closePath();
+  const opening = new Path();
+  opening.moveTo(-2.32, 0.02);
+  opening.lineTo(2.32, 0.02);
+  opening.lineTo(2.32, 2.58);
+  opening.quadraticCurveTo(0, 3.62, -2.32, 2.58);
+  opening.lineTo(-2.32, 0.02);
+  opening.closePath();
+  surround.holes.push(opening);
+  const arch = new ExtrudeGeometry(surround, { depth: 0.38, bevelEnabled: false }).translate(
     106.8,
     rec,
-    -98.05,
+    -98.08,
   );
-  panes.face(2, 106.8, rec + 4.46, -98.06, 4.92, 0.48);
-  for (const s of [-1, 1]) {
-    box(106.8 + s * 2.45, rec + 1.55, -98.12, 0.19, 3.24, 0.32, stone);
-    box(106.8 + s * 2.99, rec + 2.16, -98.06, 0.23, 1.35, 0.2, metal);
-    box(106.8 + s * 2.99, rec + 2.16, -97.95, 0.13, 1.16, 0.04, 0xffedd3);
+  panes.face(2, 106.8, rec + 4.86, -97.68, 4.72, 0.46);
+  box(106.8, rec + 5.28, -97.72, 5.28, 0.14, 0.26, limestone);
+  // 2025 Commons and Davis dusk photos: wide horizontal light above the portal.
+  box(106.8, rec + 7.18, -101.78, 3.55, 1.22, 0.2, limestone);
+  panes.face(0, 106.8, rec + 7.18, -101.66, 3.22, 0.92);
+  box(106.8, rec + 7.86, -101.72, 3.82, 0.16, 0.3, limestone);
+  box(106.8, rec + 6.5, -101.72, 3.82, 0.14, 0.28, limestone);
+  for (const x of [87.47, 90.44, 93.5, 96.51, 99.52, 102.53, 110.86]) {
+    const pier = grade(x, -98.19);
+    block(x, (pier + rec + 3.48) / 2, -97.72, 0.82, rec + 3.48 - pier, 0.7);
+    box(x, pier + 0.1, -97.62, 0.94, 0.56, 0.74, limestone);
+    box(x, rec + 3.42, -97.62, 0.96, 0.18, 0.76, limestone);
   }
+  for (const s of [-1, 1]) {
+    box(106.8 + s * 2.72, rec + 1.52, -98.02, 0.46, 3.12, 0.42, limestone);
+    box(106.8 + s * 3.28, rec + 2.16, -97.96, 0.23, 1.35, 0.2, metal);
+    box(106.8 + s * 3.28, rec + 2.16, -97.85, 0.13, 1.16, 0.04, 0xffedd3);
+  }
+  for (let i = 0; i < 3; i++)
+    box(100.4, rec + 0.09 + i * 0.15, -96.55 + i * 0.38, 24.8, 0.15, 0.72, limestone);
+  // Lower east wing beside the portal: one tall opening and a short stair, as in the 2025 photo.
+  block(116.55, rec + 2.55, -100.4, 8.4, 5.1, 4.4);
+  hip(113.9, 120.4, -104.8, -98.3, rec + 5.05, 1.15, 1.4);
+  box(116.4, rec + 1.72, -98.28, 2.55, 3.28, 0.12, metal);
+  panes.face(0, 116.4, rec + 1.78, -98.2, 2.28, 2.92);
+  for (let j = 0; j < 9; j++) {
+    const t = (j - 4) / 4;
+    box(116.4 + t * 1.22, rec + 3.42 + 0.12 * (1 - t * t), -98.18, 0.28, 0.3, 0.24, j % 2 ? stone : limestone);
+  }
+  for (const z of [-101.4, -104.6, -107.8]) {
+    box(114.12, rec + 2.05, z, 0.18, 3.15, 1.55, limestone);
+    panes.face(0, 114.04, rec + 2.05, z, 1.28, 2.82, Math.PI / 2);
+  }
+  for (let i = 0; i < 4; i++) box(120.55, rec + 0.16 + i * 0.16, -97.55 + i * 0.28, 2.4, 0.16, 0.42, limestone);
   // Layer the roof blocks within the original footprint. Heights and eaves
   // estimated from OSM roof parts and street-level proportions.
   block(99.78, rec + 6.6, -123.07, 25.34, 6.8, 42.52);
   hip(86.7, 112.87, -144.74, -101.4, rec + 10, 3, 4.4);
-  for (const x of [88.94, 92.86, 96.78, 100.7, 106.7]) {
-    const w = x === 106.7 ? 3.38 : 1.47;
-    box(x, rec + 7.29, -101.79, w + 0.28, 2.73, 0.18, stone);
-    panes.face(0, x, rec + 7.29, -101.68, w, 2.48);
-    box(x, rec + 8.74, -101.74, w + 0.63, 0.21, 0.31, stone);
+  hip(86.85, 113.95, -106.4, -98.15, rec + 10.05, 2.55, 2.2);
+  for (const x of [88.94, 92.86, 96.78, 100.7]) {
+    box(x, rec + 7.29, -101.79, 1.81, 2.78, 0.2, limestone);
+    panes.face(0, x, rec + 7.29, -101.68, 1.47, 2.48);
+    box(x, rec + 8.76, -101.74, 2.15, 0.22, 0.32, limestone);
+    box(x, rec + 5.86, -101.74, 1.99, 0.16, 0.28, limestone);
   }
   block(84.18, rec + 4.5, -167.4, 52.36, 1.47, 34.98);
   hip(57.6, 110.6, -185.24, -149.45, rec + 5.1, 2.3, 4.4);
@@ -306,17 +385,25 @@ export function createNorth(grade: Grade, buildings: Group) {
   block(183.46, rec + 5.8, -191.23, 6.02, 4.4, 50.32);
   block(114.23, rec + 6.12, -121, 3.72, 5.13, 29.5);
   box(114.23, rec + 8.7, -121, 3.78, 0.2, 29.7, stone);
-  for (const x of [87.47, 90.44, 93.5, 96.51, 99.52, 102.53, 110.86, 113.65]) {
-    const base = grade(x, -98.19);
-    block(x, (base + rec + 3.4) / 2, -98.12, 0.69, rec + 3.4 - base, 0.23);
-    box(x, base + 0.08, -98.09, 0.78, 0.52, 0.26, stone);
-  }
 
   hip(120, 186.72, -216.7, -138.88, rec + 8, 2.86, 4.1);
   hip(188.56, 254.58, -229, -176.55, rec + 4, 2.61, 4.6);
+  // South colonnade of the west wing, facing the Buff Pool deck.
+  for (let i = 0; i <= 7; i++) {
+    const x = 58.55 + i * 4.02;
+    const base = grade(x, -149.55);
+    block(x, (base + rec + 3.28) / 2, -149.48, 0.62, rec + 3.28 - base, 0.62);
+    box(x, base + 0.12, -149.46, 0.74, 0.28, 0.74, limestone);
+    box(x, rec + 3.22, -149.46, 0.76, 0.16, 0.76, limestone);
+  }
+  box(72.62, rec + 3.42, -149.42, 28.7, 0.28, 0.72, limestone);
+  for (let j = 0; j < 7; j++) {
+    const x = 60.56 + j * 4.02;
+    panes.face(0, x, rec + 1.72, -149.78, 2.86, 2.72);
+    box(x, rec + 0.22, -149.7, 3.02, 0.18, 0.22, limestone);
+  }
   // Banks of glazing around the gyms and the return overlooking the pool.
   for (const [x, z, y, n, a] of [
-    [72.6, -149.72, 2.1, 7, 0],
     [112.52, -103.95, 7.17, 1, Math.PI / 2],
     [114.06, -102.14, 1.83, 1, Math.PI / 2],
     [116.16, -120.9, 1.95, 7, Math.PI / 2],
@@ -341,22 +428,34 @@ export function createNorth(grade: Grade, buildings: Group) {
     }
   }
   // The pool elevation has a tower at OSM part 1352398910 and five
-  // double-height glazed bays. Match the west view in Campus Rec Magazine.
-  block(89.65, rec + 9.32, -113.94, 5.27, 9.54, 4.56);
-  hip(86.79, 92.52, -116.37, -111.5, rec + 14.03, 1.37, 1.71);
-  box(87, rec + 3.14, -126.2, 0.26, 0.24, 37.2, stone);
+  // double-height glazed bays. Match the west view from CU Recreation.
+  block(89.65, rec + 9.55, -113.94, 5.42, 10.1, 4.72);
+  hip(86.62, 92.68, -116.52, -111.36, rec + 14.55, 1.42, 1.78);
+  box(86.92, rec + 3.18, -126.2, 0.28, 0.26, 37.4, limestone);
+  box(86.92, rec + 6.42, -126.2, 0.24, 0.18, 37.4, limestone);
+  box(86.92, rec + 9.86, -126.2, 0.22, 0.16, 37.4, limestone);
   for (const z of [-141.31, -137.46, -133.58, -129.7, -125.83, -121.92, -118.22, -113.94, -109.87, -105.4]) {
     const tall = z > -140 && z < -120;
-    box(87, rec + 1.56, z, 0.19, 2.64, 2.12, stone);
-    panes.face(0, 86.89, rec + 1.56, z, 1.87, 2.34, -Math.PI / 2);
-    const h = tall ? 5.48 : 2.11;
-    box(87, rec + 8.73 - h / 2, z, 0.23, h + 0.31, 2.18, stone);
-    panes.face(0, 86.87, rec + 8.73 - h / 2, z, 1.91, h, -Math.PI / 2);
-    if (tall) box(86.86, rec + 6.16, z, 0.07, 1.27, 1.88, metal);
-    if (!tall && z < -111) panes.face(0, 86.87, rec + 4.44, z, 1.76, 1.95, -Math.PI / 2);
+    box(86.94, rec + 1.56, z, 0.2, 2.68, 2.18, limestone);
+    panes.face(0, 86.86, rec + 1.56, z, 1.87, 2.34, -Math.PI / 2);
+    if (tall) {
+      box(86.94, rec + 6.55, z, 0.24, 6.15, 2.32, limestone);
+      panes.face(0, 86.84, rec + 6.55, z, 1.96, 5.82, -Math.PI / 2);
+      box(86.82, rec + 6.42, z, 0.07, 0.12, 1.92, metal);
+      box(86.78, rec + 6.55, z, 0.08, 5.6, 0.08, metal);
+    } else {
+      box(86.94, rec + 7.8, z, 0.24, 2.45, 2.28, limestone);
+      panes.face(0, 86.84, rec + 7.8, z, 1.94, 2.11, -Math.PI / 2);
+      if (z < -111) panes.face(0, 86.84, rec + 4.44, z, 1.76, 1.95, -Math.PI / 2);
+    }
   }
-  box(87, rec + 11.93, -113.94, 0.23, 2.39, 2.45, stone);
-  panes.face(0, 86.87, rec + 11.93, -113.94, 2.16, 2.12, -Math.PI / 2);
+  for (const z of [-114.72, -113.16]) {
+    box(86.94, rec + 5.55, z, 0.22, 2.35, 1.18, limestone);
+    panes.face(0, 86.84, rec + 5.55, z, 0.96, 2.05, -Math.PI / 2);
+    box(86.94, rec + 12.18, z, 0.22, 2.28, 1.18, limestone);
+    panes.face(0, 86.84, rec + 12.18, z, 0.96, 1.98, -Math.PI / 2);
+  }
+  box(89.65, rec + 14.62, -113.94, 5.58, 0.18, 4.88, limestone);
   // Three fenced rooftop tennis courts, OSM ways 1357075108–110.
   for (const x of [200.1, 218.58, 237.57]) {
     box(x, rec + 4.04, -159.08, 12.2, 0.08, 23.45, 0x496864);
@@ -430,7 +529,7 @@ export function createNorth(grade: Grade, buildings: Group) {
       Math.hypot(xx - x, zz - z) + 0.12,
       0.085,
       0.31,
-      stone,
+      limestone,
       Math.atan2(z - zz, xx - x),
     );
   }
@@ -443,7 +542,7 @@ export function createNorth(grade: Grade, buildings: Group) {
   ]) {
     box(x, level + 1.27, z, 0.071, 2.49, 0.071, metal);
     tint(new ConeGeometry(1.77, 0.49, 10).translate(x, level + 2.55, z).toNonIndexed(), 0xeab035);
-    box(x, level + 0.77, z, 1.43, 0.1, 1.43, stone);
+    box(x, level + 0.77, z, 1.43, 0.1, 1.43, limestone);
   }
 
   // Backboard and hoop on the west side of the pool.
@@ -461,66 +560,88 @@ export function createNorth(grade: Grade, buildings: Group) {
   );
 
   const base = grade(250.19, -38.7);
-  // Match CU's Balch photo and retain the 9:20 roof slope of parts
-  // 1350382396/397 rather than extruding eight generic floors from the door.
-  shell("Balch Fieldhouse", base + 10.3);
+  // Match Commons and CU Balch photos: random ashlar, full-height limestone
+  // corners, radiating arch rings, 9:20 roof of parts 1350382396/397.
+  // OSM roof height 9 on those skillions; eave sits above the gable arches.
+  // Photo eaves sit above the side arches; OSM levels=8 is the tall hall, not floors.
+  const eave = 19.2,
+    rise = 9.0,
+    pitch = Math.atan2(rise, 20.43);
+  shell("Balch Fieldhouse", base + eave);
   const gable = new Shape();
   gable.moveTo(-20.43, 0);
-  gable.lineTo(0, 9.03);
+  gable.lineTo(0, rise);
   gable.lineTo(20.43, 0);
   gable.closePath();
   walls.push(
     new ExtrudeGeometry(gable, { depth: 90.43, bevelEnabled: false }).translate(
       250.34,
-      base + 10.25,
+      base + eave,
       -129.15,
     ),
   );
+  roofs.push(
+    new BoxGeometry(0.42, 0.28, 91.7).translate(250.34, base + eave + rise + 0.08, -83.96).toNonIndexed(),
+  );
   for (const s of [-1, 1]) {
     roofs.push(
-      new BoxGeometry(22.98, 0.28, 91.63)
-        .rotateZ(-s * 0.418)
-        .translate(250.34 + s * 10.44, base + 14.75, -83.96)
+      new BoxGeometry(22.98, 0.32, 91.63)
+        .rotateZ(-s * pitch)
+        .translate(250.34 + s * 10.44, base + eave + rise * 0.5, -83.96)
         .toNonIndexed(),
     );
     const x = 250.34 + s * 5.95;
-    box(250.34 + s * 9.91, base + 12.46, -38.69, 0.76, 4.38, 0.31, stone);
-    box(250.34 + s * 9.91, base + 10.32, -38.69, 0.97, 0.19, 0.42, stone);
-    doors(x, grade(x, -38.71), -38.68, 1.94, 2, 2.49);
-    for (const t of [-1, 1]) {
-      const side = 250.34 + s * (12.69 + t * 1.84);
-      panes.face(1, side, base + 6.62, -39.55, 2.17, 6.37);
-      box(side, base + 3.4, -39.58, 2.37, 0.15, 0.24, stone);
+    for (const z of [-38.62, -129.08]) {
+      const corner = 250.34 + s * 19.55;
+      box(corner, base + eave * 0.5, z, 1.28, eave, 0.52, limestone);
+      box(corner, base + eave + 0.1, z, 1.48, 0.28, 0.62, limestone);
     }
-  }
-  doors(250.34, base, -38.66, 4.83, 4, 4.33);
-  panes.face(3, 250.34, base + 4.79, -38.56, 4.83, 0.72);
-  for (const i of [-1, 0, 1]) {
-    const x = 250.34 + i * 5.95;
-    const w = i ? 2.06 : 4.97,
-      h = i ? 7.74 : 10.16,
-      y = base + 5.16;
-    panes.face(1, x, y + h / 2, -38.62, w, h);
-    box(x, y, -38.61, w + 0.18, 0.14, 0.27, stone);
-    const r = w * 0.5 + 0.19;
-    // Radiating voussoirs around each window head.
-    for (let j = 0; j < 19; j++) {
-      const a = (Math.PI * (j + 0.5)) / 19;
+    for (const z of [-38.64, -129.12]) {
       matrices.push(
         new Matrix4()
-          .makeRotationZ(a)
-          .scale(new Vector3(0.41, r * 0.162, 0.19))
-          .setPosition(x + r * Math.cos(a), y + h * 0.77 + (h * 0.226 + 0.17) * Math.sin(a), -38.65),
+          .makeRotationZ(-s * pitch)
+          .scale(new Vector3(21.4, 0.24, 0.34))
+          .setPosition(250.34 + s * 10.18, base + eave + rise * 0.5, z),
       );
-      colors.push(new Color(j % 2 ? 0xaa785f : 0xc29177));
+      colors.push(new Color(limestone));
     }
-    panes.face(4, x, y + h * 0.45, -38.57, w * 0.72, w * 0.51);
+    darkDoors(x, grade(x, -38.71), -38.68, 1.94, 2, 2.62);
+    box(x, base + 3.18, -38.58, 2.28, 0.42, 0.16, limestone);
+  }
+  darkDoors(250.34, base, -38.66, 4.83, 4, 4.15);
+  box(250.34, base + 4.42, -38.56, 5.05, 0.28, 0.18, limestone);
+  box(250.34, base + 0.22, -38.58, 20.4, 0.44, 0.28, limestone);
+  for (const i of [-1, 0, 1]) {
+    const x = 250.34 + i * 5.95;
+    const w = i ? 2.28 : 5.15,
+      h = i ? 8.85 : 11.35,
+      y = base + (i ? 3.55 : 4.72);
+    panes.face(1, x, y + h / 2, -38.62, w, h);
+    box(x, y, -38.58, w + 0.32, 0.18, 0.32, limestone);
+    for (const s of [-1, 1]) box(x + s * (w * 0.5 + 0.14), y + h * 0.38, -38.58, 0.26, h * 0.76, 0.28, limestone);
+    const r = w * 0.5 + 0.28;
+    const spring = y + h - w * 0.5;
+    archRing(x, spring, -38.58, r);
+    if (!i) panes.face(4, x, y + h * 0.42, -38.54, w * 0.7, w * 0.48);
   }
   for (const x of [244, 250, 256]) {
-    panes.face(1, x, base + 8.68, -129.25, 3.44, 8.26, Math.PI);
+    panes.face(1, x, base + 10.55, -129.25, 3.44, 9.4, Math.PI);
     const y = grade(x, -129.16);
-    box(x, y + 1.33, -129.16, 3, 2.92, 0.16, metal);
-    panes.face(0, x, y + 1.3, -129.26, 2.84, 2.46, Math.PI);
+    darkDoors(x, y, -129.28, 2.84, 2, 2.46);
+    box(x, base + 4.42, -129.18, 3.62, 0.16, 0.22, limestone);
+    for (const s of [-1, 1]) box(x + s * 1.82, base + 10.55, -129.18, 0.18, 9.4, 0.2, limestone);
+    archRing(x, base + 10.55 + 9.4 / 2 - 1.72, -129.22, 1.92, Math.PI);
+  }
+  // Long-side arched lights under the tile eave, as on the historic hall photos.
+  for (const side of [-1, 1]) {
+    const x = 250.34 + side * 20.42;
+    for (let i = 0; i < 8; i++) {
+      const z = -48.4 - i * 9.4;
+      box(x, base + 8.7, z, 0.22, 7.1, 2.62, limestone);
+      panes.face(1, x + side * 0.08, base + 8.7, z, 2.22, 6.55, side * Math.PI * 0.5);
+      box(x, base + 5.22, z, 0.26, 0.16, 2.72, limestone);
+      archRing(x + side * 0.06, base + 8.7 + 6.55 / 2 - 1.11, z, 1.28, side * Math.PI * 0.5);
+    }
   }
 
   const shield = new Shape();
@@ -536,14 +657,14 @@ export function createNorth(grade: Grade, buildings: Group) {
       bevelThickness: 0.08,
       bevelSize: 0.06,
       bevelSegments: 1,
-    }).translate(250.34, base + 16.82, -38.68),
-    stone,
+    }).translate(250.34, base + eave + rise - 3.15, -38.68),
+    limestone,
   );
   for (const x of [242.77, 246.02, 254.63, 257.87]) {
     box(x, base + 3.58, -38.64, 0.23, 0.68, 0.18, metal);
     box(x, base + 3.57, -38.53, 0.14, 0.47, 0.07, 0xe4c29d);
   }
-  tint(arch, stone);
+  tint(arch, limestone);
   const accents = new Mesh(
     mergeGeometries(details),
     new MeshStandardMaterial({ vertexColors: true, roughness: 0.54 }),

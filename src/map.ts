@@ -6,10 +6,13 @@ import { northRings } from "./north.ts";
 import { franklinField, perimeterRoads } from "./perimeter.ts";
 import { roads, SPAWN } from "./campus.ts";
 import { folsomOutline, folsomNorth, folsomPitch } from "./folsom.ts";
-import { lakeOutline, bridgeEnds } from "./varsitySite.ts";
+import { lakeOutline, bridgeEnds, paintBridgeAprons } from "./varsitySite.ts";
 import { sewallHall, sewallField, sewallCourt } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { coreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
+import plazasRaw from "../data/processed/boulder/main-campus/grounds/plazas.geojson?raw";
+import greensRaw from "../data/processed/boulder/main-campus/grounds/greens.geojson?raw";
+import type { GeoCollection, GreenProps, PlazaProps } from "./worlds/boulder/main-campus/grounds/types.ts";
 import type { Place } from "./wayfinding/destination.ts";
 import type { createGuide } from "./wayfinding/guide.ts";
 import type { Walker } from "./walk.ts";
@@ -20,25 +23,75 @@ export const stops = [
   { id: "portico", title: "Norlin Library", x: -61, z: -7, yaw: -1.765, pitch: 0.13 },
   { id: "old-main", title: "Old Main", x: -211, z: -14, yaw: 0.055, pitch: 0.21 },
   { id: "macky", title: "Macky Auditorium", x: -163, z: -58, yaw: 0, pitch: 0.21 },
-  { id: "umc", title: "University Memorial Center", x: -53, z: 272, yaw: 0.26, pitch: 0.155 },
+  { id: "umc", title: "University Memorial Center", x: -128, z: 214, yaw: -Math.PI / 2, pitch: 0.16 },
   { id: "baker", title: "Baker Hall", x: 262, z: 267, yaw: 0.075, pitch: 0.11 },
   { id: "varsity", title: "Varsity Lake", x: -280, z: -102.32, yaw: 1.15034, pitch: -0.025 },
   { id: "sewall", title: "Sewall Hall", x: -15, z: -142, yaw: 0, pitch: 0.09 },
-  { id: "folsom", title: "Folsom Field", x: 336, z: 79, yaw: 0, pitch: 0.32 },
+  { id: "folsom", title: "Folsom Field", x: 336, z: 56, yaw: 0, pitch: 0.22 },
   { id: "farrand", title: "Farrand Field", x: 316, z: 284, yaw: -1.75, pitch: 0.06 },
   { id: "rec", title: "Recreation Center", x: 116, z: -81, yaw: 0.6, pitch: 0.11 },
   { id: "c4c", title: "Center for Community", x: 496, z: 427.2, yaw: -2.88, pitch: 0.31 },
-  { id: "engineering", title: "Engineering Center", x: 583, z: 151, yaw: -1.51, pitch: 0.28 },
-  { id: "events", title: "CU Events Center", x: 802, z: 366, yaw: -2.4, pitch: 0.19 },
-  { id: "kittredge", title: "Kittredge", x: 724, z: 688, yaw: -1.14, pitch: 0.07 },
-  { id: "law", title: "Wolf Law", x: 707, z: 781, yaw: -2.88, pitch: 0.24 },
+  { id: "engineering", title: "Engineering Center", x: 583, z: 151, yaw: -1.62, pitch: 0.26 },
+  { id: "events", title: "CU Events Center", x: 802, z: 366, yaw: -2.39, pitch: 0.19 },
+  { id: "kittredge", title: "Kittredge", x: 498, z: 653, yaw: -Math.PI / 2, pitch: 0.12 },
+  { id: "law", title: "Wolf Law", x: 701, z: 790, yaw: Math.PI, pitch: 0.16 },
   { id: "creek", title: "Code Talker Hall", x: 106, z: -439, yaw: 0, pitch: 0.27 },
   { id: "east", title: "Aerospace", x: 2314, z: -83, yaw: -0.025, pitch: 0.15 },
   { id: "seec", title: "SEEC", x: 2366, z: -86, yaw: -1.57, pitch: 0.16 },
   { id: "village", title: "Williams Village", x: 1706, z: 1144, yaw: 0.99, pitch: 0.3 },
   { id: "cinc", title: "CINC", x: 2045, z: -940, yaw: 0, pitch: 0.13 },
+  { id: "leeds", title: "Leeds School of Business", x: 632, z: 408, yaw: 0, pitch: 0.18 },
+  { id: "fiske", title: "Fiske Planetarium", x: 588, z: 567, yaw: -Math.PI / 2, pitch: 0.14 },
 ];
 export type Stop = (typeof stops)[number];
+
+const plazas = JSON.parse(plazasRaw) as GeoCollection<PlazaProps>;
+const lawns = JSON.parse(greensRaw) as GeoCollection<GreenProps>;
+
+function wayNumber(osmId: string) {
+  return Number(osmId.slice(osmId.indexOf("/") + 1));
+}
+function lineLength(line: number[][]) {
+  let length = 0;
+  for (let i = 1; i < line.length; i++)
+    length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  return length;
+}
+function distToPolyline(x: number, z: number, line: number[][]) {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const ax = line[i - 1][0],
+      az = line[i - 1][1],
+      bx = line[i][0],
+      bz = line[i][1];
+    const dx = bx - ax,
+      dz = bz - az,
+      span2 = dx * dx + dz * dz;
+    const t = span2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / span2)) : 0;
+    best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz)));
+  }
+  return best;
+}
+// Keep only the off-campus tail of a district continuation. The surveyed
+// clip already owns the Main Campus vertices.
+function continuationTails(line: number[][], surveys: number[][][]) {
+  const tails: number[][][] = [];
+  let current: number[][] = [];
+  const far = (x: number, z: number) => surveys.every((survey) => distToPolyline(x, z, survey) > 1.25);
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1],
+      b = line[i];
+    if (far(a[0], a[1]) || far(b[0], b[1]) || far((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) {
+      if (!current.length) current.push(a);
+      current.push(b);
+    } else if (current.length) {
+      tails.push(current);
+      current = [];
+    }
+  }
+  if (current.length) tails.push(current);
+  return tails;
+}
 
 type Landmark = Place & {
   extra?: number[][][];
@@ -80,6 +133,7 @@ const sites: Landmark[] = [
         "Hellems Arts and Sciences": "Hellems Hall",
         "Hale Science": "Hale Science Building",
         "Museum of Natural History - Henderson Building": "CU museum HEND",
+        "University Memorial Center": "UMC union",
         "Ramaley Biology": "Ramaley Hall",
         "Cheyenne Arapaho Hall": "Chey Arap Cheyenne-Arapaho",
         "Balch Fieldhouse": "field house",
@@ -97,6 +151,11 @@ const sites: Landmark[] = [
           "South Tower": "ECST",
           "North Tower": "ECNT",
           "Engineering Center Office Tower": "ECOT Engineering Center",
+          "Koelbel Building/Leeds School of Business": "Leeds Koelbel KOBL",
+          "Rustandy Building": "Leeds Engineering",
+          "Fiske Planetarium": "planetarium FISK",
+          "CU Events Center": "Coors Event Center basketball arena",
+          "Wolf Law": "law school",
           "Center for Innovation and Creativity": "CINC",
           "Aerospace Engineering Sciences Building": "AERO",
           "Sustainability, Energy and Environment Community": "SEEC",
@@ -117,7 +176,7 @@ const sites: Landmark[] = [
     name: "Folsom Field",
     ring: folsomOutline,
     extra: [folsomNorth, folsomPitch],
-    aliases: "stadium football",
+    aliases: "stadium football folsom",
   },
   { name: "Varsity Lake", ring: lakeOutline, aliases: "varsity bridge pond" },
   { name: "Sewall Field", ring: sewallField },
@@ -158,6 +217,8 @@ export function placeName(x: number, z: number) {
   if (x > 364 && x < 394 && z > 154 && z < 250) return "Libby Hall";
   if (x > -94 && x < -65 && z > 90 && z <= 98.8) return "Ekeley Sciences Building";
   if (x > 689 && x < 750 && z > 776 && z < 806) return "Wolf Law";
+  if (x > 600 && x < 665 && z > 275 && z < 385) return "Koelbel Building/Leeds School of Business";
+  if (x > 598 && x < 660 && z > 538 && z < 590) return "Fiske Planetarium";
   if (x > 2280 && x < 2345 && z > -123 && z < -65) return "Aerospace Engineering Sciences";
   if (x > 2362 && x < 2398 && z > -110 && z < -70) return "SEEC";
   if (x > 79 && x < 145 && z > -473 && z < -427) return "Code Talker Hall";
@@ -231,26 +292,154 @@ export function campusMap(
     base.fillStyle = color;
     base.fill();
   }
-  for (const ring of [farrand.ring, sewallField, folsomPitch, franklinField.ring]) fillArea(ring, "#568461");
   for (const r of surfaces.fields) fillArea(r, "#568461");
   for (const r of surfaces.water) fillArea(r, "#408eaf");
   for (const r of surfaces.parking) fillArea(r, "#59685f");
-  base.strokeStyle = "#aec1a6";
+  // Surveyed lawns sit above district parking so Main Campus turf keeps
+  // the OSM green rings. Athletic pitches stay with the field fill.
+  for (const { geometry, properties } of lawns.features) {
+    if (properties.kind === "field") continue;
+    fillArea((geometry.coordinates as number[][][])[0], "#568461");
+  }
+  for (const ring of [farrand.ring, sewallField, folsomPitch, franklinField.ring]) fillArea(ring, "#568461");
   base.lineCap = "round";
+  base.lineJoin = "round";
   const extended = new Set(perimeterRoads.map((r) => "way/" + r.id));
-  for (const { line, width } of [...surfaces.streets, ...perimeterRoads]) {
+  // Grounds is the Main Campus survey. District streets keep a way only when
+  // they continue past the campus clip, so the same OSM id is not stroked twice.
+  const groundsLength = new Map<number, number>();
+  const groundsWidth = new Map<number, number>();
+  const surveyLines = new Map<number, number[][][]>();
+  for (const { geometry, properties } of roads.features) {
+    const id = wayNumber(properties.osm_id);
+    const line = (geometry.coordinates as number[][]).map(([x, z]) => [x, z]);
+    groundsLength.set(id, (groundsLength.get(id) ?? 0) + lineLength(line));
+    groundsWidth.set(id, properties.width_m);
+    const parts = surveyLines.get(id) ?? [];
+    parts.push(line);
+    surveyLines.set(id, parts);
+  }
+  const plazaIds = new Set<number>();
+  for (const { properties } of plazas.features) plazaIds.add(wayNumber(properties.osm_id));
+  const continuations = new Set<number>();
+  for (const street of surfaces.streets) {
+    const grounds = groundsLength.get(street.id);
+    if (grounds != null && lineLength(street.line) > grounds + 2) continuations.add(street.id);
+  }
+  const owned = new Set<number>();
+  for (const { id } of perimeterRoads) if (id > 0) owned.add(id);
+  for (const id of groundsLength.keys()) owned.add(id);
+  function strokeLine(line: number[][], widthM: number, color: string) {
     base.beginPath();
     for (const [x, z] of line) base.lineTo(x, z);
-    base.lineWidth = Math.max(0.95, width * 0.75);
+    base.strokeStyle = color;
+    base.lineWidth = widthM;
     base.stroke();
   }
-  for (const { geometry, properties } of roads.features) {
-    if (properties.tunnel || extended.has(properties.osm_id)) continue;
+  const streetInk = "#c5d0b4";
+  const pathInk = "#aec1a6";
+  function strokeCrossing(line: number[][], widthM: number) {
+    base.save();
     base.beginPath();
-    for (const [x, z] of geometry.coordinates as number[][]) base.lineTo(x, z);
-    base.lineWidth = Math.max(0.95, properties.width_m * 0.75);
+    for (const [x, z] of line) base.lineTo(x, z);
+    base.lineCap = "butt";
+    base.lineWidth = widthM;
+    base.strokeStyle = pathInk;
+    base.setLineDash([0.7, 0.65]);
+    base.stroke();
+    base.restore();
+  }
+  // Districts keep off-campus tails. Surveyed grounds then restore Main
+  // Campus vertices and OSM widths, matching the walkable terrain paint.
+  for (const pass of ["road", "path", "crossing"] as const) {
+    for (const { id, line, width, kind } of surfaces.streets) {
+      if (kind !== pass || plazaIds.has(id)) continue;
+      const widthM = groundsWidth.get(id) ?? width;
+      const ink = pass === "road" ? streetInk : pathInk;
+      if (continuations.has(id)) {
+        for (const tail of continuationTails(line, surveyLines.get(id) ?? [])) {
+          if (pass === "crossing") strokeCrossing(tail, Math.max(3, widthM));
+          else strokeLine(tail, widthM, ink);
+        }
+        continue;
+      }
+      if (owned.has(id)) continue;
+      if (pass === "crossing") strokeCrossing(line, Math.max(3, widthM));
+      else strokeLine(line, widthM, ink);
+    }
+  }
+  for (const { line, width, kind } of perimeterRoads) {
+    if (kind === "crossing") continue;
+    strokeLine(line, width, kind === "street" || kind === "broadway" ? streetInk : pathInk);
+  }
+  for (const pass of ["street", "path"] as const) {
+    for (const { geometry, properties } of roads.features) {
+      const street = properties.class === "street" || properties.class === "arterial";
+      if (street !== (pass === "street")) continue;
+      if (
+        properties.footway === "crossing" ||
+        properties.osm_id === "way/46198142" ||
+        extended.has(properties.osm_id)
+      )
+        continue;
+      strokeLine(geometry.coordinates as number[][], properties.width_m, street ? streetInk : pathInk);
+    }
+  }
+  for (const { geometry } of plazas.features)
+    fillArea((geometry.coordinates as number[][][])[0], pathInk);
+  for (const { geometry, properties } of roads.features) {
+    if (properties.tunnel || properties.footway !== "crossing" || extended.has(properties.osm_id)) continue;
+    strokeCrossing(geometry.coordinates as number[][], properties.width_m);
+  }
+  for (const { line, width, kind } of perimeterRoads) {
+    if (kind !== "crossing") continue;
+    strokeCrossing(line, width);
+  }
+  // Match the walkable paving that OSM centerlines leave short of a door.
+  base.fillStyle = pathInk;
+  base.fillRect(-89, 135, 45, 36);
+  base.fillRect(-43.1, -14.3, 16.2, 26.6);
+  base.fillRect(256.35, 221.28, 4.3, 13.4);
+  base.fillRect(247, 221.5, 23, 10.5);
+  base.fillRect(489, 437, 26, 12);
+  base.fillRect(87.09, -99.15, 26.9, 9.3);
+  base.fillRect(-164, 149.65, 2.88, 26.5);
+  base.fillRect(-169.5, 146.5, 13.88, 5.6);
+  base.fillRect(398.1, 291.45, 28.5, 12.4);
+  base.fillRect(152, 338, 21, 7);
+  base.fillRect(119.05, 262.35, 14.4, 4.5);
+  base.fillRect(89.1, 98.5, 10.4, 4.7);
+  base.fillRect(95.7, 101.6, 3.7, 8.1);
+  base.fillRect(37.1, 277.1, 10.6, 6.2);
+  base.fillRect(43.9, 252.8, 6.4, 5.1);
+  base.fillRect(-82.2, 238.6, 4.5, 4.5);
+  base.fillRect(-3, -179.3, 6, 10.6);
+  base.fillRect(-67, -204.58, 9, 4.15);
+  base.fillRect(-180, -120, 35, 9);
+  base.fillRect(-165.3, -115, 5.5, 13);
+  base.fillRect(-85.1, 238.55, 62.1, 10.7);
+  base.fillRect(-64, 247, 4.5, 4.6);
+  base.fillRect(-86.2, 252.4, 8.1, 3.8);
+  base.fillRect(307.4, 34.55, 60.2, 8.3);
+  base.strokeStyle = pathInk;
+  base.lineWidth = 3.2;
+  for (const [x0, z0, x1, z1] of [
+    [271.19, -3.52, 260.95, 2.83],
+    [293.32, 18.55, 290.12, 30.52],
+    [311.83, 27.41, 310.06, 35.43],
+    [363.48, 28.68, 371.28, 31.53],
+    [379.63, 21.55, 383.68, 27.41],
+    [401.63, -0.13, 404.61, 8.86],
+    [446.77, -45.58, 450.49, -45.05],
+    [450.52, -109.38, 454.96, -109.23],
+  ] as const) {
+    base.beginPath();
+    base.moveTo(x0, z0);
+    base.lineTo(x1, z1);
     base.stroke();
   }
+  base.fillRect(602.1, 247.7, 12.2, 15.2);
+  base.fillRect(762.2, 141.35, 6.6, 7.15);
   for (const b of districts) fillArea(b.ring, b.district ? "#c69a77" : "#79867a");
   for (const r of works) fillArea(r, "#a76039");
   base.fillStyle = "#c69a77";
@@ -272,9 +461,12 @@ export function campusMap(
   fillArea(pool, "#408eaf");
   fillArea(bronze, "#665338");
   fillArea(lakeOutline, "#408eaf");
+  base.fillStyle = pathInk;
+  paintBridgeAprons(base);
   base.beginPath();
   for (const [x, z] of bridgeEnds) base.lineTo(x, z);
-  base.lineWidth = 4;
+  // Walkable deck is 3.88 m across, wider than the 1.8 m OSM centerline.
+  base.lineWidth = 3.88;
   base.strokeStyle = "#f1dbb3";
   base.stroke();
   const zoom = document.querySelector<HTMLButtonElement>("#mapScale")!;
@@ -330,22 +522,38 @@ export function campusMap(
       const { left, right, top, bottom } = WALK_LIMITS;
       ctx.strokeRect(...project(left, top), (right - left) * scale, (bottom - top) * scale);
       ctx.setLineDash([]);
-      if (scale < 1) {
-        ctx.font = "bold 22px system-ui";
-        ctx.strokeStyle = "#142220";
-        ctx.lineWidth = 6;
-        ctx.fillStyle = "#fef5dc";
-        for (const [label, x, z] of [
-          ["Main Campus", 65, 555],
-          ["Kittredge", 735, 950],
-          ["North Boulder Creek", 120, -690],
-          ["East Campus", 1980, 210],
-          ["Williams Village", 1800, 1475],
-          ["CINC", 2045, -1040],
-        ] as const) {
-          ctx.strokeText(label, ...project(x, z));
-          ctx.fillText(label, ...project(x, z));
-        }
+      ctx.strokeStyle = "#142220";
+      ctx.fillStyle = "#fef5dc";
+      ctx.lineWidth = scale < 1 ? 6 : 5;
+      ctx.font = scale < 1 ? "bold 22px system-ui" : "bold 16px system-ui";
+      const labels: [string, number, number][] =
+        scale < 1
+          ? [
+              ["Main Campus", 80, 40],
+              ["Norlin Quad", -130, -28],
+              ["UMC", -59, 218],
+              ["Folsom Field", 355, -72],
+              ["Leeds", 632, 329],
+              ["Engineering", 650, 153],
+              ["Fiske", 629, 564],
+              ["Events Center", 875, 444],
+              ["Kittredge", 655, 653],
+              ["Wolf Law", 721, 838],
+            ]
+          : [
+              ["Norlin Quad", -130, -28],
+              ["UMC", -59, 218],
+              ["Folsom Field", 355, -72],
+              ["Leeds", 632, 329],
+              ["Engineering", 650, 153],
+              ["Fiske", 629, 564],
+              ["Events Center", 875, 444],
+              ["Kittredge", 655, 653],
+              ["Wolf Law", 721, 838],
+            ];
+      for (const [label, x, z] of labels) {
+        ctx.strokeText(label, ...project(x, z));
+        ctx.fillText(label, ...project(x, z));
       }
       const active = landmarks.find((l) => l.building === selected);
       if (active) {
@@ -418,10 +626,12 @@ export function campusMap(
   }
   function focus(x: number, z: number, all = false) {
     const main = x > -380 && x < 535 && z > -300 && z < 510;
-    centerX = all ? 1107 : main ? 73 : x;
-    centerZ = all ? 320 : main ? 105 : z;
-    scale = all ? 0.306 : 1.06;
-    zoom.textContent = all ? "Local map" : "All campuses";
+    // Zoomed-out view frames the OSM Main Campus ring so the surveyed
+    // walks read at a larger scale than the old multi-campus overview.
+    centerX = all ? 268.7 : main ? 73 : x;
+    centerZ = all ? 191.5 : main ? 105 : z;
+    scale = all ? 0.61 : 1.06;
+    zoom.textContent = all ? "Local map" : "Main Campus";
   }
   zoom.onclick = () => {
     const [x, z] = selected?.ring[0] ?? [walker.position.x, walker.position.z];

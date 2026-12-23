@@ -1,4 +1,4 @@
-import { districtTrees, extent, width, depth, outerGrade, paintDistricts } from "./districts.ts";
+import { districtTrees, extent, width, depth, outerGrade, surfaces, works } from "./districts.ts";
 import { grassVisibility, type Volumes } from "./visibility.ts";
 import { eastSkyline, paintPerimeter, paintCrossing, perimeterRoads } from "./perimeter.ts";
 import { paintBridgeAprons } from "./varsitySite.ts";
@@ -22,9 +22,37 @@ import {
   type Texture,
   type Vector3,
 } from "three";
-import type { GeoCollection, LineProps, PlazaProps } from "./worlds/boulder/main-campus/grounds/types.ts";
+import type { GeoCollection, GreenProps, LineProps, PlazaProps } from "./worlds/boulder/main-campus/grounds/types.ts";
 import { materialForSurface } from "./worlds/boulder/main-campus/grounds/materials.ts";
 import type { TreeInstance } from "./worlds/boulder/main-campus/landscape/types.ts";
+
+let surveyedLawns: GeoCollection<GreenProps> | undefined;
+
+// Node checks import this module without Vite's `?raw` loader. Keep the
+// surveyed lawn extract lazy so those tests can still load terrain.ts.
+function loadSurveyedLawns(): GeoCollection<GreenProps> {
+  if (surveyedLawns) return surveyedLawns;
+  if (typeof process !== "undefined" && process.versions?.node) {
+    const fs = process.getBuiltinModule("node:fs");
+    const { fileURLToPath } = process.getBuiltinModule("node:url");
+    // Keep this path out of Vite's asset URL rewrite so the offline pack
+    // does not emit a second greens file beside the inlined extract.
+    const file = fileURLToPath(import.meta.url).replace(
+      /\/src\/terrain\.ts$/,
+      "/data/processed/boulder/main-campus/grounds/greens.geojson",
+    );
+    surveyedLawns = JSON.parse(fs.readFileSync(file, "utf8")) as GeoCollection<GreenProps>;
+    return surveyedLawns;
+  }
+  const modules = import.meta.glob<string>(
+    "../data/processed/boulder/main-campus/grounds/greens.geojson",
+    { query: "?raw", import: "default", eager: true },
+  );
+  const raw = Object.values(modules)[0];
+  if (!raw) throw new Error("Missing surveyed lawn extract");
+  surveyedLawns = JSON.parse(raw) as GeoCollection<GreenProps>;
+  return surveyedLawns;
+}
 
 type Elevation = (x: number, z: number) => number;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -160,6 +188,240 @@ export function interpolateCells(samples: Map<string, number>, cell: number): El
   return (x, z) => heights[index(x, x0) + size * index(z, z0)];
 }
 
+function pathLength(line: number[][]) {
+  let length = 0;
+  for (let i = 1; i < line.length; i++)
+    length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  return length;
+}
+
+function osmNumber(id: string) {
+  return Number(id.slice(4));
+}
+
+function distToPolyline(x: number, z: number, line: number[][]) {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const ax = line[i - 1][0],
+      az = line[i - 1][1],
+      bx = line[i][0],
+      bz = line[i][1];
+    const dx = bx - ax,
+      dz = bz - az,
+      span2 = dx * dx + dz * dz;
+    const t = span2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / span2)) : 0;
+    best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz)));
+  }
+  return best;
+}
+
+// Keep only the off-campus tail of a district continuation. The surveyed
+// clip already owns the Main Campus vertices, and several district copies
+// drift several metres off that clip.
+function continuationTails(line: number[][], surveys: number[][][]) {
+  const tails: number[][][] = [];
+  let current: number[][] = [];
+  const far = (x: number, z: number) => surveys.every((survey) => distToPolyline(x, z, survey) > 1.25);
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1],
+      b = line[i];
+    if (far(a[0], a[1]) || far(b[0], b[1]) || far((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) {
+      if (!current.length) current.push(a);
+      current.push(b);
+    } else if (current.length) {
+      tails.push(current);
+      current = [];
+    }
+  }
+  if (current.length) tails.push(current);
+  return tails;
+}
+
+function paintAthleticFields(ctx: CanvasRenderingContext2D, fields: number[][][]) {
+  ctx.fillStyle = "#0030ff";
+  for (const outline of fields) {
+    ctx.beginPath();
+    for (const [x, z] of outline) ctx.lineTo(x, z);
+    ctx.fill();
+  }
+}
+
+// District streets that already have a campus or perimeter stroke stay
+// off this pass so each OSM way is painted once. Continuations keep only
+// the tail past the surveyed clip. Plaza rings in the district extract
+// stay unstroked because the surveyed plaza polygons fill those courts.
+// Surveyed tunnels stay off the surface paint. District copies of those
+// ways are already owned by the grounds clip, so they cannot restroke
+// a tunnel at a different width.
+function paintCampusDistricts(
+  ctx: CanvasRenderingContext2D,
+  owned: Set<number>,
+  continuations: Set<number>,
+  surveyWidth: Map<number, number>,
+  surveyLines: Map<number, number[][][]>,
+  plazaIds: Set<number>,
+) {
+  const trace = (line: number[][]) => {
+    ctx.beginPath();
+    for (const [x, z] of line) ctx.lineTo(x, z);
+  };
+  for (const [color, areas] of [
+    ["#ff42ff", surfaces.parking],
+    ["#0030ff", surfaces.fields],
+    ["#ff00aa", surfaces.water],
+  ] as const) {
+    ctx.fillStyle = color;
+    for (const ring of areas) {
+      trace(ring);
+      ctx.fill();
+    }
+  }
+  // Surveyed lawns and quads sit above district parking so Main Campus
+  // turf keeps the OSM green rings. Field rings stay with the athletic
+  // fill painted afterward. Walks paint last.
+  ctx.fillStyle = "#0000ff";
+  for (const { geometry, properties } of loadSurveyedLawns().features) {
+    if (properties.kind === "field") continue;
+    trace((geometry.coordinates as number[][][])[0]);
+    ctx.fill();
+  }
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (const kind of ["road", "path", "crossing"]) {
+    ctx.strokeStyle = kind === "road" ? "#ff38ff" : "#ffbaff";
+    ctx.setLineDash(kind === "crossing" ? [0.7, 0.65] : []);
+    for (const s of surfaces.streets) {
+      if (s.kind !== kind || plazaIds.has(s.id)) continue;
+      const survey = surveyWidth.get(s.id);
+      ctx.lineWidth = kind === "crossing" ? Math.max(3, survey ?? s.width) : (survey ?? s.width);
+      if (continuations.has(s.id)) {
+        for (const tail of continuationTails(s.line, surveyLines.get(s.id) ?? [])) {
+          trace(tail);
+          ctx.stroke();
+        }
+        continue;
+      }
+      if (owned.has(s.id) || surveyWidth.has(s.id)) continue;
+      trace(s.line);
+      ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#ff79ff";
+  for (const ring of works) {
+    trace(ring);
+    ctx.fill();
+  }
+}
+
+function paintSurveyedWalks(
+  ctx: CanvasRenderingContext2D,
+  roads: GeoCollection<LineProps>,
+  plazas: GeoCollection<PlazaProps>,
+  extended: Set<string>,
+  paint: (surface: string, kind: string) => string,
+  skipExtended: boolean,
+) {
+  const trace = (line: number[][]) => {
+    ctx.beginPath();
+    for (const [x, z] of line) ctx.lineTo(x, z);
+  };
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (const { geometry, properties: p } of roads.features) {
+    if (
+      p.tunnel ||
+      p.osm_id === "way/46198142" ||
+      p.footway === "crossing" ||
+      (skipExtended && extended.has(p.osm_id))
+    )
+      continue;
+    trace(geometry.coordinates as number[][]);
+    ctx.lineWidth = p.width_m;
+    ctx.strokeStyle = paint(p.surface, p.class);
+    ctx.stroke();
+  }
+  for (const { geometry, properties: p } of plazas.features) {
+    trace((geometry.coordinates as number[][][])[0]);
+    ctx.fillStyle = paint(p.surface, p.class);
+    ctx.fill();
+  }
+  for (const { geometry, properties: p } of roads.features) {
+    if (p.tunnel || p.footway !== "crossing" || (skipExtended && extended.has(p.osm_id))) continue;
+    trace(geometry.coordinates as number[][]);
+    paintCrossing(ctx, p.width_m);
+  }
+}
+
+// Short pads where the surveyed walk or plaza stops before the modeled
+// door. Each rectangle is measured from the nearest OSM edge to the entry.
+function paintEntranceAprons(ctx: CanvasRenderingContext2D) {
+  ctx.strokeStyle = ctx.fillStyle;
+  // Paved court between Cristol and the UMC.
+  ctx.fillRect(-89, 135, 45, 36);
+  ctx.fillRect(-43.1, -14.3, 16.2, 26.6);
+  // Baker south porch sits 12.0 m north of Baker Drive. The court opens
+  // between the south wings; stop both pads at the street edge.
+  ctx.fillRect(255.09, 221.28, 8.56, 12.22);
+  ctx.fillRect(244.85, 221.5, 26.91, 12.0);
+  // Main entrance aprons at C4C and the Recreation Center.
+  ctx.fillRect(489, 437, 26, 12);
+  // Rec south arcade sits 2.3–3.2 m north of the mapped walk.
+  ctx.fillRect(87.09, -99.15, 26.9, 9.3);
+  // Extend the OSM walks through the Hellems aisle, across the Farrand
+  // court, and up to the south doors of Imig Music.
+  ctx.fillRect(-164, 149.65, 2.88, 26.5);
+  ctx.fillRect(-169.5, 146.5, 13.88, 5.6);
+  // Farrand west court: fill between the surveyed north and south walks
+  // so the center doors meet a continuous paved court. The north and
+  // south wing doors sit 11.4 m east of the field walk.
+  ctx.fillRect(398.1, 291.45, 28.5, 12.4);
+  ctx.fillRect(394.05, 274.2, 11.9, 6.6);
+  ctx.fillRect(393.41, 314.4, 12.5, 6.6);
+  ctx.fillRect(152, 338, 21, 7);
+  // Imig west main door sits in a recess 13.1 m east of the mapped walk.
+  ctx.fillRect(119.05, 262.35, 14.4, 4.5);
+  // Pave the ATLAS corner and the CASE lobby returns to meet the walks.
+  ctx.fillRect(89.1, 98.5, 10.4, 4.7);
+  ctx.fillRect(95.7, 101.6, 3.7, 8.1);
+  ctx.fillRect(37.1, 277.1, 10.6, 6.2);
+  ctx.fillRect(43.9, 252.8, 6.4, 5.1);
+  ctx.fillRect(-82.2, 238.6, 4.5, 4.5);
+  ctx.fillRect(-3, -179.3, 6, 10.6);
+  ctx.fillRect(-67, -204.58, 9, 4.15);
+  ctx.fillRect(-180, -120, 35, 9);
+  // Follow the crosswalk axis up to the three portals of Macky.
+  ctx.fillRect(-165.3, -115, 5.5, 13);
+  // UMC south terrace runs the Euclid facade. The surveyed south walk
+  // only reaches the west door; the east colonnade and terrace doors
+  // sit up to 30 m off that footway.
+  ctx.fillRect(-85.1, 238.55, 62.1, 10.7);
+  ctx.fillRect(-64, 247, 4.5, 4.6);
+  ctx.fillRect(-86.2, 252.4, 8.1, 3.8);
+  // Folsom's south plaza already meets the horseshoe. East and north
+  // gates still sit 2–6.5 m off the nearest service street.
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.lineWidth = 3.2;
+  for (const [x0, z0, x1, z1] of [
+    [368.52, 27.55, 371.28, 31.53],
+    [375.1, 24.35, 375.36, 31.38],
+    [379.63, 21.55, 383.68, 27.41],
+    [397.18, 6.16, 402.18, 11.25],
+    [401.63, -0.13, 404.61, 8.86],
+    [446.52, -43.66, 450.22, -43.14],
+    [450.52, -101.41, 454.7, -101.27],
+    [446.77, -45.58, 450.49, -45.05],
+    [450.52, -109.38, 454.96, -109.23],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x0, z0);
+    ctx.lineTo(x1, z1);
+    ctx.stroke();
+  }
+  // Gallogly's south door sits 6.8 m north of the Engineering plaza.
+  // Leeds entries already meet the surveyed west and south walks;
+  // the Rustandy court walk ends on the west wall at z = 262.7.
+  ctx.fillRect(762.2, 141.35, 6.6, 7.15);
+}
+
 /** Packed orthographic map. Red is path coverage, green is pavement
  * reflectance, blue stores contact shadows, including under tree crowns. */
 export function groundsMap(
@@ -187,69 +449,43 @@ export function groundsMap(
   }
   // A small green-channel offset marks the shorter, broadly striped
   // field turf. Draw paths last so the field cannot cover paving.
-  for (const outline of fields) {
-    trace(outline);
-    ctx.fillStyle = "#0030ff";
-    ctx.fill();
-  }
-  paintDistricts(ctx);
-  paintPerimeter(ctx, trace);
+  paintAthleticFields(ctx, fields);
   // The perimeter includes full versions of several campus-clipped ways.
   const extended = new Set(perimeterRoads.map(({ id }) => "way/" + id));
+  const owned = new Set<number>();
+  for (const { id } of perimeterRoads) if (id > 0) owned.add(id);
+  const groundsLength = new Map<number, number>();
+  const surveyWidth = new Map<number, number>();
+  const surveyLines = new Map<number, number[][][]>();
   for (const { geometry, properties: p } of roads.features) {
-    if (p.tunnel || p.osm_id === "way/46198142" || p.footway === "crossing" || extended.has(p.osm_id))
-      continue;
-    trace(geometry.coordinates as number[][]);
-    ctx.lineWidth = p.width_m;
-    ctx.strokeStyle = paint(p.surface, p.class);
-    ctx.stroke();
+    const id = osmNumber(p.osm_id);
+    const line = (geometry.coordinates as number[][]).map(([x, z]) => [x, z]);
+    groundsLength.set(id, (groundsLength.get(id) ?? 0) + pathLength(line));
+    surveyWidth.set(id, p.width_m);
+    const parts = surveyLines.get(id) ?? [];
+    parts.push(line);
+    surveyLines.set(id, parts);
+    if (p.osm_id !== "way/46198142") owned.add(id);
   }
-  for (const { geometry, properties: p } of plazas.features) {
-    trace((geometry.coordinates as number[][][])[0]);
-    ctx.fillStyle = paint(p.surface, p.class);
-    ctx.fill();
+  const plazaIds = new Set<number>();
+  for (const { properties } of plazas.features) plazaIds.add(osmNumber(properties.osm_id));
+  const continuations = new Set<number>();
+  for (const street of surfaces.streets) {
+    const grounds = groundsLength.get(street.id);
+    if (grounds != null && pathLength(street.line) > grounds + 2) continuations.add(street.id);
   }
+  paintCampusDistricts(ctx, owned, continuations, surveyWidth, surveyLines, plazaIds);
+  paintAthleticFields(ctx, fields);
+  paintPerimeter(ctx, trace);
+  paintSurveyedWalks(ctx, roads, plazas, extended, paint, true);
   for (const { line, width, kind } of perimeterRoads) {
     if (kind !== "crossing") continue;
     trace(line);
     paintCrossing(ctx, width);
   }
-  for (const { geometry, properties: p } of roads.features) {
-    if (p.tunnel || p.footway !== "crossing" || extended.has(p.osm_id)) continue;
-    trace(geometry.coordinates as number[][]);
-    paintCrossing(ctx, p.width_m);
-  }
   ctx.fillStyle = paint("concrete", "path");
   paintBridgeAprons(ctx);
-  // Paved court between Cristol and the UMC.
-  ctx.fillRect(-89, 135, 45, 36);
-  ctx.fillRect(-43.1, -14.3, 16.2, 26.6);
-  // Short entrance apron between the mapped walk and Baker's south doors.
-  ctx.fillRect(256.35, 221.28, 4.3, 28.5);
-  ctx.fillRect(247, 221.5, 23, 10.5);
-  // Main entrance aprons at C4C and the Recreation Center.
-  ctx.fillRect(489, 437, 26, 12);
-  ctx.fillRect(87, -98.35, 27, 8.5);
-  // Extend the OSM walks through the Hellems aisle, across the Farrand
-  // court, and up to the south doors of Imig Music.
-  ctx.fillRect(-164, 149.65, 2.88, 26.5);
-  ctx.fillRect(-169.5, 146.5, 13.88, 5.6);
-  ctx.fillRect(396, 296.1, 31, 3.8);
-  ctx.fillRect(152, 338, 21, 7);
-  // Pave the ATLAS corner and the CASE lobby returns to meet the walks.
-  ctx.fillRect(89.1, 98.5, 10.4, 4.7);
-  ctx.fillRect(95.7, 101.6, 3.7, 8.1);
-  ctx.fillRect(37.1, 277.1, 10.6, 6.2);
-  ctx.fillRect(43.9, 252.8, 6.4, 5.1);
-  ctx.fillRect(-82.2, 238.6, 4.5, 4.5);
-  ctx.fillRect(-3, -179.3, 6, 10.6);
-  ctx.fillRect(-67, -204.58, 9, 4.15);
-  ctx.fillRect(306, 26, 62, 14);
-  ctx.fillRect(-180, -120, 35, 9);
-  // Follow the crosswalk axis up to the three portals of Macky.
-  ctx.fillRect(-165.3, -115, 5.5, 13);
-  ctx.fillRect(-85, 238, 39, 11.12);
-  ctx.fillRect(-64, 247, 4.5, 4.6);
+  paintEntranceAprons(ctx);
   const bitmap = ctx.getImageData(0, 0, size, size).data;
   function onPaving(x: number, z: number) {
     if (x < left || z < top || x >= left + span || z >= top + span) return false;
@@ -289,7 +525,15 @@ export function groundsMap(
   far.fillStyle = "#0000ff";
   far.fillRect(0, 0, width, depth);
   far.translate(-extent.left, -extent.top);
-  paintDistricts(far);
+  // East Main Campus, including Leeds and the Engineering passage, sits
+  // outside the inner 3 m canvas. Paint the same surveyed walks, plazas
+  // and lawns there so those entries keep OSM width and geometry.
+  paintCampusDistricts(far, owned, continuations, surveyWidth, surveyLines, plazaIds);
+  // East Main Campus has no perimeter pass, so surveyed walks keep the
+  // full clip here, including ways the inner canvas leaves to perimeter.
+  paintSurveyedWalks(far, roads, plazas, extended, paint, false);
+  far.fillStyle = paint("concrete", "path");
+  paintEntranceAprons(far);
   const clean = far.getImageData(0, 0, width, depth);
   const extraTrees = districtTrees(far);
   far.putImageData(clean, 0, 0);
