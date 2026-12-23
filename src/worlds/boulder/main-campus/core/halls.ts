@@ -157,7 +157,7 @@ export function halls(f: Facade): boolean {
       break;
     case "Regent Administrative Building":
       regent(f);
-      break;
+      return true;
     case "Continuing Education Building":
       continuingEd(f);
       break;
@@ -940,32 +940,168 @@ function infoScience(f: Facade) {
   quoins(f, 10.75);
 }
 
+function rect(x0: number, z0: number, x1: number, z1: number): Pt[] {
+  return [
+    { x: x0, z: z0 },
+    { x: x1, z: z0 },
+    { x: x1, z: z1 },
+    { x: x0, z: z1 },
+  ];
+}
+
+// Regent's front steps sit on the mapped line between the lawn walk and the
+// plaza walk. The rise follows the survey grid, which is about half the real one.
+const regentSteps = { x: 326.5, half: 7.2, foot: 426, tread: 0.38, count: 6, back: 437.4, planter: 5.2 };
+
+export function regentWalk(base: Facade["elevationAt"]) {
+  const { x: mid, half, foot, tread, count, back } = regentSteps;
+  const low = base(mid, foot),
+    high = base(mid, back);
+  return (x: number, z: number) => {
+    const y = base(x, z);
+    if (Math.abs(x - mid) > half || z < foot || z > back) return y;
+    return Math.max(y, low + (high - low) * Math.min(1, (z - foot) / (tread * count)));
+  };
+}
+
+export const regentPlanters = [-1, 1].map((side) => {
+  const a = regentSteps.x + side * regentSteps.half,
+    b = a + side * regentSteps.planter;
+  return rect(Math.min(a, b), regentSteps.foot, Math.max(a, b), regentSteps.back - 1);
+});
+
+// The aerial shows one square hip-roofed block with a skylight, and a low
+// hip-roofed wing on each side behind a flat link. The north photograph gives
+// the heights: 11 bays of 3.6 m, columns under an overhanging upper floor,
+// slatted screens, and an open centre with two flights up to the main doors.
+// No photograph shows the other three sides. They repeat the upper windows.
 function regent(f: Facade) {
-  academic(f, {
-    stories: 3,
-    eave: 11.45,
-    rise: 2.15,
-    rhythm: { spacing: 3.45, w: 1.0, h: 2.22, sill: 4.55, floor: 3.08 },
-    skip: (_, z) => z < 456.2,
-  });
-  const north =
-    edges(f.ring)
-      .filter((e) => e.z < 456.2 && e.len > 20)
-      .sort((a, b) => b.len - a.len)[0] ?? { x: 327.4, z: 454.5, ax: 1, az: 0, len: 42 };
-  const g = elevation(f, north.x, north.z, f.datum, north.ax, north.az);
-  const count = 8;
-  for (let i = 0; i <= count; i++) {
-    const u = (i - count / 2) * 4.15;
-    g.course(f.trim, u, -0.2, 0.26, 0.52, 7.55, 0.52);
-    g.course(f.trim, u, 7.3, 0.3, 0.72, 0.22, 0.7);
-    if (i < count) g.light(u + 2.05, 8.2, 1.0, 2.18);
+  const mid = 327.69,
+    front = 454.54,
+    back = 493.9,
+    half = 19.86;
+  const base = f.elevationAt(mid, front - 2);
+  const block = rect(mid - half, front, mid + half, back);
+  const under = f.y0 - 0.7;
+  const beam = base + 5.4,
+    sill = base + 6.6,
+    eave = base + 10.2;
+  const g = elevation(f, mid, front, base, 1, 0);
+  const fill = (bucket: Bucket, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number) =>
+    g.course(bucket, (u0 + u1) / 2, y0, d1, u1 - u0, y1 - y0, d1 - d0);
+
+  addWalls(f.precast, block, beam, sill);
+  addWalls(f.walls, block, sill, base + 9.2);
+  addWalls(f.precast, block, base + 9.2, eave);
+  addHip(f.tile, block, eave, 3.3, 1.9);
+  fill(f.trim, -7, 7, 13.3, 13.95, -23.7, -15.7);
+  // Soffits close the underside of the eave and of the overhanging floor.
+  fill(f.doors, -half - 1.3, half + 1.3, 10.12, 10.2, front - back - 1.3, 1.3);
+  fill(f.precast, -half, half, 5.28, 5.42, -9.2, -0.02);
+
+  const bay = (half * 2) / 11;
+  const sides: [number, number, number, number, number][] = [
+    [mid, front, 1, 0, 10],
+    [mid + half, (front + back) / 2, 0, 1, 10],
+    [mid, back, -1, 0, 10],
+    [mid - half, (front + back) / 2, 0, -1, 10],
+  ];
+  for (const [i, [x, z, ax, az, count]] of sides.entries()) {
+    const face = elevation(f, x, z, base, ax, az);
+    for (let k = 0; k < count; k++) {
+      const u = (k - (count - 1) / 2) * bay;
+      face.light(u, 6.72, 1.05, 2.3);
+      for (const s of [-1, 1]) face.course(f.precast, u + s * 0.69, 6.6, 0.15, 0.33, 2.6, 0.17);
+      face.course(f.precast, u, 6.6, 0.15, 1.05, 0.12, 0.17);
+      face.course(f.precast, u, 9.02, 0.15, 1.05, 0.18, 0.17);
+      const at = face.point(u, 0, 0);
+      if (i && f.mains.every((door) => Math.hypot(door.x - at.x, door.z - at.z) > 2.6)) face.light(u, 2.75, 1.05, 2.1);
+    }
   }
-  g.course(f.trim, 0, 7.45, 0.32, 36.4, 0.34, 1.28);
-  stairs(f, north, 18.2, 1.65, 6.8);
-  const south = edges(f.ring)
-    .filter((e) => e.z > 492 && e.len > 16)
-    .sort((a, b) => b.len - a.len)[0];
-  if (south) stairs(f, south, 8.4, 0.95, 3.2);
+
+  // Lower storeys stop 2.6 m behind the columns along the front.
+  const recess = 2.6,
+    opening = bay * 1.5;
+  const lower = rect(mid - half, front + recess, mid + half, back);
+  for (const e of edges(lower).slice(1))
+    elevation(f, e.x, e.z, base, e.ax, e.az).course(f.walls, 0, under - base, 0, e.len, beam - under, 0.55);
+  for (let i = 0; i < 12; i++) {
+    const u = -half + 0.25 + (i * (half * 2 - 0.5)) / 11;
+    fill(f.precast, u - 0.2, u + 0.2, -1.6, 5.4, -0.42, -0.02);
+  }
+  for (const side of [-1, 1]) {
+    const [u0, u1] = side < 0 ? [-half, -opening] : [opening, half];
+    fill(f.walls, u0, u1, -1.6, 2, -recess - 0.4, -recess);
+    fill(f.precast, u0, u1, 2, 2.5, -recess - 0.4, -recess + 0.12);
+    fill(f.doors, u0, u1, 2.5, 5.4, -recess - 0.4, -recess - 0.3);
+    for (let u = u0 + 0.22; u < u1; u += 0.44) fill(f.precast, u - 0.05, u + 0.05, 2.5, 5.4, -recess - 0.14, -recess);
+    for (let k = 0; k < 4; k++) g.light(side * (opening + (k + 0.5) * bay), 0.45, 1.1, 1.25, -recess);
+    fill(f.walls, side < 0 ? -opening - 0.4 : opening, side < 0 ? -opening : opening + 0.4, -1.6, 5.4, -9.2, -recess);
+    // One flight on each side of the centre rises to the landing.
+    const steps = 14;
+    for (let k = 0; k < steps; k++) {
+      const d = -recess - (k * 3.6) / steps;
+      const u = side * 3.75;
+      fill(f.trim, u - 1.2, u + 1.2, -0.4, ((k + 1) * 2.4) / steps, d - 3.6 / steps, d);
+    }
+  }
+  fill(f.trim, -half, half, -1.6, 0.16, -recess, 0);
+  // The ground climbs toward the doors, so the inner floor sits one step up.
+  const floor = Math.max(0.16, f.elevationAt(mid, front + recess + 3.9) - base + 0.08);
+  fill(f.trim, -opening, opening, -1.6, floor, -9.2, -recess);
+  fill(f.trim, -opening, opening, 2.15, 2.4, -9.2, -recess - 3.6);
+  fill(f.doors, -2.5, 2.5, floor, 2.15, -recess - 3.9, -recess - 3.8);
+  fill(f.doors, -2.5, 2.5, 3.38, 3.46, -recess - 3.7, -recess - 3.62);
+  for (let u = -2.5; u < 2.55; u += 0.25) fill(f.doors, u - 0.02, u + 0.02, 2.4, 3.4, -recess - 3.69, -recess - 3.63);
+  fill(f.walls, -opening, opening, -1.6, 5.4, -9.6, -9.2);
+  for (let k = 0; k < 4; k++) g.light((k - 1.5) * 2.6, 2.5, 2.35, 2.6, -9.2);
+
+  const wings = [rect(284.22, 454.35, 300.66, 493.68), rect(353.2, 454.42, 370.2, 493.43)];
+  for (const wing of wings) {
+    addWalls(f.walls, wing, under, base + 2.9);
+    addWalls(f.precast, wing, base + 2.9, base + 3.35);
+    addHip(f.tile, wing, base + 3.35, 2.3, 1.3);
+    for (const e of edges(wing)) {
+      const face = elevation(f, e.x, e.z, base, e.ax, e.az);
+      const count = Math.floor((e.len - 2) / bay);
+      for (let k = 0; k < count; k++)
+        for (const s of [-0.5, 0.5]) face.light((k - (count - 1) / 2) * bay + s, 0.75, 0.72, 1.75);
+    }
+  }
+  for (const link of [rect(300.6, 459.02, 307.9, 488.9), rect(347.5, 458.95, 353.26, 488.4)]) {
+    addWalls(f.walls, link, under, base + 2.7);
+    addWalls(f.trim, link, base + 2.7, base + 2.95, 30);
+  }
+
+  // Front steps, plaza edge and the ribbed concrete planters beside them.
+  const { x: stepX, half: wide, foot, tread, count, back: plaza } = regentSteps;
+  const low = f.elevationAt(stepX, foot),
+    high = f.elevationAt(stepX, plaza);
+  const s = elevation(f, stepX, foot, low, 1, 0);
+  const rise = high - low;
+  for (let k = 0; k < count; k++) {
+    const far = k === count - 1 ? foot - plaza : -tread * (k + 1) - 0.02;
+    s.course(f.trim, 0, -0.5, -tread * k, wide * 2, 0.5 + (rise * (k + 1)) / count, -tread * k - far);
+  }
+  for (const side of [-1, 1]) {
+    const u = side * (wide + regentSteps.planter / 2);
+    const deep = plaza - 1 - foot;
+    s.course(f.trim, u, -0.6, 0, regentSteps.planter, 2.9, deep);
+    for (let k = 0; k < 13; k++) s.course(f.trim, u + (k - 6) * 0.4, -0.6, 0.06, 0.18, 2.72, 0.08);
+    const rail = side * 3.4;
+    for (const d of [0.3, -tread * count - 0.3]) s.course(f.doors, rail, d > 0 ? 0 : rise, d, 0.05, 0.95, 0.05);
+    addBox(
+      f.doors,
+      { x: stepX + rail - 0.03, y: low + 0.93, z: foot - 0.3 },
+      { x: 0.06, y: 0, z: 0 },
+      { x: 0, y: 0.06, z: 0 },
+      { x: 0, y: rise, z: tread * count + 0.6 },
+    );
+  }
+
+  // The mapped north door is inside the open centre, so only the south one is a door in a wall.
+  const south = f.building.entrances.filter((e) => e.kind === "main" && e.z > 480);
+  addDoors(f.doors, f.ring, f.datum, south, f.trim, f.glass, f.elevationAt);
 }
 
 function continuingEd(f: Facade) {

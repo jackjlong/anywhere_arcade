@@ -30,6 +30,7 @@ import { createSewall, sewallRings, sewallObstacles, sewallField } from "./sewal
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { createBicycles } from "./bicycles.ts";
 import { mackyWalk, mackyRails } from "./worlds/boulder/main-campus/core/quad.ts";
+import { regentPlanters, regentWalk } from "./worlds/boulder/main-campus/core/halls.ts";
 import { oldMainDetails } from "./oldMain.ts";
 import { addFoothills } from "./foothills.ts";
 import { terraceFurniture } from "./terrace.ts";
@@ -478,7 +479,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     scene,
     sun,
     daylight,
-    elevationAt: oldMain.walk(mackyWalk(lake.walk(terrace.elevationAt))),
+    elevationAt: oldMain.walk(mackyWalk(regentWalk(lake.walk(terrace.elevationAt)))),
     // The camera can swing over the low stair rails and bridge parapets.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
     rings: [
@@ -488,6 +489,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       ...lake.rings,
       ...oldMain.rings,
       ...mackyRails,
+      ...regentPlanters,
       ...courts.rings,
       ...southObstacles,
     ],
@@ -516,6 +518,8 @@ function blocksFacade(tree: TreeInstance): boolean {
   // South arcade from the terrace photographs.
   if (tree.x > -78 && tree.x < -18 && tree.z > 242 && tree.z < 278) return true;
   if (!tree.mapped && tree.x > -104 && tree.x < -84 && tree.z > 160 && tree.z < 178) return true;
+  // The open lawn and steps on Regent's axis, from the north photograph.
+  if (tree.x > 312 && tree.x < 342 && tree.z > 376 && tree.z < 454) return true;
   // Leeds south steps. The photographed spruces stand to either side.
   if (Math.abs(tree.x - 631.86) < 4.6 && tree.z > 376 && tree.z < 404) return true;
   // The west lawn of Leeds is open in the aerial and in both west photographs.

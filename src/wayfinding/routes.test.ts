@@ -9,6 +9,7 @@ import { umcThreshold } from "../umc.ts";
 import { advance, RUN, WALK_LIMITS } from "../motion.ts";
 import { folsomRings } from "../folsom.ts";
 import { sewallRings, sewallObstacles } from "../sewall.ts";
+import { regentPlanters } from "../worlds/boulder/main-campus/core/halls.ts";
 import { bakerThreshold, southObstacles } from "../south.ts";
 import { bridgePoint, lakeRings } from "../varsitySite.ts";
 import { coreBuildings } from "../worlds/boulder/main-campus/core/footprints.ts";
@@ -32,6 +33,7 @@ const world = {
     ...sewallObstacles,
     bakerThreshold,
     ...southObstacles,
+    ...regentPlanters,
   ],
   walks: roads.features
     .filter((f) => f.properties.class === "path" && !f.properties.tunnel)

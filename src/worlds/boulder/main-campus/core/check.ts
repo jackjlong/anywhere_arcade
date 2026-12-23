@@ -5,6 +5,7 @@
 import { mackyWalk, mackyRails, mackyTurrets } from "./quad.ts";
 import { Bucket } from "./facade.ts";
 import { buildFacadeBatches } from "./buildings.ts";
+import { regentPlanters, regentWalk } from "./halls.ts";
 import perimeter from "../../../../../data/processed/boulder/main-campus/core/perimeter.json" with { type: "json" };
 import { sites, ringOf, surfaces } from "../../../../districts.ts";
 import { oldMainDetails } from "../../../../oldMain.ts";
@@ -191,6 +192,24 @@ for (const door of hall.entrances) {
   if (lateral.x - door.x > 1.5) errors.push("Old Main rail crossed");
   advance(walker, { x: 0, z: side }, { x: 0, z: side }, 6, site);
   if (grade(walker.x, walker.z) !== ground(walker.x, walker.z)) errors.push("Old Main stair exit blocked");
+}
+
+// Climb Regent's front steps from the lawn to the mapped north door.
+const regentHall = all.find((b) => b.name === "Regent Administrative Building")!;
+const regentDoor = regentHall.entrances.find((e) => e.z < 460)!;
+const lawn = (_x: number, z: number) => 2.1 + (z - 426) * 0.088;
+const climb = regentWalk(lawn);
+{
+  const p = { x: 326.5, z: 420 };
+  const v = { x: 0, z: 1 };
+  const plaza = { rings: [...regentPlanters, regentHall.ring.map(([x, z]) => ({ x, z }))], nearTrunks: [] };
+  let previous = climb(p.x, p.z);
+  for (let i = 0; i < 360; i++) {
+    advance(p, { ...v }, v, 0.1, plaza);
+    if (Math.abs(climb(p.x, p.z) - previous) > 0.14) errors.push("Regent stair gap");
+    previous = climb(p.x, p.z);
+  }
+  if (Math.abs(p.z - regentDoor.z) > 0.8) errors.push("Regent door unreachable");
 }
 
 // CU's Macky entrance waypoint projects onto the raised landing.

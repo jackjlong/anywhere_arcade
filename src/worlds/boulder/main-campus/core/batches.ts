@@ -19,6 +19,9 @@ import type { Bucket, Bay, Facade, FacadeBatches } from "./facade.ts";
 
 const TRIM = { color: 0xe4d8c4, roughness: 0.78, metalness: 0 };
 
+// Smooth tan concrete, matched to the shaded beam in the Regent photograph.
+const PRECAST = { color: 0xb4998b, roughness: 0.86, metalness: 0 };
+
 const DOOR = { color: 0x2c3334, roughness: 0.5, metalness: 0.06 };
 
 function bayMatrix(bay: Bay, target: Matrix4) {
@@ -123,7 +126,7 @@ function addMesh(group: Group, name: string, bucket: Bucket, material: MeshStand
 
 /** Submit shared draws in stable material order, including the unique Norlin entrance. */
 export function renderBatches(batches: FacadeBatches, elevationAt: Facade["elevationAt"]): Group {
-  const { walls, buff, rose, slate, tile, trim, doors, glass, frames, recesses } = batches;
+  const { walls, buff, rose, slate, tile, trim, precast, doors, glass, frames, recesses } = batches;
   const group = new Group();
   group.name = "main-campus-buildings";
 
@@ -142,6 +145,7 @@ export function renderBatches(batches: FacadeBatches, elevationAt: Facade["eleva
   tileMat.shadowSide = FrontSide;
   addMesh(group, "terracotta-roofs", tile, tileMat, true);
   addMesh(group, "limestone-trim", trim, standard(TRIM), true);
+  addMesh(group, "precast-concrete", precast, standard(PRECAST), true);
   addMesh(group, "doors", doors, standard(DOOR), true);
   addMesh(group, "hill-roofs", slate, standard({ color: 0x504c48, metalness: 0, roughness: 0.94 }), true);
 
