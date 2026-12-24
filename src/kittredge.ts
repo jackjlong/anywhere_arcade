@@ -26,9 +26,10 @@ type Rect = { x0: number; z0: number; x1: number; z1: number };
 // Kittredge Central, and Kittredge West all share red clay barrel-tile
 // roofs (`#a46351` terracotta language, confirmed by summer photos) over
 // Lyons sandstone walls. West joins sandstone wings with cantilevered
-// 2-story glass links over recessed ground floors. Central has a tile-
-// roofed glazed skybridge and limestone-capped terrace stairs. Arnett and
-// Smith slat skybridges carry pitched tile roofs clear above paths.
+// 2-story glass links over recessed ground floors; those links keep a
+// flat fascia roof. Central has a glazed skybridge with a flat panel
+// roof and limestone-capped terrace stairs. Arnett, Smith, and
+// Buckingham slat skybridges keep flat roofs clear above paths.
 export const kittredgeCentralId = -12097289;
 export const kittredgeWestId = 46938908;
 export const andrewsId = 46938896;
@@ -560,8 +561,8 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     );
   };
 
-  // Arnett / Smith / Buckingham elevated slat skybridges with pitched clay-tile roofs,
-  // clear of walkways underneath (>= 3.45 m clear soffit).
+  // Arnett / Smith / Buckingham elevated slat skybridges with flat fascia roofs,
+  // clear of walkways underneath (>= 3.45 m clear soffit). Photos show no pitched tile.
   const addSlatBridge = (rect: Rect, deck: number) => {
     const w = rect.x1 - rect.x0;
     const d = rect.z1 - rect.z0;
@@ -572,9 +573,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     extras.push(Object.assign(boxAt(w + 0.2, 0.56, d + 0.2, cx, deck + 0.34, cz), { material: creamMat }));
     extras.push(Object.assign(boxAt(w - 0.12, 1.85, d - 0.12, cx, deck + 1.54, cz), { material: glassMat }));
     extras.push(Object.assign(boxAt(w + 0.22, 0.18, d + 0.22, cx, deck + bridgeH, cz), { material: fasciaMat }));
-    // Pitched red clay barrel-tile roof over the bridge (matching arnett.jpg & smith.jpg).
-    roofGeoms.push(meshFrom(gablePositions(rect, deck + bridgeH + 0.06, 0.96, 0.32)));
-    gableGeoms.push(meshFrom(gableEnds(rect, deck + bridgeH + 0.06, 0.96, 0.02)));
+    extras.push(Object.assign(boxAt(w + 0.28, 0.12, d + 0.28, cx, deck + bridgeH + 0.12, cz), { material: fasciaMat }));
 
     const slatCount = Math.max(6, Math.round(Math.max(w, d) / 0.42));
     const alongX = w >= d;
@@ -667,7 +666,13 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       }
       for (const rect of masses.links) {
         addGlassLink(ring, rect, grade, groundFloor, eave);
-        addRoof(roofGeoms, gableGeoms, rect, eave, Math.min(rise, 1.28), 0.42);
+        // kitt-west.jpg shows flat glass-link roofs under the hall tile eaves.
+        extras.push(
+          Object.assign(
+            boxAt(rect.x1 - rect.x0 + 0.28, 0.12, rect.z1 - rect.z0 + 0.28, (rect.x0 + rect.x1) / 2, eave + 0.14, (rect.z0 + rect.z1) / 2),
+            { material: fasciaMat },
+          ),
+        );
       }
       addEaveFascia(ring, area, eave);
     } else if (smith) {
@@ -816,18 +821,17 @@ export function createKittredge(ground: Elevation, buildings: Group) {
 
       // Kittredge Central glazed skybridge: spans clearly above courtyard path,
       // dark soffit, pale precast bottom spandrel, glazed ribbon with dark mullions,
-      // and pitched red clay barrel-tile roof.
+      // and a flat panel roof. kitt-central.jpg shows no pitched tile on the span.
       const bridgeY = grade + 7.45;
       const bx = 657.5;
       const bz = 671.55;
       const bw = 18.8;
       const bd = 4.45;
-      const bridgeRect: Rect = { x0: bx - bw / 2, z0: bz - bd / 2, x1: bx + bw / 2, z1: bz + bd / 2 };
       extras.push(Object.assign(boxAt(bw, 0.2, bd, bx, bridgeY - 1.62, bz), { material: railMat }));
       extras.push(Object.assign(boxAt(bw + 0.1, 0.72, bd + 0.1, bx, bridgeY - 1.18, bz), { material: panelMat }));
       extras.push(Object.assign(boxAt(bw - 0.1, 2.25, bd - 0.1, bx, bridgeY + 0.3, bz), { material: glassMat }));
       extras.push(Object.assign(boxAt(bw + 0.18, 0.18, bd + 0.18, bx, bridgeY + 1.52, bz), { material: fasciaMat }));
-      roofGeoms.push(meshFrom(gablePositions(bridgeRect, bridgeY + 1.6, 1.15, 0.36)));
+      extras.push(Object.assign(boxAt(bw + 0.28, 0.14, bd + 0.28, bx, bridgeY + 1.66, bz), { material: panelMat }));
       for (let i = 0; i <= 8; i++) {
         const px = bx - bw / 2 + (i / 8) * bw;
         extras.push(Object.assign(boxAt(0.08, 2.28, bd + 0.02, px, bridgeY + 0.3, bz), { material: railMat }));
