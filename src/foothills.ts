@@ -23,25 +23,39 @@ const shadowFlank = new Color(0x5b4e56);
  * Mountain and Bear Peak crests. Each Flatiron is sculpted as a separate,
  * narrow, pointed, right-leaning tilted sandstone slab rising out of deep
  * dark pine forest gullies above the Chautauqua meadow.
+ *
+ * `top` is the published summit above the 1646.9 m campus datum. `proud` is
+ * only mid-face clearance above the DEM, so it cannot lift a summit past `top`.
  */
 const flatirons = [
   // First through Fifth Flatirons (summits in Norlin-origin metres)
-  { x: -2031, z: 2054, top: 569, runX: 390, width: 108, lean: 62, proud: 82, crest: [0.05, 0.24, 0.62, 1.0, 0.82, 0.5, 0.22, 0.05] },
-  { x: -1890, z: 2174, top: 426, runX: 340, width: 92, lean: 52, proud: 66, crest: [0.05, 0.26, 0.68, 1.0, 0.76, 0.44, 0.18, 0.05] },
-  { x: -1976, z: 2907, top: 534, runX: 360, width: 72, lean: 48, proud: 78, crest: [0.05, 0.25, 0.64, 1.0, 0.78, 0.46, 0.18, 0.05] },
-  { x: -2024, z: 2897, top: 486, runX: 320, width: 62, lean: 44, proud: 58, crest: [0.05, 0.28, 0.7, 1.0, 0.72, 0.4, 0.16, 0.05] },
-  { x: -1890, z: 2962, top: 527, runX: 330, width: 68, lean: 46, proud: 72, crest: [0.05, 0.26, 0.66, 1.0, 0.76, 0.44, 0.18, 0.05] },
-  // Well-separated flanking fins framing the northern approach and southern ridge
-  { x: -2140, z: 1620, top: 425, runX: 310, width: 74, lean: 46, proud: 54, crest: [0.06, 0.3, 0.74, 1.0, 0.68, 0.36, 0.15, 0.05] },
-  { x: -1960, z: 2560, top: 430, runX: 300, width: 66, lean: 44, proud: 52, crest: [0.06, 0.28, 0.7, 1.0, 0.72, 0.38, 0.16, 0.05] },
-  { x: -1990, z: 3420, top: 540, runX: 340, width: 84, lean: 50, proud: 64, crest: [0.05, 0.26, 0.68, 1.0, 0.76, 0.42, 0.18, 0.05] },
+  { x: -2031.3, z: 2054.1, top: 569, runX: 372, width: 58, lean: 46, proud: 22, crest: [0.02, 0.08, 0.22, 0.52, 1.0, 0.5, 0.2, 0.07, 0.02] },
+  { x: -1953.6, z: 2109.5, top: 517, runX: 328, width: 32, lean: 54, proud: 18, crest: [0.02, 0.09, 0.26, 0.56, 1.0, 0.48, 0.18, 0.06, 0.02] },
+  { x: -1916.8, z: 2372.8, top: 560, runX: 348, width: 56, lean: 46, proud: 20, crest: [0.02, 0.08, 0.24, 0.54, 1.0, 0.5, 0.2, 0.07, 0.02] },
+  { x: -2024.4, z: 2896.9, top: 699, runX: 312, width: 64, lean: 42, proud: 22, crest: [0.02, 0.07, 0.2, 0.5, 1.0, 0.52, 0.22, 0.08, 0.02] },
+  { x: -1945.9, z: 3021.3, top: 619, runX: 322, width: 40, lean: 44, proud: 20, crest: [0.02, 0.09, 0.25, 0.55, 1.0, 0.48, 0.18, 0.06, 0.02] },
 ];
 
 const peaks = [
   // Green Mountain and Bear Peak crests above the campus datum
-  { x: -2633, z: 3251, top: 837, radius: 280 },
+  { x: -2610.2, z: 2960.2, top: 837, radius: 280 },
   { x: -2087, z: 5372, top: 931, radius: 240 },
 ];
+
+/** How strongly a DEM sample sits under a numbered slab, 0 in the gullies. */
+function slabCover(px: number, pz: number) {
+  let cover = 0;
+  for (const { x: sx, z: sz, runX, width, lean } of flatirons) {
+    const footX = sx + runX;
+    const v = (footX - px) / runX;
+    if (v < -0.04 || v > 1.06) continue;
+    const t = Math.max(0, Math.min(1, v));
+    const zc = sz + lean - lean * t;
+    const half = 0.5 * width * (1 - 0.9 * t) + 10;
+    cover = Math.max(cover, 1 - Math.abs(pz - zc) / half);
+  }
+  return Math.max(0, Math.min(1, cover));
+}
 
 function slabs(ground: (x: number, z: number) => number) {
   const positions: number[] = [];
@@ -64,7 +78,9 @@ function slabs(ground: (x: number, z: number) => number) {
     const footX = sx + runX;
     const footZ = sz + lean;
     const baseY = ground(footX, footZ) - 10;
-    const peakY = Math.max(top, ground(sx, sz) + proud);
+    // Keep the published summit. A 12 m DEM pad only matters if a later top
+    // is edited below the bench.
+    const peakY = Math.max(top, ground(sx, sz) + 12);
 
     const edge = (u: number) => {
       const t = u * (crest.length - 1);
@@ -87,18 +103,21 @@ function slabs(ground: (x: number, z: number) => number) {
       for (let j = 0; j <= rows; j++) {
         const v = (j / rows) * e;
         const px = footX + (sx - footX) * v;
-        const pz = footZ - lean * v + (u - 0.5) * width * (1 - 0.78 * v);
-        const plane = baseY + (peakY - baseY) * Math.pow(v, 0.92) + (rib[i] - 0.5) * 9 * v;
-        const py = j === 0 ? ground(px, pz) - 10 : Math.max(plane, ground(px, pz) + 8 + proud * 0.58 * v);
+        // Strong taper toward the summit so each iron reads as a point, not a ramp.
+        const pz = footZ - lean * v + (u - 0.5) * width * (1 - 0.9 * v);
+        const plane = baseY + (peakY - baseY) * Math.pow(v, 0.86) + (rib[i] - 0.5) * 7 * v;
+        const stand = 6 + proud * Math.sin(Math.PI * Math.min(1, v));
+        const lifted = Math.max(plane, ground(px, pz) + stand);
+        const py = j === 0 ? ground(px, pz) - 10 : Math.min(peakY, lifted);
         colPts.push([px, py, pz]);
 
         const c = slabRock.clone();
         if (fissure) c.lerp(shadowFlank, 0.42);
         c.multiplyScalar(streak * (0.94 + 0.1 * (j / rows)));
-        if (j === 0) c.lerp(pineDark, 0.85);
-        else if (j === 1) c.lerp(pineMid, 0.28);
-        // Subtle darker edge on the south/left rim so adjacent slabs separate sharply.
-        if (i === columns) c.lerp(shadowFlank, 0.55);
+        if (j === 0) c.lerp(pineDark, 0.88);
+        else if (j === 1) c.lerp(pineMid, 0.32);
+        // Darken both rims so neighboring slabs separate across the gully.
+        if (i === 0 || i === columns) c.lerp(shadowFlank, 0.58);
         colClr.push(c);
       }
       grid.push(colPts);
@@ -182,18 +201,24 @@ export function addFoothills(scene: Scene, manager: LoadingManager) {
         y = p.getY(i),
         pz = p.getZ(i);
       const strata = Math.sin(px * 0.032 + y * 0.049 + pz * 0.003);
-      // Bright green meadow at the foot, deep dark pine forest filling the slopes and gullies.
-      const pines = Math.min(1, Math.max(0, (y - 125 + 32 * strata) / 85 + (slope - 0.06) * 4.5));
       const inFlatirons = px > -2350 && px < -1450 && pz > 1550 && pz < 3500;
+      const cover = inFlatirons ? slabCover(px, pz) : 0;
+      // Bright green meadow at the foot, deep dark pine forest filling the slopes and gullies.
+      const meadowFoot = inFlatirons && y < 245 && px > -1760 && slope < 0.22;
+      const pines = meadowFoot
+        ? 0.06
+        : Math.min(1, Math.max(0, (y - 118 + 28 * strata) / 72 + (slope - 0.05) * 5.1));
+      const gully = inFlatirons ? (1 - cover) * Math.min(1, Math.max(0, (y - 210) / 90)) : 0;
       const stone = inFlatirons
         ? 0
         : Math.min(1, Math.max(0, (slope - 0.25) * 3.6 + (y - 640) / 360 + 0.06 * strata));
       const shape = Math.max(0.68, Math.min(1.14, 0.88 + 0.34 * normal.getX(i) - 0.24 * normal.getZ(i)));
-      const pineTone = pineDark.clone().lerp(pineMid, 0.5 + 0.4 * strata);
+      const pineTone = pineDark.clone().lerp(pineMid, 0.42 + 0.38 * strata);
       const rockTone = normal.getX(i) > 0.12 ? slabRock : shadowFlank;
       const color = meadow
         .clone()
-        .lerp(pineTone, pines)
+        .lerp(pineTone, Math.min(1, pines + gully * 0.55))
+        .lerp(pineDark, gully * 0.62)
         .lerp(rockTone, stone * 0.65)
         .multiplyScalar(shape);
       colors.push(color.r, color.g, color.b);
