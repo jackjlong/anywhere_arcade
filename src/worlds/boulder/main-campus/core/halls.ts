@@ -3,7 +3,6 @@ import {
   addCornice,
   addDoors,
   addHip,
-  addPyramid,
   addSouthGable,
   addWalls,
   clipX,
@@ -845,7 +844,9 @@ function eaton(f: Facade) {
     arch(f, face.x, face.z, face.ax, face.az, f.datum + 21.7, 0.72, 0.16);
   }
   addCornice(f.trim, camp, f.datum + 22.85);
-  addPyramid(f.tile, camp, f.datum + 22.9, 2.15, 0.32);
+  // Photos show a flat round limestone disc, not a tile pyramid. halls() already
+  // claims Eaton, so eatonTower() never runs; draw the cap on this live shaft.
+  eatonDisc(f.trim, -102.7, -49.14, f.datum + 22.85);
   for (const door of f.building.entrances.filter((e) => e.kind === "main")) {
     const face = faceNear(f.ring, door.x, door.z, 10);
     if (!face) continue;
@@ -867,6 +868,37 @@ function eaton(f: Facade) {
   const box = bounds(f.ring);
   const east = clipX(f.ring, box.maxX - 16, "ge");
   if (east.length >= 3) addHip(f.tile, east, f.datum + 8.55, 1.85, 0.5);
+}
+
+// square(..., 4.85) is a 4.85 m side, so the half-width is 2.425 m and the
+// half-diagonal is about 3.43 m. Radius 3.55 m covers the corners and overhangs
+// the faces by about 1.13 m without floating off the shaft.
+function eatonDisc(trim: Bucket, cx: number, cz: number, yBot: number) {
+  const discR = 3.55,
+    yTop = yBot + 0.35,
+    sides = 24;
+  const topCenter = { x: cx, y: yTop, z: cz };
+  const botCenter = { x: cx, y: yBot, z: cz };
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i * Math.PI * 2) / sides;
+    const a1 = ((i + 1) * Math.PI * 2) / sides;
+    const x0 = cx + Math.cos(a0) * discR,
+      z0 = cz + Math.sin(a0) * discR;
+    const x1 = cx + Math.cos(a1) * discR,
+      z1 = cz + Math.sin(a1) * discR;
+    const amid = (a0 + a1) / 2;
+    trim.face([{ x: x0, y: yTop, z: z0 }, { x: x1, y: yTop, z: z1 }, topCenter], { x: 0, y: 1, z: 0 });
+    trim.face([{ x: x1, y: yBot, z: z1 }, { x: x0, y: yBot, z: z0 }, botCenter], { x: 0, y: -1, z: 0 });
+    trim.face(
+      [
+        { x: x0, y: yBot, z: z0 },
+        { x: x1, y: yBot, z: z1 },
+        { x: x1, y: yTop, z: z1 },
+        { x: x0, y: yTop, z: z0 },
+      ],
+      { x: Math.cos(amid), y: 0, z: Math.sin(amid) },
+    );
+  }
 }
 
 function cottage(f: Facade) {

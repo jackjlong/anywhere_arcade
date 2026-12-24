@@ -335,14 +335,35 @@ function jila(f: Facade) {
   // Sink the upper balcony into the west wall so its railing and piers
   // still stay on the original solid perimeter of the ground floor.
   const inset = f.ring.map((p) => (p.x < 172 ? { x: p.x + 1.35, z: p.z } : p));
-  addWalls(f.walls, inset, f.y0 - 0.72, top);
+  // The OSM ring includes the tower. Keep the low-wing walls, and let the
+  // photographed east, north and south colonnade sit under a free shaft.
+  const wing = inset.filter((p) => !(p.x > 197.4 && p.z < 148));
+  addWalls(f.walls, wing, f.y0 - 0.72, top);
   roof(f, 187, 123.9, 15.98, 74.32, top, 2.38);
   roof(f, 187.64, 162.72, 14.19, 4.51, top + 0.01, 0.69);
   block(f.trim, 196.42, 138.24, top - 0.22, 3.18, 9.16, 0.29);
   const towerBase = f.elevationAt(206.1, 138.79);
   const floorH = 3.25;
   const tower = towerBase + floorH * 10;
-  block(f.walls, 206.1, 138.79, top - 0.12, 17.26, 17.3, tower - top + 0.12);
+  const soffit = towerBase + floorH;
+  // No photo shows a west colonnade. Close that ground-floor face where the
+  // low wing meets the shaft, and leave the photographed faces open.
+  block(f.walls, 197.47, 138.79, towerBase - 0.72, 0.55, 17.3, floorH + 0.72);
+  block(f.doors, 206.1, 138.79, towerBase - 0.18, 12.4, 12.4, floorH);
+  const bayPitch = 17.26 / 5;
+  const col = 0.62;
+  for (let k = 0; k <= 5; k++) {
+    const u = (k - 2.5) * bayPitch;
+    block(f.trim, 214.73, 138.79 + u, towerBase - 0.12, col, col, floorH + 0.12);
+    if (k > 0 && k < 5) {
+      block(f.trim, 206.1 + u, 130.14, towerBase - 0.12, col, col, floorH + 0.12);
+      block(f.trim, 206.1 + u, 147.44, towerBase - 0.12, col, col, floorH + 0.12);
+    }
+  }
+  block(f.trim, 197.47, 130.14, towerBase - 0.12, col, col, floorH + 0.12);
+  block(f.trim, 197.47, 147.44, towerBase - 0.12, col, col, floorH + 0.12);
+  block(f.trim, 206.1, 138.79, soffit - 0.2, 17.56, 17.58, 0.24);
+  block(f.walls, 206.1, 138.79, soffit - 0.08, 17.26, 17.3, tower - soffit + 0.08);
   block(f.trim, 206.1, 138.79, tower - 0.34, 17.76, 17.78, 0.42);
   // Red clay tile hipped roof rising to the concrete penthouse, matching Gamow.
   const eaveHalf = 9.08;
@@ -372,24 +393,28 @@ function jila(f: Facade) {
   }
   block(f.trim, 206.1, 138.79, hipTop - 0.3, pentW, pentD, 2.25);
   block(f.slate, 206.1, 138.79, hipTop + 1.95, pentW + 0.16, pentD + 0.16, 0.16);
-  // Precast concrete grid and 10 stories of windows, with a horizontal strip band on floor 10.
-  const bayPitch = 17.26 / 5;
+  // Precast concrete grid above the colonnade. The west face stays closed
+  // through the low-wing roof, then picks up the same bay rhythm.
   for (const s of [-1, 1]) {
     for (const g of [
       elevation(f, 206.1, 138.79 - s * 8.65, towerBase, s, 0),
       elevation(f, 206.1 + s * 8.63, 138.79, towerBase, 0, s),
     ]) {
       const west = g.point(0, 0, 0).x < 198;
-      const pilasterStart = west ? top - towerBase : 0;
       for (let k = 0; k <= 5; k++) {
+        // Middle west piers start at the low-wing roof. End piers follow the
+        // exposed OSM returns down to the soffit.
+        const pilasterStart = west && k > 0 && k < 5 ? top - towerBase : floorH;
         g.course(f.trim, (k - 2.5) * bayPitch, pilasterStart, 0.16, 0.24, floorH * 10 - pilasterStart, 0.2);
       }
       for (let floor = 0; floor < 10; floor++) {
         const h = floor * floorH;
+        if (floor === 0) continue;
         if (!west || h >= top - towerBase - 0.2) g.course(f.trim, 0, h, 0.16, 17.56, 0.22, 0.2);
-        if (west && floor < 5) continue;
         const strip = floor === 9;
         for (let k = 0; k < 5; k++) {
+          // OSM leaves the north and south west returns outside the low wing.
+          if (west && floor < 5 && k !== 0 && k !== 4) continue;
           const u = (k - 2) * bayPitch;
           const p = g.point(u, 0, 0);
           const sill = h + (strip ? 0.72 : 0.88);
