@@ -20,11 +20,11 @@ Vite replaces `dist/` on each build. Never use a generated HTML file as source.
 
 The survey grid is smooth: 3 m apart near the quad and 9 m farther out. To dig a hole such as the Folsom bowl or the Engineering court, wrap the elevation function as `gradeFolsom` and `gradeEngineering` do in `src/campus.ts`. The drawn ground and the walker then share one surface. Never delete terrain triangles, because `terrainVisibility()` needs the full grid. Stairs and decks wrap `elevationAt` in the returned world, as `courtWalk` does. Walls that should stop the walker go in the `rings` list there.
 
-### Norlin daylight
+### Daylight and sky
 
-`src/daylight.ts` blends the original campus light with the warmer quad palette. The blend follows the student's feet and stays constant from the lawn to the doors. It falls to zero over 41 metres at either end and 40 metres at the sides. The direction of the sun is fixed so the moving shadow camera, western sky and reflected view agree. `src/terrain.ts` uses the lawn mask and direct light to warm the grass and concrete while retaining cooler shade.
+`src/daylight.ts` sets one sun, one fill light and one haze for the whole campus from the values in `src/look.ts`. Nothing changes as the student walks. The direction of the sun is fixed so the moving shadow camera, the painted sky, the lake and the reflected view agree. `src/terrain.ts` takes its grass, path and road colors from the same palette.
 
-During startup the renderer converts the existing sky panorama once, without a depth attachment. A single sky box draws at the far plane after opaque geometry. Capture the library reflection before installing the color grade so the glass shader is already in place. The grade preserves each material's compile hook and cache key, runs after tone mapping and skips linear render targets. Check this order when adding materials or upgrading Three.js.
+During startup `prepareSky()` paints the clouds once on a canvas. No sky image is downloaded. A single sky box draws the gradient and clouds at the far plane after opaque geometry. Prepare the sky before `captureQuad()` in `src/reflections.ts` takes the library reflection, or the glass will miss it. There is no separate color grade: `installLook()` puts the tone curve and haze in the shared shader parts and stops with an error if Three.js has changed one it edits. Check this when upgrading Three.js.
 
 ### Startup and recovery
 
