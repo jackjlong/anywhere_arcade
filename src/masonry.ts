@@ -61,7 +61,7 @@ export function extruded(points: P2[], depth: number, holes: P2[][] = []) {
   return new ExtrudeGeometry(shape, {
     bevelEnabled: false,
     depth,
-  }).toNonIndexed();
+  });
 }
 
 /** A solid whose north and south faces have the given x,y outline. */

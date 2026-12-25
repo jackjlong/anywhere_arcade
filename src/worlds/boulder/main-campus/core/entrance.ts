@@ -202,8 +202,11 @@ export function carvedEntrance() {
         panel(-27.15, 6.16 + j * 0.557 - 0.043, z + i * 0.36, 0.096, 0.093, 780, 627, 190, 117);
 
   const data = ctx.getImageData(0, 0, size, size);
+  // The next numbers of random(), written out because a call per pixel is slow here.
+  let s = state;
   for (let i = 0; i < data.data.length; i += 4) {
-    const d = (random() - 0.5) * 17;
+    s = (Math.imul(1664525, s) + 1013904223) | 0;
+    const d = ((s >>> 0) / 4294967296 - 0.5) * 17;
     for (let c = i; c < i + 3; c++) data.data[c] += d;
   }
   ctx.putImageData(data, 0, 0);

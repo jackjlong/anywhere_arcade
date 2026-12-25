@@ -260,12 +260,12 @@ export function terrainVisibility(geometry: PlaneGeometry, limit?: number) {
  * The same draw must also retain off-camera buildings casting shadows. */
 export function buildingVisibility(geometry: BufferGeometry, ends: number[], limit?: number) {
   const index = geometry.getIndex()!;
-  const positions = geometry.getAttribute("position");
+  const positions = geometry.getAttribute("position").array;
   const corner = new Vector3();
   const tiles = ends.map((end, i) => {
     const start = i === 0 ? 0 : ends[i - 1];
     const box = new Box3();
-    for (let j = start; j < end; j++) box.expandByPoint(corner.fromBufferAttribute(positions, index.getX(j)));
+    for (let j = start; j < end; j++) box.expandByPoint(corner.fromArray(positions, 3 * index.array[j]));
     return { box, data: index.array.slice(start, end), active: true };
   });
   return indexVisibility(geometry, tiles, limit);
