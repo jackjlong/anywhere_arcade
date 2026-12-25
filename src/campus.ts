@@ -380,8 +380,6 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   ]);
 
   const nearTrunks: NearTrunk[] = [];
-  const color = new Color();
-  const matrix = new Matrix4();
 
   const tiers = landscape.userData.tiers as CanopyTier[];
   const treesInView = tiers.flatMap(({ mesh }) => [
@@ -459,35 +457,48 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, massing);
   scene.add(horizonTrees.group);
   instanceBatches.push(...horizonTrees.filters);
+  // Trees never move, so keep the place and tint of each one near the walker.
+  // x, z and range for each tree, flat so the scan of all of them is quick.
+  const spots = new Float64Array(trees.flatMap((tree) => [tree.x, tree.z, range.get(tree)!]));
+  type Pose = { matrix: Matrix4; tint: Color } | null;
+  const poses: (Pose[] | undefined)[] = trees.map(() => undefined);
+  const poseOf = (tree: TreeInstance): Pose[] =>
+    tiers.map(({ accepts, place, tint }) => {
+      if (!accepts(tree)) return null;
+      const matrix = new Matrix4();
+      place(tree, matrix, elevationAt(tree.x, tree.z) + 0.03);
+      return { matrix, tint: new Color(tint(tree)) };
+    });
   const compact = (x: number, z: number) => {
     settled = false;
     horizonTrees.compact(x, z);
-    const near: TreeInstance[] = [];
-    for (const tree of trees) {
-      const dx = tree.x - x;
-      const dz = tree.z - z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 <= range.get(tree)! ** 2) near.push(tree);
+    const near: number[] = [];
+    for (let i = 0; i < trees.length; i++) {
+      const dx = spots[i * 3] - x;
+      const dz = spots[i * 3 + 1] - z;
+      if (dx * dx + dz * dz <= spots[i * 3 + 2] ** 2) {
+        near.push(i);
+        poses[i] ??= poseOf(trees[i]);
+      } else poses[i] = undefined;
     }
     nearTrunks.length = 0;
     const shadow2 = 72 * 72;
-    for (const tier of tiers) {
+    for (const [t, tier] of tiers.entries()) {
       const far = farTier(tier.mesh);
       let nearCount = 0;
       let farCount = 0;
-      for (const tree of near) {
-        if (!tier.accepts(tree)) continue;
-        const groundY = elevationAt(tree.x, tree.z) + 0.03;
-        tier.place(tree, matrix, groundY);
+      for (const i of near) {
+        const pose = poses[i]![t];
+        if (!pose) continue;
+        const tree = trees[i];
         const dx = tree.x - x;
         const dz = tree.z - z;
         const casting = dx * dx + dz * dz <= shadow2 || entranceTrees.has(tree);
         const mesh = casting ? tier.mesh : far;
         const index = casting ? nearCount : farCount;
-        mesh.setMatrixAt(index, matrix);
-        mesh.geometry.getAttribute("treeRange").setX(index, range.get(tree)!);
-        color.setStyle(tier.tint(tree));
-        mesh.setColorAt(index, color);
+        mesh.setMatrixAt(index, pose.matrix);
+        mesh.geometry.getAttribute("treeRange").setX(index, spots[i * 3 + 2]);
+        mesh.setColorAt(index, pose.tint);
         if (casting) nearCount += 1;
         else farCount += 1;
       }
@@ -495,7 +506,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       far.count = farCount;
     }
     for (const batch of treesInView) batch.refresh();
-    for (const tree of near) {
+    for (const i of near) {
+      const tree = trees[i];
       if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > 32 * 32) continue;
       if (tree.form !== "broadleaf" && tree.form !== "conifer") continue;
       nearTrunks.push({ x: tree.x, z: tree.z, r: Math.max(0.18, tree.trunk) });
