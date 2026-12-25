@@ -207,9 +207,10 @@ export function createKittredge(ground: Elevation, buildings: Group) {
   const doorMat = shared("doors");
   const finish = (color: number, roughness: number, metalness = 0) =>
     new MeshStandardMaterial({ color, roughness, metalness });
-  const glass = finish(0x31424e, 0.14, 0.45);
+  const glass = finish(0x5b7484, 0.16, 0.3);
   const panel = finish(0x5d757c, 0.3, 0.2);
-  const metal = finish(0x23262a, 0.5, 0.3);
+  const metal = finish(0x1b1d20, 0.55, 0.2);
+  const clay = finish(0xa94a36, 0.85);
   const fascia = finish(0xe9e6de, 0.7);
   const white = finish(0xe7e5df, 0.75);
   const soffit = finish(0x8a5f43, 0.85);
@@ -270,6 +271,14 @@ export function createKittredge(ground: Elevation, buildings: Group) {
           0.07,
           0.24,
         );
+        // Red ends of the tiles over the pale board.
+        bar(
+          clay,
+          at(start + (from * (end - start)) / pieces, low + 0.25, edge),
+          at(start + (i * (end - start)) / pieces, low + 0.25, edge),
+          0.18,
+          0.15,
+        );
         from = -1;
       }
       for (const [a, open, wallAt] of [
@@ -278,6 +287,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
       ] as [number, boolean, number][]) {
         if (!open) continue;
         bar(fascia, at(a, low + 0.06, edge), at(a, ridge + 0.06, mid), 0.07, 0.24);
+        bar(clay, at(a, low + 0.25, edge), at(a, ridge + 0.25, mid), 0.2, 0.15);
         add(
           surface([[at(a, low - 0.03, edge), at(a, ridge - 0.03, mid), at(wallAt, ridge - 0.03, mid), at(wallAt, low - 0.03, edge)]], "sandstone"),
           soffit,
@@ -305,7 +315,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     const [a0, a1] = [at - width / 2, at + width / 2];
     wall(metal, a0 - 0.07, a1 + 0.07, y0 - 0.07, y1 + 0.07, 0, 0.04);
     wall(glass, a0, a1, y0, y1, 0.02, 0.06);
-    wall(metal, at - 0.03, at + 0.03, y0, y1, 0.03, 0.09);
+    wall(metal, at - 0.04, at + 0.04, y0, y1, 0.03, 0.09);
     if (y1 - y0 > 1.2) wall(metal, a0, a1, y1 - (y1 - y0) * 0.36, y1 - (y1 - y0) * 0.36 + 0.05, 0.03, 0.09);
     if (sill) wall(limestone, a0 - 0.12, a1 + 0.12, y0 - 0.19, y0 - 0.07, 0, 0.12);
   }
@@ -548,12 +558,27 @@ export function createKittredge(ground: Elevation, buildings: Group) {
   function westCourt() {
     const y = westLevel;
     const top = y + link.soffit;
+    // Both links stand over open passages. The stone inside them is in deep shade.
+    const shade = stone.clone();
+    shade.color.multiplyScalar(0.36);
+    const dim = finish(0x4b4640, 0.95);
     for (const [x0, x1, z0, z1] of [
-      // The south link is an open passage. Only its north end is walled.
-      [557.6, 563.4, 661.9, 663.6],
-      [566.4, 575.6, 646.6, 654.6],
+      [557.6, 566.3, 661.9, 663.2],
+      [556.9, 566.3, 667.3, 667.4],
+      [566.4, 575.6, 646.6, 650.4],
+      [566.4, 566.5, 650.4, 657.9],
+      [575.5, 575.6, 650.4, 657.9],
     ])
-      add(blockOf(x0, x1, y - 1.5, top, z0, z1), stone, "kittredge-walls");
+      add(blockOf(x0, x1, y - 1.5, top, z0, z1), shade, "kittredge-walls");
+    // Paved floor and dark ceiling of each passage.
+    for (const [x0, x1, z0, z1] of [
+      [556.9, 566.3, 663.2, 667.3],
+      [566.5, 575.5, 650.4, 657.9],
+    ]) {
+      const floor = Math.max(...[x0, x1].flatMap((x) => [z0, z1].map((z) => ground(x, z)))) + 0.03;
+      box(dim, x0, x1, floor - 0.6, floor, z0, z1);
+      box(dim, x0, x1, top - 0.08, top - 0.02, z0, z1);
+    }
     for (const x of [569.4])
       for (const z of [644.4, 657.2]) add(blockOf(x - 0.45, x + 0.45, y - 1.5, top, z - 0.45, z + 0.45), stone, "kittredge-walls");
     // Upper gable in the corner, with its corner window.
