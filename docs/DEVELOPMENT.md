@@ -30,7 +30,7 @@ During startup the renderer converts the existing sky panorama once, without a d
 
 The small script in `index.html` runs independently of the application bundle. It can offer a reload if the module never starts. Minimal inline styling keeps the action readable without the site CSS. When serving the static build, preserve these inline blocks and the relative paths. If a host enforces a content security policy, account for the exact inline blocks in that build.
 
-`src/startup.ts` controls the status text, retry focus and whether the campus can receive input. The canvas, controls and dialog start inert. The window keyboard handlers also check this state. `src/main.ts` counts completed image requests and releases the controls after the opening draw and its one-time redraw. The library reflection uses a wider set of tree instances than the player sees. The redraw lets Three.js upload the filtered instance buffers, including for stills. A 15-second delay offers a choice to wait or reload. It does not cancel pending requests.
+`src/startup.ts` controls the status text, retry focus and whether the campus can receive input. The canvas, controls and dialog start inert. The window keyboard handlers also check this state. `src/main.ts` counts completed image requests, then has `src/programs.ts` start every shader program together and holds the opening draw until they are built. It releases the controls after that draw and its one-time redraw. The library reflection uses a wider set of tree instances than the player sees. The redraw lets Three.js upload the filtered instance buffers, including for stills. A 15-second delay offers a choice to wait or reload. It does not cancel pending requests.
 
 A failed image can still trigger the loading manager’s completion callback. Preserve the first error and prevent both late completion and queued animation callbacks from revealing a broken scene. Losing the WebGL context also closes the dialog. Retry reloads the same URL and creates a fresh renderer and walk.
 
@@ -53,7 +53,7 @@ The outer mesh, routes and collision code use the same east-positive x and south
 | Measured landmarks | `src/koelbel.ts`, `src/umc.ts`, `src/engineering.ts` with `src/engineeringCourt.ts`, `src/folsom.ts`, `src/dalWard.ts` (Dal Ward and Champions Center), `src/kittredge.ts`, `src/wolfLaw.ts`, `src/fiske.ts` and `src/eventsCenter.ts`. Read the [reference brief](MAIN_CAMPUS_REFERENCES.md) first. |
 | Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
 | Building names on approach | `src/wayfinding/facing.ts` picks the building ahead. `src/wayfinding/label.ts` shows its name. |
-| Environment | `src/look.ts`, `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts` and `src/reflections.ts` |
+| Environment | `src/look.ts`, `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts`, `src/reflections.ts` and `src/programs.ts` |
 | Browser and offline builds | `vite.config.ts`, `scripts/offline.mjs`, `public/` and `THIRD_PARTY.md` |
 
 ### Changing a facade
