@@ -23,7 +23,6 @@ export interface Walker {
   readonly pitch: number;
   readonly position: Vector3;
   readonly thirdPerson: boolean;
-  readonly showAvatar: boolean;
   readonly closeView: boolean;
   readonly distance: number;
   readonly speed: number;
@@ -273,7 +272,6 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Wal
       return jump.height;
     },
     thirdPerson: true,
-    showAvatar: true,
     get closeView() {
       return zoom < (CHASE + CLOSE) / 2;
     },
