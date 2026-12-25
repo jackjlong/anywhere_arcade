@@ -1330,59 +1330,6 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     }
     ends.push(indices.length);
   }
-  // ECOT: OSM levels=2 is the podium. CU counts eleven floors on the
-  // board-formed shaft, with sandstone stair bays and a monopitch crown.
-  const y = ground(ECOT.x, ECOT.z);
-  const shaft = [
-    [ECOT.x - 8.4, ECOT.z - 6.7],
-    [ECOT.x + 8.4, ECOT.z - 6.7],
-    [ECOT.x + 8.4, ECOT.z + 6.7],
-    [ECOT.x - 8.4, ECOT.z + 6.7],
-  ];
-  const shaftTop = y + 11 * 3.48;
-  for (let i = 0; i < 4; i++) {
-    const [x, z] = shaft[i],
-      [xx, zz] = shaft[(i + 1) % 4];
-    face(0x9a958c, [x, y + 5.1, z], [xx, y + 5.1, zz], [xx, shaftTop, zz], [x, shaftTop, z]);
-    const corner = (u: number, h: number): Point => [
-      x + (xx - x) * u + 0.04 * (zz - z),
-      h,
-      z + (zz - z) * u - 0.04 * (xx - x),
-    ];
-    face(0x2c2e30, corner(0.08, shaftTop - 2.35), corner(0.92, shaftTop - 2.35), corner(0.92, shaftTop - 0.85), corner(0.08, shaftTop - 0.85));
-    const lights = Math.abs(xx - x) > 12 ? 4 : 3;
-    for (let n = 0; n < lights; n++) {
-      const u = (n + 0.5) / lights;
-      face(0x35434c, corner(u - 0.018, shaftTop + 0.55), corner(u + 0.018, shaftTop + 0.55), corner(u + 0.018, shaftTop + 2.55), corner(u - 0.018, shaftTop + 2.55));
-    }
-  }
-  const crownHigh = shaftTop + 6.4,
-    crownLow = shaftTop + 3.55;
-  face(0x9a958c, [shaft[0][0] - 0.25, shaftTop, shaft[0][1] - 0.25], [shaft[1][0] + 0.25, shaftTop, shaft[1][1] - 0.25], [shaft[1][0] + 0.25, crownHigh, shaft[1][1] - 0.25], [shaft[0][0] - 0.25, crownHigh, shaft[0][1] - 0.25]);
-  face(0x9a958c, [shaft[3][0] - 0.25, shaftTop, shaft[3][1] + 0.25], [shaft[2][0] + 0.25, shaftTop, shaft[2][1] + 0.25], [shaft[2][0] + 0.25, crownLow, shaft[2][1] + 0.25], [shaft[3][0] - 0.25, crownLow, shaft[3][1] + 0.25]);
-  face(
-    0x8d877c,
-    [shaft[0][0] - 0.25, crownHigh, shaft[0][1] - 0.25],
-    [shaft[1][0] + 0.25, crownHigh, shaft[1][1] - 0.25],
-    [shaft[2][0] + 0.25, crownLow, shaft[2][1] + 0.25],
-    [shaft[3][0] - 0.25, crownLow, shaft[3][1] + 0.25],
-  );
-  for (const [sx, sz, faceDir] of [
-    [638.6, 168.4, -1],
-    [649.6, 139.4, 1],
-  ] as const) {
-    const stairH = 24.8;
-    face(0x9a958c, [sx - 2.8, y, sz - 2.9], [sx + 2.8, y, sz - 2.9], [sx + 2.8, y + stairH, sz - 2.9], [sx - 2.8, y + stairH, sz - 2.9]);
-    face(0x9a958c, [sx + 2.8, y, sz - 2.9], [sx + 2.8, y, sz + 2.9], [sx + 2.8, y + stairH, sz + 2.9], [sx + 2.8, y + stairH, sz - 2.9]);
-    face(0x9a958c, [sx + 2.8, y, sz + 2.9], [sx - 2.8, y, sz + 2.9], [sx - 2.8, y + stairH, sz + 2.9], [sx + 2.8, y + stairH, sz + 2.9]);
-    face(0x9a958c, [sx - 2.8, y, sz + 2.9], [sx - 2.8, y, sz - 2.9], [sx - 2.8, y + stairH, sz - 2.9], [sx - 2.8, y + stairH, sz + 2.9]);
-    face(0xb5987c, [sx + faceDir * 2.86, y + 1.1, sz - 1.25], [sx + faceDir * 2.86, y + 1.1, sz + 1.25], [sx + faceDir * 2.86, y + stairH - 1.1, sz + 1.25], [sx + faceDir * 2.86, y + stairH - 1.1, sz - 1.25]);
-    for (let floor = 0; floor < 8; floor++) {
-      const paneY = y + 2.25 + floor * 2.72;
-      face(0x35434c, [sx + faceDir * 2.94, paneY, sz - 0.55], [sx + faceDir * 2.94, paneY, sz + 0.55], [sx + faceDir * 2.94, paneY + 1.22, sz + 0.55], [sx + faceDir * 2.94, paneY + 1.22, sz - 0.55]);
-    }
-    face(0x994d38, [sx - 3.0, y + stairH, sz - 3.1], [sx + 3.0, y + stairH, sz - 3.1], [sx + 3.0, y + stairH + 1.8, sz + 3.1], [sx - 3.0, y + stairH + 1.8, sz + 3.1]);
-  }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
