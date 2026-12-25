@@ -601,7 +601,7 @@ function farrandWest(
   for (const z of [277.4, 317.6]) {
     const y = grade(405.9, z);
     cornerBox(walls, 403.4, top - 0.35, z - 3.85, 3.7, 5.35, 7.7);
-    westGable(tile, 403.15, 407.45, z, top + 4.85, 1.85, 4.05);
+    courtGable(tile, 403.15, 407.45, z, top + 4.85, 1.85, 4.05);
     for (const dz of [-1.35, 1.35]) {
       northArch(trim, doors, 405.85, top - 0.55, z + dz, 2.05, 3.15, -1, 0);
       pushBay(glass, 405.7, top + 1.05, z + dz, 0, -1, 1, 0, 1.45, 2.15, 1);
@@ -624,53 +624,9 @@ function farrandWest(
   }
 }
 
-function westGable(
-  tile: Bucket,
-  x0: number,
-  x1: number,
-  z: number,
-  yEave: number,
-  rise: number,
-  half: number,
-) {
-  const mid = (x0 + x1) / 2;
-  const yR = yEave + rise;
-  tile.face(
-    [
-      { x: x0, y: yEave, z: z - half },
-      { x: x0, y: yEave, z: z + half },
-      { x: mid, y: yR, z: z + half },
-      { x: mid, y: yR, z: z - half },
-    ],
-    { x: -1, y: 0.75, z: 0 },
-  );
-  tile.face(
-    [
-      { x: x1, y: yEave, z: z + half },
-      { x: x1, y: yEave, z: z - half },
-      { x: mid, y: yR, z: z - half },
-      { x: mid, y: yR, z: z + half },
-    ],
-    { x: 1, y: 0.75, z: 0 },
-  );
-  tile.face(
-    [
-      { x: x0, y: yEave, z: z + half },
-      { x: x1, y: yEave, z: z + half },
-      { x: mid, y: yR, z: z + half },
-      { x: mid, y: yR, z: z + half },
-    ],
-    { x: 0, y: 0.25, z: 1 },
-  );
-  tile.face(
-    [
-      { x: x1, y: yEave, z: z - half },
-      { x: x0, y: yEave, z: z - half },
-      { x: mid, y: yR, z: z - half },
-      { x: mid, y: yR, z: z - half },
-    ],
-    { x: 0, y: 0.25, z: -1 },
-  );
+/** Gable with its ridge along z, flush at both ends. */
+function courtGable(tile: Bucket, x0: number, x1: number, z: number, yEave: number, rise: number, half: number) {
+  addSouthGable(tile, [{ x: x0, z: z - half }, { x: x1, z: z + half }], yEave, rise, 0);
 }
 
 /**
@@ -700,7 +656,7 @@ function farrandEast(
   for (const z of [277.6, 317.8]) {
     const y = grade(460.4, z);
     cornerBox(walls, 458.4, top - 0.35, z - 3.85, 3.7, 5.35, 7.7);
-    eastGable(tile, 458.15, 462.45, z, top + 4.85, 1.85, 4.05);
+    courtGable(tile, 458.15, 462.45, z, top + 4.85, 1.85, 4.05);
     for (const dz of [-1.35, 1.35]) {
       northArch(trim, doors, 460.55, top - 0.55, z + dz, 2.05, 3.15, 1, 0);
       pushBay(glass, 460.7, top + 1.05, z + dz, 0, 1, -1, 0, 1.45, 2.15, 1);
@@ -721,18 +677,6 @@ function farrandEast(
       pushBay(glass, x, y + 1.72, z + (z > 297 ? 0.16 : -0.16), z > 297 ? -1 : 1, 0, 0, z > 297 ? -1 : 1, 1.85, 1.95, 1);
     }
   }
-}
-
-function eastGable(
-  tile: Bucket,
-  x0: number,
-  x1: number,
-  z: number,
-  yEave: number,
-  rise: number,
-  half: number,
-) {
-  westGable(tile, x0, x1, z, yEave, rise, half);
 }
 
 function rect(x: number, z: number, w: number, d: number): Pt[] {
@@ -757,10 +701,10 @@ function farrandRoofs(tile: Bucket, eave: number) {
     [435.3, 297.5, 16.2, 49.4, 2.55],
   ];
   for (const [x, z, w, d, rise] of wings) addHip(tile, rect(x, z, w, d), eave, rise, 0.52);
-  westGable(tile, 398.3, 406.4, 277.4, eave + 0.08, 2.15, 4.55);
-  westGable(tile, 398.3, 406.4, 317.6, eave + 0.08, 2.15, 4.55);
-  eastGable(tile, 459.8, 468.5, 277.6, eave + 0.08, 2.15, 4.55);
-  eastGable(tile, 459.8, 468.5, 317.8, eave + 0.08, 2.15, 4.55);
+  courtGable(tile, 398.3, 406.4, 277.4, eave + 0.08, 2.15, 4.55);
+  courtGable(tile, 398.3, 406.4, 317.6, eave + 0.08, 2.15, 4.55);
+  courtGable(tile, 459.8, 468.5, 277.6, eave + 0.08, 2.15, 4.55);
+  courtGable(tile, 459.8, 468.5, 317.8, eave + 0.08, 2.15, 4.55);
 }
 
 /** Klauder dovecote stack: sandstone shaft, arched vents, limestone cap. */
