@@ -1,4 +1,5 @@
 import {
+  BackSide,
   BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
@@ -42,56 +43,56 @@ const local = (x: number, z: number): P2 => {
 };
 const world = (x: number, z: number): P2 => [DRUM.x + x * COS + z * SIN, DRUM.z - x * SIN + z * COS];
 
-// Procedural board-formed concrete grain aligned with palette.concrete (#bba18a).
-function boardFormed() {
+/** Pale warm grey board-formed concrete, close to the Engineering Center's. */
+export function boardFormed() {
   const size = 512;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#bba18a";
-  ctx.fillRect(0, 0, size, size);
+  let seed = 1975;
+  const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const boards = 18;
   const board = size / boards;
   for (let i = 0; i < boards; i++) {
-    const tone = 172 + (((i * 17) % 16) - 8) * 0.45;
-    ctx.fillStyle = `rgb(${tone + 14},${tone + 4},${tone - 8})`;
-    ctx.fillRect(i * board, 0, board - 0.6, size);
+    const tone = Math.round((rand() - 0.5) * 6);
+    ctx.fillStyle = `rgb(${177 + tone},${173 + tone},${167 + tone})`;
+    ctx.fillRect(i * board, 0, board + 1, size);
+    ctx.fillStyle = `rgba(74,70,64,${0.04 + rand() * 0.08})`;
+    ctx.fillRect(i * board, 0, 1.4, size);
   }
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 6; col++) {
-      const x = 28 + col * 82 + (row % 2) * 18;
-      const y = 26 + row * 82;
-      ctx.fillStyle = "#6e6357";
+  // Soft rain streaks.
+  for (let i = 0; i < 70; i++) {
+    const [x, y, length] = [rand() * size, rand() * size, 40 + rand() * 170];
+    const streak = ctx.createLinearGradient(0, y, 0, y + length);
+    const ink = rand() < 0.65 ? "72,66,58" : "226,221,211";
+    streak.addColorStop(0, `rgba(${ink},${0.05 + rand() * 0.09})`);
+    streak.addColorStop(1, `rgba(${ink},0)`);
+    ctx.fillStyle = streak;
+    ctx.fillRect(x, y, 3 + rand() * 9, length);
+  }
+  ctx.fillStyle = "rgba(92,86,78,0.75)";
+  for (let row = 0; row < 3; row++)
+    for (let col = 0; col < 4; col++) {
       ctx.beginPath();
-      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.arc(64 + col * 128, 60 + row * 170, 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.anisotropy = 8;
-  return new MeshStandardMaterial({
-    color: 0xefe6da,
-    map,
-    bumpMap: map,
-    bumpScale: 0.045,
-    roughness: 0.88,
-    metalness: 0.02,
-  });
+  return new MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.045, roughness: 0.88, metalness: 0.02 });
 }
 
-function projectConcrete(geometry: BufferGeometry, scale = 3.6) {
+export function projectConcrete(geometry: BufferGeometry, scale = 3.6) {
   const p = geometry.getAttribute("position");
   const n = geometry.getAttribute("normal");
   const uv: number[] = [];
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
     const across = Math.abs(n.getX(i)) > Math.abs(n.getZ(i));
-    const horizontal = Math.abs(n.getY(i)) > 0.65;
-    uv.push((across ? z : x) / scale, (horizontal ? (across ? x : z) : y) / scale);
+    // Flat tops take one plain spot of the texture, or the boards show as stripes from above.
+    if (Math.abs(n.getY(i)) > 0.65) uv.push(0.02, 0.5);
+    else uv.push((across ? p.getZ(i) : p.getX(i)) / scale, p.getY(i) / scale);
   }
   geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
 }
@@ -152,6 +153,7 @@ export function createFiske(ground: Elevation, buildings: Group) {
   };
   // Slopes and copings are seen from both sides at their ends.
   concrete.side = DoubleSide;
+  concrete.shadowSide = BackSide; // or flat roofs shade themselves in fine rings
 
   const FOOT = -2.4;
   const EAVE = 4.3;
