@@ -8,6 +8,7 @@ import {
   Float32BufferAttribute,
   Color,
   Frustum,
+  Group,
   InstancedMesh,
   InstancedBufferAttribute,
   Matrix4,
@@ -15,6 +16,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  Raycaster,
   Sphere,
   Vector3,
 } from "three";
@@ -29,6 +31,8 @@ import {
 } from "./visibility.ts";
 import { lawnBlades } from "./terrain.ts";
 import { waterLevel } from "./varsitySite.ts";
+import { createUmc, umcScreen } from "./umc.ts";
+import { withBlankCanvas } from "./testWorld.ts";
 
 function setup() {
   const view = cameraVolumes();
@@ -199,27 +203,58 @@ test("terrain culling restores all indices without shifting the height grid", ()
 
 test("the UMC wall hides only objects entirely behind the opaque facade", () => {
   const camera = new PerspectiveCamera(105, 2, 0.1, 600);
-  const wall = new Box3(new Vector3(-84.7, -2, 238.45), new Vector3(-23.5, 18, 239.2));
-  const view = cameraVolumes(wall);
+  const { min, max } = umcScreen;
+  const view = cameraVolumes(umcScreen);
   camera.position.set(-57, 7, 278);
   view.update(camera);
   const behind = new Box3(new Vector3(-74, 2, 142), new Vector3(-43, 15, 178));
   assert(!view.box(behind));
   assert(!view.sphere(new Sphere(new Vector3(-57, 6, 136), 8)));
   // Preserve the terrace, the roof line and a window run straddling a corner.
-  assert(view.box(new Box3(new Vector3(-60, 1, 236), new Vector3(-53, 11, 242))));
+  assert(view.box(new Box3(new Vector3(-60, 3, 236), new Vector3(-53, 11, 242))));
   assert(view.sphere(new Sphere(new Vector3(-57, 35, 215), 5)));
-  assert(view.box(new Box3(new Vector3(-48, 0, 198), new Vector3(12, 14, 211))));
+  assert(view.box(new Box3(new Vector3(-48, 2, 198), new Vector3(12, 14, 211))));
+  assert(view.box(new Box3(new Vector3(-110, 2, 198), new Vector3(-60, 14, 211))));
+  assert(view.box(new Box3(new Vector3(-60, -30, 198), new Vector3(-53, 5, 211))));
+  // Low enough that only the check on the eye itself keeps it in view.
+  const low = new Box3(behind.min, new Vector3(-43, 10, 178));
   for (const [x, y, z] of [
-    [-85, 7, 274],
-    [-23, 7, 263],
-    [-57, 19, 267],
-    [-57, 7, 236],
+    [min.x - 0.3, 7, 274],
+    [max.x + 0.3, 7, 263],
+    [-57, max.y + 1, 267],
+    [-57, 7, min.z],
   ]) {
     camera.position.set(x, y, z);
     view.update(camera);
-    assert(view.box(behind));
+    assert(view.box(low));
   }
+});
+
+test("the UMC screen is covered by drawn walls from every place that switches it on", (t) => {
+  // Three.js warns about each box masonryKit already split into faces.
+  t.mock.method(console, "warn", () => {});
+  const { min, max } = umcScreen;
+  const core = new Group();
+  for (const name of ["sandstone-walls", "terracotta-roofs", "limestone-trim"]) {
+    const source = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+    source.name = name;
+    core.add(source);
+  }
+  const { group, screen } = withBlankCanvas(() => createUmc(core, () => 0));
+  assert.equal(screen, umcScreen);
+  group.updateMatrixWorld(true);
+  const ray = new Raycaster();
+  for (const z of [241, 340])
+    for (const eyeX of [min.x + 0.1, max.x - 0.1])
+      for (const eyeY of [1.7, 14.9])
+        for (let i = 0; i <= 6; i++)
+          for (let j = 0; j <= 3; j++) {
+            const eye = new Vector3(eyeX, eyeY, z);
+            const at = new Vector3(min.x + ((max.x - min.x) * i) / 6, min.y + ((max.y - min.y) * j) / 3, min.z);
+            ray.set(eye, at.clone().sub(eye).normalize());
+            const hit = ray.intersectObject(group).some((h) => h.point.z > max.z);
+            assert(hit, "see-through at " + JSON.stringify({ eye, at }));
+          }
 });
 
 test("rigid landmarks behind walls still cast local shadows and return on exit", () => {

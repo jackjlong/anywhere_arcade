@@ -72,10 +72,6 @@ export const air = {
   most: 0.86,
 } as const;
 
-/** Share of a surface's color replaced by haze at a distance in metres. */
-export const hazeAt = (metres: number, density: number = air.density) =>
-  air.most * (1 - Math.exp(-metres * density));
-
 /** How far each kind of thing is drawn, in metres. Mountains have no limit. */
 export const reach = (mobile: boolean) => ({
   massing: mobile ? 1700 : 3000,

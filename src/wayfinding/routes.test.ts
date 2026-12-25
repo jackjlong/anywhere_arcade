@@ -1,46 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
-import { historicRings } from "../historic.ts";
-import { northRings } from "../north.ts";
-import { norlinWalkway } from "../worlds/boulder/main-campus/core/norlin.ts";
-import { fieldThresholds } from "../courts.ts";
-import { umcThreshold } from "../umc.ts";
 import { advance, RUN, WALK_LIMITS } from "../motion.ts";
-import { folsomRings } from "../folsom.ts";
-import { sewallRings, sewallObstacles } from "../sewall.ts";
-import { regentPlanters } from "../worlds/boulder/main-campus/core/halls.ts";
-import { bakerThreshold, southObstacles } from "../south.ts";
-import { bridgePoint, lakeRings } from "../varsitySite.ts";
+import { campusWorld as world } from "../testWorld.ts";
+import { bridgePoint } from "../varsitySite.ts";
 import { coreBuildings } from "../worlds/boulder/main-campus/core/footprints.ts";
-import type { GeoCollection, LineProps } from "../worlds/boulder/main-campus/grounds/types.ts";
 import { bearing, destination } from "./destination.ts";
 import { walkingGrid, followRoute } from "./routes.ts";
 
-const source = new URL("../../data/processed/boulder/main-campus/grounds/roads.geojson", import.meta.url);
-const roads: GeoCollection<LineProps> = JSON.parse(readFileSync(source, "utf8"));
-const world = {
-  rings: [
-    ...coreBuildings.map((b) => b.ring.map(([x, z]) => ({ x, z }))),
-    ...norlinWalkway(() => 0).rings,
-    ...historicRings,
-    ...northRings,
-    ...fieldThresholds,
-    umcThreshold,
-    ...lakeRings,
-    ...folsomRings,
-    ...sewallRings,
-    ...sewallObstacles,
-    bakerThreshold,
-    ...southObstacles,
-    ...regentPlanters,
-  ],
-  walks: roads.features
-    .filter((f) => f.properties.class === "path" && !f.properties.tunnel)
-    .map((f) => f.geometry.coordinates as number[][]),
-  trunks: [],
-  nearTrunks: [],
-};
 const grid = walkingGrid(world);
 const quad = { x: -100.75, z: -1.12 };
 const place = (name: string) => coreBuildings.find((b) => b.name === name)!;
