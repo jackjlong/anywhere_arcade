@@ -57,11 +57,11 @@ interface Front {
 }
 
 // Rows without `door` stand on mapped entrances. Clare Small, Crosman, Brackett,
-// Aden, Cockerell, Economics and Carlson follow photographs. A door on CIRES,
+// Aden, Cockerell, Economics, JILA and Carlson follow photographs. A door on CIRES,
 // Information Science, University Club, Ramírez and the Admin Center is a guess
 // where a mapped walk ends. The other `door` rows are guesses at the middle of
 // the longest wall.
-const fronts: Front[] = [
+export const fronts: Front[] = [
   { hall: "Carlson Gymnasium", x: 178.08, z: -84.97, out: [-1, 0], width: 10.6, rise: 2.15, landing: 1.3, tread: 0.4, cheeks: false },
   { hall: "Department of Economics", x: -305.3, z: 107.8, out: [1, 0], width: 4.4, rise: 0.45, landing: 1.7, look: "portal" },
   { hall: "Department of Economics", x: -305.5, z: 80.7, out: [1, 0], width: 4.4, rise: 1.1, landing: 1.7, look: "portal" },
@@ -76,6 +76,7 @@ const fronts: Front[] = [
   { hall: "Brackett Hall", x: 487.8, z: 179.2, out: [0, 1], width: 3.4, rise: 0.62, look: "pent" },
   { hall: "Aden Hall", x: 474.2, z: 225.4, out: [1, 0], width: 3.4, rise: 0.75, look: "pent" },
   { hall: "Cockerell Hall", x: 549.1, z: 228.3, out: [1, 0], width: 2.4, rise: 0.3 },
+  { hall: "Joint Institute for Lab Astrophysics", x: 184.95, z: 221.73, out: [-1, 0], width: 7, rise: 0.75, landing: 2.2, tread: 0.36 },
   { hall: "Gates Woodruff Women’s Studies Cottage", x: -343.2, z: 62.39, out: [-0.892, 0.452], width: 2.9, rise: 0.48, landing: 1.86, cheeks: false, door: true },
   { hall: "Wardenburg Health Center", x: 179.4, z: 364.78, out: [0, -1], width: 4.6, rise: 0.45, landing: 1.6, look: "glass" },
   { hall: "University Club", x: 38.68, z: 371.81, out: [0.81, 0.587], width: 4, rise: 0.48, look: "arch", door: true },
@@ -444,7 +445,7 @@ function frontAt(f: Facade, x: number, z: number, reach = 1.4) {
 }
 
 /** Door sill height: the landing where there are steps, otherwise the ground. */
-function sillAt(f: Facade, x: number, z: number) {
+export function sillAt(f: Facade, x: number, z: number) {
   const s = frontAt(f, x, z);
   return s ? flight(s, f.elevationAt).sill : f.elevationAt(x, z);
 }
@@ -474,7 +475,7 @@ function flight(s: Front, ground: Facade["elevationAt"]) {
   return { sill, foot: at(run), landing, tread, count, run };
 }
 
-function frontSteps(f: Facade, s: Front) {
+export function frontSteps(f: Facade, s: Front) {
   const { sill, foot, landing, tread, count, run } = flight(s, f.elevationAt);
   const g = elevation(f, s.x, s.z, sill, -s.out[1], s.out[0]);
   // The lowest ground under the flight keeps every block buried on a slope.
