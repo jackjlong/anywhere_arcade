@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   Color,
+  CylinderGeometry,
   DoubleSide,
   Group,
   InstancedMesh,
@@ -419,6 +420,52 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
   for (const x of [750.6, 757.4]) for (const y of [0.7, 4.9, 9]) sash("N", 801.7, x, y, y + 1.7);
   for (const x of [703.4]) for (const y of [4.9, 9]) sash("N", 805.8, x, y, y + 1.7);
   for (const z of [807, 809.4]) for (const y of [0.4, 3.9]) sash("E", 763.6, z, y, y + 1.7);
+
+  // Low garden wall round the lawn in front of the court, just inside the mapped walks,
+  // with a taller round pier at its north end. Placed from two photographs; how far the
+  // south arm runs to the east is a guess.
+  const cap = finish(0xa9806c, 0.9);
+  const corner = ground(678.7, 876.9) + 1.42;
+  const lawn: P3[] = [
+    [678.7, ground(678.7, 862) + 1.15, 862],
+    [678.7, corner, 876.9],
+    [703, corner - 0.05, 873.7],
+  ];
+  lawn.slice(1).forEach((b, i) => {
+    const a = lawn[i];
+    const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const [nx, nz] = [((a[2] - b[2]) / length) * 0.24, ((b[0] - a[0]) / length) * 0.24];
+    const face = (p: P3, q: P3, s: number): P3[] => {
+      const [px, pz, qx, qz] = [p[0] + nx * s, p[2] + nz * s, q[0] + nx * s, q[2] + nz * s];
+      return [[px, up(FOOT), pz], [qx, up(FOOT), qz], [qx, q[1], qz], [px, p[1], pz]];
+    };
+    add(surface([face(a, b, 1), face(b, a, -1)], "sandstone"), stone, "wolf-walls");
+    bar(cap, [a[0], a[1] + 0.05, a[2]], [b[0], b[1] + 0.05, b[2]], 0.6, 0.12);
+  });
+  add(blockOf(678.46, 678.94, up(FOOT), corner, 876.66, 877.14), stone, "wolf-walls");
+  add(blockOf(702.76, 703.24, up(FOOT), corner - 0.05, 873.46, 873.94), stone, "wolf-walls");
+  box(cap, 678.4, 679, corner - 0.01, corner + 0.11, 876.6, 877.2);
+  const pier = Array.from({ length: 16 }, (_, i): P2 => {
+    const turn = (i * Math.PI) / 8;
+    return [679.1 + 1.25 * Math.cos(turn), 861 + 1.25 * Math.sin(turn)];
+  });
+  const crown = ground(679.1, 861) + 3.5;
+  add(
+    surface(
+      pier.map(([x, z], i): P3[] => {
+        const [u, v] = pier[(i + 1) % pier.length];
+        return [[u, up(FOOT), v], [x, up(FOOT), z], [x, crown, z], [u, crown, v]];
+      }),
+      "sandstone",
+    ),
+    stone,
+    "wolf-walls",
+  );
+  const lid = new Mesh(new CylinderGeometry(1.33, 1.33, 0.14, 16), cap);
+  lid.position.set(679.1, crown + 0.07, 861);
+  lid.name = "wolf-trim";
+  lid.castShadow = lid.receiveShadow = true;
+  group.add(lid);
 
   // Entrance doors on the nearest surveyed wall.
   const doors: Matrix4[] = [];
