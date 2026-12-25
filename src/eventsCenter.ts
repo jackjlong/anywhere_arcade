@@ -1,439 +1,221 @@
 import {
-  BoxGeometry,
+  BackSide,
   BufferGeometry,
-  CanvasTexture,
-  ExtrudeGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
-  RepeatWrapping,
-  Shape,
-  SRGBColorSpace,
-  Vector3,
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
-import { outwardSash } from "./landmarkMesh.ts";
+import { boardFormed, projectConcrete } from "./fiske.ts";
+import { extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
 
-type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
 
-// OSM way 46938886. The octagonal arena north of Kittredge uses vertical
-// board-formed concrete walls, rhythmic sloped perimeter buttresses, dark
-// painted concrete recessed entry walls under overhanging concourse soffits
-// (Ceal Barry Plaza / Northwest / Southwest), and a low tan roof with solar
-// arrays. Exact bay counts on unphotographed east/south walls follow the pattern.
+// CU Events Center, OSM way 46938886. No street photograph of the outside is known, so it
+// is kept plain. The massing comes from one Commons aerial that shows the east side from
+// about two kilometres away: a low concrete arena, a skirt of red tile at mid height, a
+// lower outer wall on the survey outline, dark panels at the corners and rows of solar
+// panels on a flat roof. The mapped east porch sets the scale, good to about half a metre.
+// The other three sides repeat the east one as a guess.
 export const eventsCenterId = 46938886;
 export const eventsCenterIds = new Set([eventsCenterId]);
 
 const site = sites.find((item) => item.id === eventsCenterId)!;
 const ring = site.ring as Ring;
 
-function ringOf(source: Ring) {
-  return source.map(([x, z]) => ({ x, z }));
-}
-
-export const eventsCenterRing = ringOf(ring);
+export const eventsCenterRing = ring.map(([x, z]) => ({ x, z }));
 export const rings = [eventsCenterRing];
 
-function footprint(source: Ring) {
-  const shape = new Shape();
-  for (const [i, [x, z]] of source.entries()) {
-    if (i) shape.lineTo(x, -z);
-    else shape.moveTo(x, -z);
-  }
-  return shape;
-}
+// World heights. The survey ground falls from about -6 in the south to -13 in the north.
+const FOOT = -16;
+const EAVE = -2.9; // outer wall
+const BLOCK = -1.9; // corner blocks and porches
+const SKIRT = 0.35; // where the tile meets the arena wall
+const TOP = 4.4;
 
-function projectVerticalConcrete(geometry: BufferGeometry, scale = 4.2) {
-  const p = geometry.getAttribute("position");
-  const n = geometry.getAttribute("normal");
-  const uv: number[] = [];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
-    const nx = n.getX(i),
-      ny = n.getY(i),
-      nz = n.getZ(i);
-    if (Math.abs(ny) > 0.65) {
-      uv.push(x / scale, z / scale);
-    } else {
-      const horiz = Math.hypot(nx, nz) || 1;
-      const u = (-nz * x + nx * z) / horiz;
-      uv.push(u / scale, y / scale);
-    }
-  }
-  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
-}
-
-function extrudeConcrete(source: Ring, y0: number, y1: number) {
-  const geometry = new ExtrudeGeometry(footprint(source), {
-    bevelEnabled: false,
-    depth: Math.max(0.12, y1 - y0),
-  });
-  geometry.rotateX(-Math.PI / 2).translate(0, y0, 0);
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  flat.computeVertexNormals();
-  projectVerticalConcrete(flat);
-  return flat;
-}
-
-function verticalBoardConcrete(baseHex: number, plankMin: number, plankSpread: number, tieHex: string) {
-  const size = 512;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#9c9285";
-  ctx.fillRect(0, 0, size, size);
-  const boards = 24;
-  const boardW = size / boards;
-  for (let i = 0; i < boards; i++) {
-    const tone = plankMin + ((i * 23 + 7) % plankSpread);
-    ctx.fillStyle = `rgb(${tone + 10},${tone + 4},${tone - 4})`;
-    ctx.fillRect(i * boardW, 0, boardW - 1.3, size);
-    ctx.fillStyle = "rgba(0,0,0,0.12)";
-    ctx.fillRect((i + 1) * boardW - 1.3, 0, 1.3, size);
-  }
-  // Subtle horizontal pour lifts and form-tie dots.
-  for (let row = 1; row < 4; row++) {
-    ctx.fillStyle = "rgba(0,0,0,0.09)";
-    ctx.fillRect(0, row * (size / 4), size, 2);
-  }
-  ctx.fillStyle = tieHex;
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 6; col++) {
-      ctx.beginPath();
-      ctx.arc(24 + col * 84 + (row % 2) * 20, 32 + row * 128, 2.1, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.anisotropy = 8;
-  return new MeshStandardMaterial({
-    color: baseHex,
-    map,
-    bumpMap: map,
-    bumpScale: 0.055,
-    roughness: 0.88,
-    metalness: 0.02,
-  });
-}
-
-// Tapered concrete perimeter buttress unit geometry: [0..1] in Y, centered on X,
-// extending outward along +Z (depth ~1.25 at base tapering to ~0.48 at top).
-function buttressGeometry() {
-  const hw = 0.34;
-  const zBack = -0.15;
-  const zBase = 1.25;
-  const zTop = 0.44;
-  const pos: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => {
-    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  };
-  // Front sloped face
-  quad([-hw, 0, zBase], [hw, 0, zBase], [hw, 1, zTop], [-hw, 1, zTop]);
-  // Back face
-  quad([hw, 0, zBack], [-hw, 0, zBack], [-hw, 1, zBack], [hw, 1, zBack]);
-  // Left cheek
-  quad([-hw, 0, zBack], [-hw, 0, zBase], [-hw, 1, zTop], [-hw, 1, zBack]);
-  // Right cheek
-  quad([hw, 0, zBase], [hw, 0, zBack], [hw, 1, zBack], [hw, 1, zTop]);
-  // Top cap
-  quad([-hw, 1, zTop], [hw, 1, zTop], [hw, 1, zBack], [-hw, 1, zBack]);
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  projectVerticalConcrete(g, 2.5);
-  return g;
-}
-
-function signedArea(source: Ring) {
-  let area = 0;
-  for (let i = 0; i < source.length; i++) {
-    const [x, z] = source[i];
-    const [xx, zz] = source[(i + 1) % source.length];
-    area += x * zz - xx * z;
-  }
-  return area / 2;
-}
-
-function outward(area: number, dx: number, dz: number, length: number) {
-  const out = area < 0 ? -1 : 1;
-  return { ox: (out * dz) / length, oz: (-out * dx) / length };
-}
-
-function mesh(geometry: BufferGeometry, material: MeshStandardMaterial, name: string) {
-  const item = new Mesh(geometry, material);
-  item.name = name;
-  item.castShadow = item.receiveShadow = true;
-  return item;
-}
-
-function nearestEdge(x: number, z: number) {
-  const area = signedArea(ring);
-  let best = { dist: Infinity, ox: 0, oz: 1, px: x, pz: z, yaw: 0, length: 0 };
-  for (let i = 0; i < ring.length; i++) {
-    const [ax, az] = ring[i];
-    const [bx, bz] = ring[(i + 1) % ring.length];
-    const dx = bx - ax;
-    const dz = bz - az;
-    const length = Math.hypot(dx, dz) || 1;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (length * length)));
-    const px = ax + dx * t;
-    const pz = az + dz * t;
-    const dist = Math.hypot(x - px, z - pz);
-    if (dist < best.dist) {
-      const { ox, oz } = outward(area, dx, dz, length);
-      best = { dist, ox, oz, px, pz, yaw: Math.atan2(ox, oz), length };
-    }
-  }
-  return best;
-}
+// Outer wall and arena, corner by corner, clockwise from the north-west.
+const outer: P2[] = [
+  [851.6, 394.5],
+  [898.9, 394.7],
+  [921.2, 416.85],
+  [921, 476],
+  [899.1, 498],
+  [851.7, 498.1],
+  [829.8, 476.4],
+  [829.55, 416.6],
+];
+const arena: P2[] = [
+  [855.5, 400.8],
+  [895.3, 400.8],
+  [915, 420.5],
+  [915, 472.3],
+  [895.3, 492],
+  [855.5, 492],
+  [835.8, 472.3],
+  [835.8, 420.5],
+];
+// Corner blocks and porches that stand forward of the outer wall on the survey outline.
+const blocks: P2[][] = [
+  [[860.08, 392.12], [848.86, 380.72], [842.09, 387.5], [831.54, 398.03], [821.39, 408.25], [825.47, 412.36], [829.51, 416.58], [851.6, 394.5]],
+  [[898.89, 394.73], [902.65, 391.29], [915.55, 404.16], [924.7, 413.27], [921.31, 416.85]],
+  [[921.15, 476.02], [929.56, 484.38], [907.8, 506.4], [899.15, 497.92]],
+  [[851.71, 498.1], [848.18, 501.79], [826.53, 479.55], [829.87, 476.38]],
+  [[921.02, 440.43], [922.79, 440.45], [922.89, 452.54], [920.94, 452.42]],
+  [[829.65, 440.33], [828.11, 440.32], [828.03, 452.32], [829.57, 452.33]],
+  [[869, 394.6], [869.1, 392.02], [889.02, 392.02], [889.23, 394.47]],
+  [[869.44, 498], [869.48, 499.67], [881.71, 499.62], [881.81, 498.14]],
+];
 
 export function createEventsCenter(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "cu-events-center";
-  const find = (name: string) => {
+  const shared = (name: string) => {
     const source = buildings.getObjectByName(name);
     if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return source as Mesh<BufferGeometry, MeshStandardMaterial>;
+    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
   };
-  const sash = find("window-bays");
-  const doorMat = find("doors").material;
-  const glassMat = sash.material;
+  const doorMat = shared("doors");
+  const tile = shared("terracotta-roofs").clone();
+  tile.side = DoubleSide;
+  tile.shadowSide = BackSide;
+  const finish = (color: number, roughness: number, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
+  const concrete = boardFormed();
+  const pale = finish(0xc3bbae, 0.9);
+  const dark = finish(0x23272d, 0.6, 0.15);
+  const metal = finish(0x1c1e20, 0.5, 0.2);
+  const glass = finish(0x2b3840, 0.15, 0.4);
+  const solar = finish(0x252d36, 0.8);
+  const { add, box, bar, flush } = masonryKit(group, { glass, metal, trim: pale, name: "events-parts" });
 
-  // Vertical board-formed concrete drum, buttresses, and dark charcoal entry walls.
-  const drumConcrete = verticalBoardConcrete(0xe6dfd6, 174, 20, "#6e655a");
-  const pierConcrete = verticalBoardConcrete(0xd9d0c4, 152, 18, "#5d554c");
-  const darkEntryMat = verticalBoardConcrete(0x3a3e46, 118, 12, "#1c1e22");
-  darkEntryMat.color.setHex(0x464a52);
-  const soffitMat = new MeshStandardMaterial({ color: 0x9c9285, roughness: 0.9, metalness: 0.02 });
-  const trimConcrete = new MeshStandardMaterial({ color: 0xbba18a, roughness: 0.86, metalness: 0.02 });
-  const roofMat = new MeshStandardMaterial({ color: 0xc4b49a, roughness: 0.9, metalness: 0.04 });
-  const solarMat = new MeshStandardMaterial({ color: 0x26303a, roughness: 0.36, metalness: 0.3 });
+  const prism = (plan: Ring, y0: number, y1: number, material = concrete, name = "events-walls") => {
+    const geometry = extruded(plan.map(([x, z]): P2 => [x, -z]), y1 - y0).rotateX(-Math.PI / 2).translate(0, y0, 0);
+    geometry.computeVertexNormals();
+    projectConcrete(geometry);
+    return add(geometry, material, name);
+  };
+  /** Pale line along the top of a wall. */
+  const coping = (plan: Ring, y: number) =>
+    plan.forEach(([x, z], i) => {
+      const [u, v] = plan[(i + 1) % plan.length];
+      bar(pale, [x, y, z], [u, y, v], 0.36, 0.16);
+    });
 
-  const grades = ring.map(([x, z]) => ground(x, z));
-  const grade = grades.reduce((sum, y) => sum + y, 0) / grades.length;
-  const foundation = Math.min(...grades) - 1.6;
-  const eave = grade + 20.4;
-
-  // Base plinth, main 8-sided vertical board-formed concrete drum, tan arena roof & parapet.
-  group.add(mesh(extrudeConcrete(ring, foundation, grade + 2.25), pierConcrete, "events-base"));
-  group.add(mesh(extrudeConcrete(ring, grade + 2.15, eave), drumConcrete, "events-walls"));
-  group.add(mesh(extrudeConcrete(ring, eave, eave + 0.36), roofMat, "events-roof"));
-  group.add(mesh(extrudeConcrete(ring, eave + 0.3, eave + 1.08), pierConcrete, "events-parapet"));
-
-  // Dark solar array silhouettes on the low tan arena roof.
-  const solar: Matrix4[] = [];
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 8; col++) {
-      const x = 848 + col * 8.4;
-      const z = 412 + row * 12.2;
-      solar.push(new Matrix4().makeScale(6.6, 0.14, 9.4).setPosition(x, eave + 0.46, z));
-    }
+  prism(outer, FOOT, EAVE);
+  for (const block of blocks) {
+    prism(block, FOOT, BLOCK);
+    coping(block, BLOCK);
   }
-  const panels = new InstancedMesh(new BoxGeometry(1, 1, 1), solarMat, solar.length);
-  panels.name = "events-solar";
-  solar.forEach((matrix, i) => panels.setMatrixAt(i, matrix));
-  group.add(panels);
+  prism(arena, FOOT, TOP);
+  coping(arena, TOP);
 
-  // Rhythmic sloped/stepped concrete buttresses and recessed window bays around the 8-sided drum.
-  const area = signedArea(ring);
-  const panes: Matrix4[] = [];
-  const frames: Matrix4[] = [];
-  const ribs: Matrix4[] = [];
-  const entries = [
-    site.entrances[0] ?? { x: 831.54, z: 398.03 },
-    { x: 828.2, z: 446.3 },
-    { x: 837.4, z: 490.7 },
-  ];
-
-  for (let i = 0; i < ring.length; i++) {
-    const [x, z] = ring[i];
-    const [xx, zz] = ring[(i + 1) % ring.length];
-    const dx = xx - x;
-    const dz = zz - z;
-    const length = Math.hypot(dx, dz);
-    if (length < 8) continue;
-    const ux = dx / length;
-    const uz = dz / length;
-    const { ox, oz } = outward(area, dx, dz, length);
-    const yaw = Math.atan2(ox, oz);
-
-    // Perimeter sloped concrete ribs along major faces (skipping inside entry doorways).
-    const ribCount = Math.max(2, Math.round((length - 3) / 6.2));
-    for (let r = 0; r <= ribCount; r++) {
-      const u = 1.6 + (r / ribCount) * (length - 3.2);
-      const rx = x + ux * u;
-      const rz = z + uz * u;
-      const localY = ground(rx, rz) - 0.8;
-      if (entries.some((e) => Math.hypot(e.x - rx, e.z - rz) < 6.4)) continue;
-      const ribH = eave + 0.9 - localY;
-      ribs.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(1, ribH, 1)).setPosition(rx, localY, rz));
-    }
-
-    // Upper concourse strip windows recessed between buttresses.
-    const bays = Math.max(1, Math.floor((length - 4) / 7.4));
-    for (let bay = 0; bay < bays; bay++) {
-      const u = ((bay + 0.5) / bays) * length;
-      const px = x + ux * u + ox * 0.12;
-      const pz = z + uz * u + oz * 0.12;
-      if (entries.some((entrance) => Math.hypot(entrance.x - px, entrance.z - pz) < 7.8)) continue;
-      panes.push(
-        new Matrix4().makeRotationY(yaw).scale(new Vector3(1.55, 2.15, 1)).setPosition(px, grade + 9.2, pz),
-      );
-      frames.push(
-        new Matrix4()
-          .makeRotationY(yaw)
-          .scale(new Vector3(1.82, 2.38, 0.14))
-          .setPosition(px - ox * 0.02, grade + 9.2, pz - oz * 0.02),
-      );
-    }
+  // Tile skirt between the two walls.
+  const skirt = outer.map((a, i): P3[] => {
+    const j = (i + 1) % outer.length;
+    const [b, c, d] = [outer[j], arena[j], arena[i]];
+    return [
+      [a[0], EAVE + 0.12, a[1]],
+      [b[0], EAVE + 0.12, b[1]],
+      [c[0], SKIRT, c[1]],
+      [d[0], SKIRT, d[1]],
+    ];
+  });
+  const tiles = surface(skirt, "tile");
+  // The sides turn by 45 degrees, so run the tile rows down each slope.
+  const p = tiles.getAttribute("position");
+  const n = tiles.getAttribute("normal");
+  const uv: number[] = [];
+  const old = tiles.getAttribute("uv");
+  const spread = (axis: (i: number) => number) => {
+    const all = Array.from({ length: p.count }, (_, i) => axis(i));
+    return Math.max(...all) - Math.min(...all);
+  };
+  const scale = spread((i) => old.getX(i)) / spread((i) => p.getX(i)) || 0.25;
+  for (let i = 0; i < p.count; i++) {
+    const flat = Math.hypot(n.getX(i), n.getZ(i)) || 1;
+    const [ox, oz] = [n.getX(i) / flat, n.getZ(i) / flat];
+    uv.push((p.getX(i) * -oz + p.getZ(i) * ox) * scale, (p.getX(i) * ox + p.getZ(i) * oz) * scale);
   }
+  tiles.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  add(tiles, tile, "events-tiles");
+  skirt.forEach(([a, b]) => bar(metal, a, b, 0.12, 0.16));
 
-  const buttresses = new InstancedMesh(buttressGeometry(), pierConcrete, Math.max(1, ribs.length));
-  buttresses.name = "events-buttresses";
-  ribs.forEach((matrix, i) => buttresses.setMatrixAt(i, matrix));
-  buttresses.count = ribs.length;
-  buttresses.castShadow = buttresses.receiveShadow = true;
-  group.add(buttresses);
+  /** Facade frame on the wall from a to b: `s` runs along it and `d` stands out from it. */
+  const facing = (a: P2, b: P2, centre: P2) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [ux, uz] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    const away = (a[0] - centre[0]) * uz - (a[1] - centre[1]) * ux > 0 ? 1 : -1;
+    const at = (s: number, y: number, d: number): P3 => [a[0] + ux * s + uz * away * d, y, a[1] + uz * s - ux * away * d];
+    const panel = (m: MeshStandardMaterial, s0: number, s1: number, y0: number, y1: number, d0: number, d1: number) =>
+      bar(m, at(s0, (y0 + y1) / 2, (d0 + d1) / 2), at(s1, (y0 + y1) / 2, (d0 + d1) / 2), d1 - d0, y1 - y0);
+    return { length, at, panel };
+  };
+  const middle: P2 = [875.4, 446.4];
+  const opening = (a: P2, b: P2, s0: number, s1: number, y0: number, y1: number) => {
+    const { panel } = facing(a, b, middle);
+    panel(dark, s0, s1, y0, y1, 0, 0.06);
+    for (const y of [y0, y1]) panel(pale, s0 - 0.12, s1 + 0.12, y - 0.06, y + 0.06, 0, 0.14);
+    for (const s of [s0, s1]) panel(pale, s - 0.06, s + 0.06, y0, y1, 0, 0.14);
+    for (let s = s0 + 1.6; s < s1 - 0.8; s += 1.6) panel(metal, s - 0.04, s + 0.04, y0, y1, 0.05, 0.1);
+  };
+  // Long dark panels near the north and south ends of the four turned sides.
+  for (const [i, j] of [
+    [1, 2],
+    [4, 3],
+    [5, 6],
+    [0, 7],
+  ])
+    opening(arena[i], arena[j], 1.7, 11.7, 0.75, 3.05);
+  // Wide opening in the east porch, and one at the outer end of each eastern block.
+  opening([922.79, 440.45], [922.89, 452.54], 1.4, 10.8, -6.2, -3.9);
+  opening([902.65, 391.29], [915.55, 404.16], 1.2, 8, -6.6, -3.9);
+  opening([907.8, 506.4], [929.56, 484.38], 1.4, 9, -5.9, -3.6);
 
-  const windows = new InstancedMesh(outwardSash(sash.geometry), glassMat, Math.max(1, panes.length));
-  windows.name = "events-windows";
-  panes.forEach((matrix, i) => windows.setMatrixAt(i, matrix));
-  windows.count = panes.length;
-  group.add(windows);
-
-  const trim = new InstancedMesh(new BoxGeometry(1, 1, 1), trimConcrete, Math.max(1, frames.length));
-  trim.name = "events-trim";
-  frames.forEach((matrix, i) => trim.setMatrixAt(i, matrix));
-  trim.count = frames.length;
-  group.add(trim);
-
-  // Public entries: dark charcoal vertical board-formed concrete walls (`0x2e3138`)
-  // recessed under deep overhanging concourse soffits, flanked by concrete piers.
-  function publicEntry(x: number, z: number, width: number, stair: boolean, name: string) {
-    const edge = nearestEdge(x, z);
-    const y = ground(edge.px, edge.pz);
-    const yaw = edge.yaw;
-    const alongX = Math.cos(yaw);
-    const alongZ = -Math.sin(yaw);
-
-    // Dark painted board-formed concrete entry backdrop wall under the concourse soffit.
-    const darkWall = mesh(new BoxGeometry(width + 3.2, 5.2, 0.36), darkEntryMat, name + "-dark-wall");
-    darkWall.position.set(edge.px + edge.ox * 0.06, y + 2.55, edge.pz + edge.oz * 0.06);
-    darkWall.rotation.y = yaw;
-    group.add(darkWall);
-
-    // Glazed entry doors & transom set proud of the dark entry wall.
-    const lobby = mesh(new BoxGeometry(width - 1.2, 3.65, 0.24), glassMat, name + "-glass");
-    lobby.position.set(edge.px + edge.ox * 0.22, y + 1.9, edge.pz + edge.oz * 0.22);
-    lobby.rotation.y = yaw;
-    group.add(lobby);
-
-    // Deep overhanging concourse soffit canopy and fascia above the dark entry wall.
-    const soffit = mesh(new BoxGeometry(width + 4.4, 0.48, 4.1), soffitMat, name + "-soffit");
-    soffit.position.set(edge.px + edge.ox * 1.9, y + 5.1, edge.pz + edge.oz * 1.9);
-    soffit.rotation.y = yaw;
-    group.add(soffit);
-    const fascia = mesh(new BoxGeometry(width + 4.6, 0.68, 0.42), pierConcrete, name + "-fascia");
-    fascia.position.set(edge.px + edge.ox * 3.85, y + 5.45, edge.pz + edge.oz * 3.85);
-    fascia.rotation.y = yaw;
-    group.add(fascia);
-
-    const leaves = Math.max(2, Math.round((width - 1.4) / 1.7));
-    const doors = new InstancedMesh(new BoxGeometry(1, 1, 1), doorMat, leaves);
-    doors.name = name + "-doors";
-    for (let i = 0; i < leaves; i++) {
-      const u = (i - (leaves - 1) / 2) * 1.55;
-      doors.setMatrixAt(
-        i,
-        new Matrix4()
-          .makeRotationY(yaw)
-          .scale(new Vector3(1.35, 2.85, 0.1))
-          .setPosition(
-            edge.px + alongX * u + edge.ox * 0.3,
-            y + 1.45,
-            edge.pz + alongZ * u + edge.oz * 0.3,
-          ),
-      );
+  // Public doors on their mapped sides: glass set in a dark recess under a plain lintel.
+  const doors = (a: P2, b: P2, x: number, z: number, width: number) => {
+    const { length, at, panel } = facing(a, b, middle);
+    const s = Math.min(length - width / 2, Math.max(width / 2, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / length));
+    const [px, , pz] = at(s, 0, 0.6);
+    const y = ground(px, pz);
+    const head = Math.min(y + 3.3, BLOCK - 0.9);
+    panel(dark, s - width / 2, s + width / 2, y - 1, head, 0, 0.06);
+    panel(pale, s - width / 2 - 0.4, s + width / 2 + 0.4, head, head + 0.4, 0, 0.7);
+    for (const side of [-1, 1]) panel(pale, s + side * (width / 2 + 0.2) - 0.2, s + side * (width / 2 + 0.2) + 0.2, y - 1, head, 0, 0.7);
+    const leaves = Math.floor(width / 1.5);
+    for (let i = 0; i <= leaves; i++) {
+      const c = s - width / 2 + (i * width) / leaves;
+      panel(metal, c - 0.05, c + 0.05, y - 0.2, head, 0.06, 0.16);
+      if (i === leaves) continue;
+      panel(glass, c + 0.05, c + width / leaves - 0.05, y + 0.1, head, 0.06, 0.1);
+      panel(doorMat, c + 0.05, c + width / leaves - 0.05, y, y + 0.3, 0.06, 0.13);
+      panel(metal, c + 0.2, c + width / leaves - 0.2, y + 1.02, y + 1.08, 0.13, 0.19);
     }
-    group.add(doors);
-
-    for (const side of [-1, 1]) {
-      const pier = mesh(new BoxGeometry(0.92, 6.2, 1.45), pierConcrete, name + "-pier");
-      pier.position.set(
-        edge.px + alongX * side * (width / 2 + 1.25) + edge.ox * 0.72,
-        y + 3.05,
-        edge.pz + alongZ * side * (width / 2 + 1.25) + edge.oz * 0.72,
-      );
-      pier.rotation.y = yaw;
-      group.add(pier);
-    }
-
-    if (stair) {
-      for (let s = 0; s < 8; s++) {
-        const step = mesh(new BoxGeometry(width - 0.8, 0.16, 0.44), trimConcrete, name + "-step");
-        step.position.set(
-          edge.px + edge.ox * (4.1 - s * 0.38),
-          y + 0.08 + s * 0.16,
-          edge.pz + edge.oz * (4.1 - s * 0.38),
-        );
-        step.rotation.y = yaw;
-        group.add(step);
-      }
-      // Flanking concrete plaza cheek walls on the grand northwest stair.
-      for (const side of [-1, 1]) {
-        const cheek = mesh(new BoxGeometry(0.55, 1.55, 3.4), pierConcrete, name + "-cheek");
-        cheek.position.set(
-          edge.px + alongX * side * (width / 2 + 0.15) + edge.ox * 2.6,
-          y + 0.76,
-          edge.pz + alongZ * side * (width / 2 + 0.15) + edge.oz * 2.6,
-        );
-        cheek.rotation.y = yaw;
-        group.add(cheek);
-      }
-    }
-  }
-
-  // Northwest ticket plaza, Ceal Barry Plaza (west), and Flatirons / Regent southwest entry.
+    panel(metal, s - width / 2, s + width / 2, y + 2.35, y + 2.45, 0.06, 0.16);
+  };
   const main = site.entrances[0] ?? { x: 831.54, z: 398.03 };
-  publicEntry(main.x, main.z, 12.4, true, "events-northwest");
-  publicEntry(828.2, 446.3, 9.2, false, "events-west");
-  publicEntry(837.4, 490.7, 8.8, false, "events-southwest");
+  doors([842.09, 387.5], [821.39, 408.25], main.x, main.z, 12);
+  doors([828.11, 440.32], [828.03, 452.32], 828.2, 446.3, 9);
+  doors([848.18, 501.79], [826.53, 479.55], 837.4, 490.7, 9);
 
-  // Ticket booth / Ceal Barry Plaza dark-concrete monument silhouette at the NW plaza.
-  const ticket = nearestEdge(main.x, main.z);
-  const ticketY = ground(ticket.px, ticket.pz);
-  const booth = mesh(new BoxGeometry(4.8, 3.15, 3.2), pierConcrete, "events-ticket");
-  booth.position.set(
-    ticket.px + ticket.ox * 6.4 - Math.cos(ticket.yaw) * 9.2,
-    ticketY + 1.58,
-    ticket.pz + ticket.oz * 6.4 + Math.sin(ticket.yaw) * 9.2,
-  );
-  booth.rotation.y = ticket.yaw;
-  group.add(booth);
-  const boothFace = mesh(new BoxGeometry(4.4, 2.55, 0.12), darkEntryMat, "events-ticket-dark");
-  boothFace.position.set(
-    ticket.px + ticket.ox * 8.02 - Math.cos(ticket.yaw) * 9.2,
-    ticketY + 1.55,
-    ticket.pz + ticket.oz * 8.02 + Math.sin(ticket.yaw) * 9.2,
-  );
-  boothFace.rotation.y = ticket.yaw;
-  group.add(boothFace);
-  const boothGlass = mesh(new BoxGeometry(3.4, 1.35, 0.08), glassMat, "events-ticket-glass");
-  boothGlass.position.set(
-    ticket.px + ticket.ox * 8.1 - Math.cos(ticket.yaw) * 9.2,
-    ticketY + 1.85,
-    ticket.pz + ticket.oz * 8.1 + Math.sin(ticket.yaw) * 9.2,
-  );
-  boothGlass.rotation.y = ticket.yaw;
-  group.add(boothGlass);
-
+  // Rows of tilted solar panels, dark from the east, with walkways between the blocks.
+  for (let z = 410; z < 484; z += 2.6)
+    for (const [x0, x1] of [
+      [842, 857],
+      [859.5, 874.5],
+      [877, 892],
+      [894.5, 908],
+    ]) {
+      const edge = Math.min(z - 400.8, 492 - z) + 16;
+      const [a, b] = [Math.max(x0, 875.4 - edge - 4), Math.min(x1, 875.4 + edge + 4)];
+      if (b - a > 4 && Math.abs(z - 447) > 2) bar(solar, [a, TOP + 0.5, z], [b, TOP + 0.5, z], 1.7, 0.1);
+    }
+  for (const [x, z] of [
+    [851, 404.5],
+    [899, 405.5],
+    [852, 488],
+  ])
+    box(pale, x - 1.6, x + 1.6, TOP, TOP + 1.1, z - 1.2, z + 1.2);
+  flush();
   return group;
 }
