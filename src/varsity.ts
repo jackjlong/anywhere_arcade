@@ -21,6 +21,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { breezeTime, breezeVertex } from "./breeze.ts";
+import { glsl, palette, skyGlsl, sunOffset } from "./look.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import {
   bridgeAngle,
@@ -64,6 +65,7 @@ function water() {
     uniform float strength,breezeTime;
     varying vec4 projected;
     varying vec3 world;
+    ${skyGlsl}
     void main(){
       vec2 p=world.xz;
       vec3 view=normalize(cameraPosition-world);
@@ -79,14 +81,14 @@ function water() {
       vec3 normal=normalize(vec3(wave.x*.039,1.,wave.y*.047));
       vec3 ray=reflect(-view,normal);
       float fresnel=.29+.55*pow(1.-max(0.,dot(normal,view)),3.);
-      vec3 reflected=vec3(.34,.47,.52);
+      vec3 reflected=paintedSky(ray);
       if(strength>0.){
         vec2 uv=projected.xy/projected.w+wave*vec2(.0035,.006);
         reflected=mix(reflected,texture2D(tDiffuse,clamp(uv,.002,.998)).rgb,strength);
       }
-      vec3 pool=vec3(.024,.115,.094)*(.94+.065*a+.05*w);
+      vec3 pool=${glsl(palette.water)}*.62*(.94+.065*a+.05*w);
       vec3 color=mix(pool,reflected,fresnel);
-      float sparkle=pow(max(0.,dot(ray,normalize(vec3(-120.,70.,53.)))),210.);
+      float sparkle=pow(max(0.,dot(ray,normalize(vec3(${sunOffset.toArray().map((v) => v.toFixed(1))})))),210.);
       gl_FragColor=vec4(color+vec3(2.7,2.4,1.9)*sparkle,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

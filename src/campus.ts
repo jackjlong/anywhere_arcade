@@ -1,5 +1,6 @@
 import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
 import { campusDaylight } from "./daylight.ts";
+import { applyLook, installLook } from "./look.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
 import { franklinField, fringeFootprints, perimeterTrees } from "./perimeter.ts";
@@ -52,7 +53,7 @@ import {
   BackSide,
   Box3,
   Vector3,
-  ACESFilmicToneMapping,
+  CustomToneMapping,
   SRGBColorSpace,
 } from "three";
 
@@ -117,11 +118,14 @@ export interface CampusWorld {
 
 export function createCampus(renderer: WebGLRenderer, manager = new LoadingManager()): CampusWorld {
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  // The curve in look.ts keeps each surface on its palette hue. Filmic
+  // curves mute the reds and crush the shade.
+  renderer.toneMapping = CustomToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
 
+  // Before any material compiles, because the ground shader uses its noise.
+  installLook();
   const scene = new Scene();
   const hillsInView = addFoothills(scene, manager);
   const loader = new TextureLoader(manager);
@@ -360,6 +364,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const umc = createUmc(buildings, elevationAt);
   mergeStatic(umc.group);
   scene.add(umc.group);
+  // Before the visibility filters copy any instance colors.
+  applyLook(buildings, umc.group, oldMain.group, bikes.group, courts.group, furniture.group, lake.group, field, ...landmarks);
   const cullLandmarks = landmarkVisibility([
     ...landmarks,
     umc.group,
