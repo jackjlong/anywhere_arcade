@@ -7,14 +7,13 @@ import {
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
-  Mesh,
   MeshStandardMaterial,
   RepeatWrapping,
   SRGBColorSpace,
   Vector3,
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
-import { extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
+import { campusMaterial, finish, extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
 
 type Ring = number[][];
 
@@ -122,16 +121,10 @@ export function createFiske(ground: Elevation, buildings: Group) {
   group.position.set(DRUM.x, sill, DRUM.z);
   group.rotation.y = TURN;
   outer.add(group);
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const stone = shared("sandstone-walls");
-  const limestone = shared("limestone-trim");
-  const doorMat = shared("doors");
+  const stone = campusMaterial(buildings, "sandstone-walls");
+  const limestone = campusMaterial(buildings, "limestone-trim");
+  const doorMat = campusMaterial(buildings, "doors");
   const concrete = boardFormed();
-  const finish = (color: number, roughness: number, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
   const silver = finish(0xd3d8de, 0.36, 0.35);
   silver.side = DoubleSide;
   const frost = finish(0x9fb7b2, 0.35, 0.1);

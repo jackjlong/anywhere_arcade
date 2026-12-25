@@ -1,15 +1,13 @@
 import {
   BackSide,
-  BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  Mesh,
   MeshStandardMaterial,
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { boardFormed, projectConcrete } from "./fiske.ts";
-import { extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
+import { campusMaterial, finish, extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
 
 type Ring = number[][];
 
@@ -71,16 +69,10 @@ const blocks: P2[][] = [
 export function createEventsCenter(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "cu-events-center";
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const doorMat = shared("doors");
-  const tile = shared("terracotta-roofs").clone();
+  const doorMat = campusMaterial(buildings, "doors");
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.side = DoubleSide;
   tile.shadowSide = BackSide;
-  const finish = (color: number, roughness: number, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
   const concrete = boardFormed();
   const pale = finish(0xc3bbae, 0.9);
   const dark = finish(0x23272d, 0.6, 0.15);

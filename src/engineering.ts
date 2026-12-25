@@ -19,7 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
-import { extruded, lengthSection, lettering, masonryKit, surface, type P2, type P3, type Side } from "./masonry.ts";
+import { campusMaterial, finish, extruded, lengthSection, lettering, masonryKit, surface, type P2, type P3, type Side } from "./masonry.ts";
 import { buildCourt } from "./engineeringCourt.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
@@ -244,11 +244,6 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
   group.name = "engineering-center";
   group.position.y = lift;
   const ground: Elevation = (x, z) => elevationAt(x, z) - lift;
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
 
   const boards = boardFormedTexture();
   const concrete = new MeshStandardMaterial({
@@ -268,12 +263,10 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
     bumpScale: 0.5,
     roughness: 0.94,
   });
-  const tile = shared("terracotta-roofs").clone();
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.name = "eng-tile";
   tile.side = DoubleSide;
   tile.color.setRGB(0.86, 0.84, 0.74);
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
   const glass = finish(0x20272b, 0.2, 0.35);
   const metal = finish(0x2b2724, 0.55, 0.3);
   const gutter = finish(0x33291f, 0.7, 0.15);

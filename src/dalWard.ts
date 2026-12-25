@@ -16,6 +16,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import {
+  campusMaterial,
   archOutline,
   crossSection,
   hip,
@@ -1026,19 +1027,14 @@ function championsHall(group: Group, mats: Mats) {
 export function createDalWard(_ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "dal-ward-champions";
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const stone = shared("sandstone-walls").clone();
+  const stone = campusMaterial(buildings, "sandstone-walls").clone();
   stone.color.setRGB(1.12, 1.14, 1.1);
   // Champions sandstone is a pale tan, sampled on the 2016 west-stand photograph.
   const buff = stone.clone();
   buff.color.setRGB(1.19, 1.58, 1.8);
-  const tile = shared("terracotta-roofs").clone();
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.side = DoubleSide;
-  const limestone = shared("limestone-trim");
+  const limestone = campusMaterial(buildings, "limestone-trim");
   const glass = new MeshStandardMaterial({ color: 0x1a2226, roughness: 0.18, metalness: 0.28, side: DoubleSide });
   const metal = new MeshStandardMaterial({ color: 0x1d1c1a, roughness: 0.48, metalness: 0.35 });
   dalWardHall(group, { stone, limestone, tile, glass, metal });

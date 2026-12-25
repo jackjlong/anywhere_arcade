@@ -34,6 +34,17 @@ export type Wall = (
   d1: number,
 ) => void;
 
+/** Borrow a material from the core campus buildings, which are built first. */
+export function campusMaterial(buildings: Group, name: string) {
+  const source = buildings.getObjectByName(name);
+  if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
+  return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
+}
+
+/** Always a new material: look.ts recolours each one once. */
+export const finish = (color: number, roughness: number, metalness = 0) =>
+  new MeshStandardMaterial({ color, roughness, metalness });
+
 export function surface(polygons: P3[][], finish: "sandstone" | "tile") {
   const positions = polygons.flatMap((ring) =>
     ring.slice(2).flatMap((c, i) => {
