@@ -21,7 +21,8 @@ import { publicCourts, fieldThresholds } from "./courts.ts";
 import { createVarsity } from "./varsity.ts";
 import { createFolsom, folsomRings } from "./folsom.ts";
 import { createKoelbel, gradeLeeds } from "./koelbel.ts";
-import { createEngineering, gradeEngineering } from "./engineering.ts";
+import { createEngineering } from "./engineering.ts";
+import { courtRails, courtWalk, gradeEngineering } from "./engineeringCourt.ts";
 import { createDalWard } from "./dalWard.ts";
 import { createEventsCenter } from "./eventsCenter.ts";
 import { createFiske } from "./fiske.ts";
@@ -495,7 +496,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     scene,
     sun,
     daylight,
-    elevationAt: oldMain.walk(mackyWalk(regentWalk(lake.walk(terrace.elevationAt)))),
+    elevationAt: courtWalk(oldMain.walk(mackyWalk(regentWalk(lake.walk(terrace.elevationAt))))),
     // The camera can swing over the low stair rails and bridge parapets.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
     rings: [
@@ -506,6 +507,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       ...oldMain.rings,
       ...mackyRails,
       ...regentPlanters,
+      ...courtRails,
       ...courts.rings,
       ...southObstacles,
     ],

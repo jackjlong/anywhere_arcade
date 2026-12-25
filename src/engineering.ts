@@ -20,6 +20,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { extruded, lengthSection, lettering, masonryKit, surface, type P2, type P3, type Side } from "./masonry.ts";
+import { buildCourt } from "./engineeringCourt.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 type Elevation = (x: number, z: number) => number;
@@ -68,39 +69,6 @@ export const engineeringRings = parts
 const lift = 1;
 const later = (y: number) => y - lift;
 const foot = -21;
-
-/**
- * The survey smooths over the sunken court on the west side, which buried the
- * lower windows and the stone base. The west photo puts its floor about 3 m
- * below the walk. Only corners of the 9 m by 3 m ground triangles move, so the
- * drawn ground and the walking height stay the same surface.
- */
-export function gradeEngineering(base: Elevation): Elevation {
-  const drop = (x: number, z: number) => {
-    const y = base(x, z);
-    if ((x === 603 || x === 612) && z >= 180 && z <= 219) return Math.min(0, (z < 195 ? -13 : -13.6) - y);
-    if (x !== 594) return 0;
-    // The bank along the stone base, back level at the west doors and the court walk.
-    const t = Math.max(0, Math.min(1, (z - 171) / 9, (201 - z) / 9));
-    return Math.min(0, -13.3 - y) * t * t * (3 - 2 * t);
-  };
-  return (x, z) => {
-    const y = base(x, z);
-    if (x <= 585 || x >= 621 || z <= 168 || z >= 222) return y;
-    const a = Math.floor(x / 9) * 9,
-      b = Math.floor(z / 3) * 3;
-    const u = (x - a) / 9,
-      v = (z - b) / 3;
-    const far = u + v > 1;
-    const corner = far ? drop(a + 9, b + 3) : drop(a, b);
-    return (
-      y +
-      corner +
-      (drop(a + 9, b) - corner) * (far ? 1 - v : u) +
-      (drop(a, b + 3) - corner) * (far ? 1 - u : v)
-    );
-  };
-}
 
 /** Window tops in the office tower, 3.1 m a storey. */
 const storeys = [6.4, 3.3, 0.2, -2.9, -6, -9.1];
@@ -684,6 +652,7 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
     stones: false,
   });
   dress("E", 638.05, 178.2, 208, [-8.75, -11.85], [181, 182.55, 187.4, 188.95, 194, 195.55, 201, 202.55]);
+  buildCourt({ add, box, bar, mass, project: projectConcrete, concrete, metal }, lift);
   // The dish that shows over the west roofs.
   {
     const dish = new Mesh(new SphereGeometry(2.6, 20, 6, 0, Math.PI * 2, 0, 0.75), domeMat.clone());
