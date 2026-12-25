@@ -44,8 +44,9 @@ Press **M** or tap the map. Search for a name or select an outline. Choose **Wal
 Try **Norlin Library** from the opening view. Walk straight across the quad and watch the distance count down from 74 m. The gold arrow turns with your view. The minimap stays north up, with a white arrow for your heading and a gold marker for your destination. The guide clears after you arrive within four metres. [See the guide in portrait view](docs/walking-guide.jpg).
 
 - **Change your mind** by choosing **Walk here** again for another place. Browsing alone keeps your current destination. Use **×** to clear it.
-- **Jump to a viewpoint** using any of the 21 numbered stops. Jumping to a viewpoint or resetting to the quad clears the guide.
+- **Jump to a viewpoint** using any of the 23 numbered stops. Jumping to a viewpoint or resetting to the quad clears the guide.
 - **Follow the gold line** around buildings, water and trees. The preview gives a straight-line distance. After you confirm, the arrow points to the next turn and the distance follows the suggested walk. If the guide reads **Direct**, it could only find a bearing. It will try again as you move.
+- **See where you are.** A building's name appears as you walk up to it.
 - **Switch maps** with **All campuses**. **Local map** returns to the selected place or your current area. On a phone, scroll the numbered list for more stops.
 
 This is a game. Paths can cut across grass and roads, and the model simplifies underpasses, entrances and work zones. Use [CU’s map](https://www.colorado.edu/map/) for real visits.
@@ -58,10 +59,12 @@ This is a game. Paths can cut across grass and roads, and the model simplifies u
 - **10 · Farrand Field** looks toward Farrand Hall. Stay west of the work fence and cross the field toward Baker Hall.
 - **11 · Recreation Center** faces the arched entry. Follow the frontage west to the pool, or head east to Balch Fieldhouse and the bronze bison.
 - **12 · Center for Community** looks across the lawn toward the covered doors. Explore the north entry or head west toward Willard Hall.
-- **13–16 · Engineering to Wolf Law** — Look for the office tower, walk under the enclosed Engineering bridge from Regent Drive and head south past the Events Center toward Kittredge. Search **Fiske** for the dome.
+- **13–16 · Engineering to Wolf Law** — Look for the office tower, walk under the enclosed Engineering bridge from Regent Drive, take the steps down into the sunken court on the west side and head south past the Events Center toward Kittredge. Search **Fiske** for the dome.
 - **17 · Code Talker Hall** — Take the creek path back toward the Rec. Look for the railings at the crossing.
 - **18–19 · East Campus** — Walk from **AERO** to **SEEC**. Look for the pale sunshades at Aerospace and the skylights over the west entrance at SEEC.
 - **20–21 · Williams Village and CINC** — Start among the residence towers and pin **C4C** for the long walk back. For the northern research area, jump to **CINC**.
+- **22 · Leeds School of Business** faces the curved KOELBEL balcony and the tiled dome from the south lawn.
+- **23 · Fiske Planetarium** faces the entrance doors, with the silver dome above.
 - **Art and music** — Head east from the UMC to the Visual Arts Complex and CU Art Museum. Look for the ATLAS glass tower to the north. At Farrand Field, face west for the stepped Imig Music wing or east for the fenced Farrand site.
 - **Historic buildings** — Walk south from the west end of the quad for Hellems and follow the center aisle between the curved seating banks to Mary Rippon’s stage. Look for the four columns at Guggenheim farther west. Woodbury faces Norlin Quad from the north.
 - **Fountain Court** — Follow the paths around the UMC to its north side. Look over the fountain toward the square tower at Cristol. Type **Trumbo** in the map to find the basin.
@@ -94,6 +97,6 @@ npm run preview
 
 A build replaces `dist/`. Keep a separate copy of `dist/CU Boulder Sim.html` after testing. The launcher runs `npm ci` only if Vite is missing locally. Three.js is the only runtime dependency.
 
-Append `?shot=quad`, `?shot=portico`, `?shot=steps`, `?shot=west`, `?shot=old-main`, `?shot=macky`, `?shot=umc`, `?shot=baker`, `?shot=varsity`, `?shot=sewall`, `?shot=folsom`, `?shot=farrand`, `?shot=rec`, `?shot=c4c`, `?shot=engineering`, `?shot=events`, `?shot=kittredge`, `?shot=law`, `?shot=creek`, `?shot=east`, `?shot=seec`, `?shot=village` or `?shot=cinc` to the preview URL for a frozen third-person frame without controls. For live diagnostics use `?inspect` and call `window.campusSnapshot()` in the console. The same diagnostic flag enables `window.campusVisit(x, z, yaw, pitch)` with metres and radians. A yaw of zero faces north and −π/2 faces east. The optional `npm run check:browser` suite uses a separate Playwright installation with headless WebKit. See the [development guide](docs/DEVELOPMENT.md) for commands, module boundaries and testing details.
+Append `?shot=quad`, `?shot=portico`, `?shot=steps`, `?shot=west`, `?shot=old-main`, `?shot=macky`, `?shot=umc`, `?shot=baker`, `?shot=varsity`, `?shot=sewall`, `?shot=folsom`, `?shot=farrand`, `?shot=rec`, `?shot=c4c`, `?shot=engineering`, `?shot=events`, `?shot=kittredge`, `?shot=law`, `?shot=creek`, `?shot=east`, `?shot=seec`, `?shot=village`, `?shot=cinc`, `?shot=leeds` or `?shot=fiske` to the preview URL for a frozen third-person frame without controls. For live diagnostics use `?inspect` and call `window.campusSnapshot()` in the console. The same diagnostic flag enables `window.campusVisit(x, z, yaw, pitch)` with metres and radians. A yaw of zero faces north and −π/2 faces east. The optional `npm run check:browser` suite uses a separate Playwright installation with headless WebKit. See the [development guide](docs/DEVELOPMENT.md) for commands, module boundaries and testing details.
 
 Independent project unaffiliated with the University of Colorado. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See [data, asset and rendering credits](THIRD_PARTY.md).

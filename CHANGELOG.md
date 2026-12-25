@@ -1,5 +1,19 @@
 # CU Boulder Sim history
 
+## December 24, 2026 · Landmarks rebuilt from photographs
+
+The campus now has one painted look, and its main landmarks were rebuilt by finding where each photographer stood and measuring from there. The branch is `feat/m1-preview`. The [reference brief](docs/MAIN_CAMPUS_REFERENCES.md) lists what is measured, what is a guess and what still looks wrong. The [style guide](docs/STYLE.md) explains the shared look.
+
+- **Look.** One late-afternoon light, painted sky, haze and palette in `src/look.ts`. Walks are the warm tan measured from photographs.
+- **Setting.** The Flatirons and meadows follow outlines traced in a campus aerial. Distant trees connect to the foothills, the pale gap at the edge of the ground is closed, and roads no longer smear past the edge of the map.
+- **Engineering Center.** Rebuilt from five photographs, with the sunken west court dug out. Its stairs can be walked.
+- **Folsom Field.** Rebuilt with a sunken field, the official buffalo at midfield and the seats in front of Dal Ward and Champions Center measured from two field photographs.
+- **Dal Ward, Champions Center, Wolf Law, Fiske, the six Kittredge halls and the Events Center** are all new models. The Events Center is a low concrete arena, no longer a sandstone block. Only its east side is known.
+- **Halls.** JILA's towers and Eaton follow photographs. Entrance steps meet their doors and the ground.
+- **Getting around.** A building's name appears as you walk up to it. The map has 23 stops, with Leeds and Fiske added.
+
+Checked with `npm run check`, `npm run offline` and the browser suite in headless Chrome: desktop and phone-sized controls, recovery from failed downloads, and a walk to all 284 named building records. In a paired run on one Mac, loading took about 0.1 s longer than before the landmarks were combined and frame times matched. JavaScript is 3.6 MB before compression. Safari, WebKit and physical phones were not tested for this version.
+
 ## December 22, 2026 · Connected campus districts
 
 The [district walk](docs/DISTRICTS.md) extends the ground beyond the old Main Campus limits. The [December extract](https://github.com/jackjlong/anywhere_arcade/commit/edb1ef6) and [shared terrain and guide](https://github.com/jackjlong/anywhere_arcade/commit/06cee30) connect the historic core, southeast Main, north of the creek, Williams Village, East Campus and CINC. CU South remains outside the game. The map has 21 stops. Preview distance is straight-line. On a walk the arrow leads to the next turn and a gold line follows the suggested route.

@@ -12,6 +12,14 @@ Vite replaces `dist/` on each build. Never use a generated HTML file as source.
 4. `src/visibility.ts` limits geometry for the camera and sun. Check shadows, reflections and the transition between visible building ranges when changing it.
 5. `src/navigation.ts` connects the menu, controls and map. `src/map.ts` owns search, projections and the two north-up maps. `src/postcard.ts` produces the saved view.
 
+### One look
+
+`src/look.ts` owns the palette, light, haze and drawing distances. `installLook()` changes the shared shader parts before anything compiles, and `applyLook()` pulls each material toward its palette family before the first frame. The [style guide](STYLE.md) has the rules.
+
+### Digging into the ground
+
+The survey grid is smooth: 3 m apart near the quad and 9 m farther out. To dig a hole such as the Folsom bowl or the Engineering court, wrap the elevation function as `gradeFolsom` and `gradeEngineering` do in `src/campus.ts`. The drawn ground and the walker then share one surface. Never delete terrain triangles, because `terrainVisibility()` needs the full grid. Stairs and decks wrap `elevationAt` in the returned world, as `courtWalk` does. Walls that should stop the walker go in the `rings` list there.
+
 ### Norlin daylight
 
 `src/daylight.ts` blends the original campus light with the warmer quad palette. The blend follows the student's feet and stays constant from the lawn to the doors. It falls to zero over 41 metres at either end and 40 metres at the sides. The direction of the sun is fixed so the moving shadow camera, western sky and reflected view agree. `src/terrain.ts` uses the lawn mask and direct light to warm the grass and concrete while retaining cooler shade.
@@ -42,8 +50,10 @@ The outer mesh, routes and collision code use the same east-positive x and south
 | Additional districts | `scripts/districts.py` writes the data. `src/districts.ts` defines terrain sampling, work fences, crossings and planting. `src/perimeter.ts` and `src/districtFronts.ts` build the exterior mesh. |
 | Core buildings | `src/worlds/boulder/main-campus/core/` owns the footprint catalogue, district builders, shared facade parts and render batches. |
 | Grounds, trees, UMC | The sibling `grounds/`, `landscape/` and `umc-farrand/` directories own generation and validation. |
-| Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/folsom.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
-| Environment | `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts` and `src/reflections.ts` |
+| Measured landmarks | `src/koelbel.ts`, `src/umc.ts`, `src/engineering.ts` with `src/engineeringCourt.ts`, `src/folsom.ts`, `src/dalWard.ts` (Dal Ward and Champions Center), `src/kittredge.ts`, `src/wolfLaw.ts`, `src/fiske.ts` and `src/eventsCenter.ts`. Read the [reference brief](MAIN_CAMPUS_REFERENCES.md) first. |
+| Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
+| Building names on approach | `src/wayfinding/facing.ts` picks the building ahead. `src/wayfinding/label.ts` shows its name. |
+| Environment | `src/look.ts`, `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts` and `src/reflections.ts` |
 | Browser and offline builds | `vite.config.ts`, `scripts/offline.mjs`, `public/` and `THIRD_PARTY.md` |
 
 ### Changing a facade
@@ -58,7 +68,7 @@ Check the doorway both from the path and while jumping away from the wall. The c
 
 Run from the repository root with the locked dependencies installed.
 
-1. `npm run check` type-checks the app, runs motion, visibility and destination tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
+1. `npm run check` type-checks the app, runs the district, motion, visibility, daylight and wayfinding tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
 2. `npm run offline` builds the static site and the portable file. It checks relative bundle paths, image bytes and embedded credits. CI runs both steps with Node 22. The single JavaScript chunk exceeds Vite's default warning threshold.
 3. For interactive changes use the existing separate Playwright WebKit installation. If needed, point `NODE_PATH` at its node_modules directory. No browser dependency is bundled with the app.
 

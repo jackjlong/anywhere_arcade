@@ -4,7 +4,7 @@ import { science } from "./science.ts";
 import { residences } from "./residences.ts";
 import { historicNames } from "../../../../historic.ts";
 import { artsNames } from "../../../../arts.ts";
-import { quad, eatonTower } from "./quad.ts";
+import { quad } from "./quad.ts";
 import { eastern, championsTower } from "./eastern.ts";
 import { southern } from "./southern.ts";
 import { halls } from "./halls.ts";
@@ -142,7 +142,6 @@ function standardHall(f: Facade) {
     elevationAt,
   );
   addDoors(doors, ring, datum, mains, trim, glass, elevationAt);
-  if (building.name === "Eaton Humanities") eatonTower(f);
 }
 
 // CU Coloradan's Koenig exterior shows a pale columned veranda, central

@@ -6,7 +6,7 @@ Sources are Wikimedia Commons and official CU pages. Campus materials follow the
 
 Priority order: Koelbel/Leeds, UMC, Folsom, Engineering, Dal Ward, Champions, Kittredge, Fiske, Wolf Law, Events Center, then other Main Campus halls.
 
-This brief was rechecked on December 23, 2026 against `feat/main-campus-1to1`. Every dedicated builder is now live. `src/campus.ts` calls `koelbel.ts`, `umc.ts`, `folsom.ts`, `engineering.ts`, `dalWard.ts` (Dal Ward and Champions), `kittredge.ts`, `fiske.ts`, `wolfLaw.ts`, `eventsCenter.ts`, `arts.ts`, `north.ts` and `south.ts`. `src/worlds/boulder/main-campus/core/buildings.ts` calls `southern.ts` and `halls.ts`. Live does not mean matched: the [status table](#builder-status) says which buildings were measured from photographs.
+This brief was rechecked on December 24, 2026 against `feat/m1-preview`. Every dedicated builder is now live. `src/campus.ts` calls `koelbel.ts`, `umc.ts`, `folsom.ts`, `engineering.ts`, `dalWard.ts` (Dal Ward and Champions), `kittredge.ts`, `fiske.ts`, `wolfLaw.ts`, `eventsCenter.ts`, `arts.ts`, `north.ts` and `south.ts`. `src/worlds/boulder/main-campus/core/buildings.ts` calls `southern.ts` and `halls.ts`. Live does not mean matched: the [status table](#builder-status) says which buildings were measured from photographs.
 
 ---
 
@@ -25,6 +25,8 @@ This brief was rechecked on December 23, 2026 against `feat/main-campus-1to1`. E
 | [University Memorial Center (UMC) (20037580354).jpg](https://commons.wikimedia.org/wiki/File:University_Memorial_Center_(UMC)_(20037580354).jpg) | CU caption is flowers “in front of the UMC.” The building behind the flowers is a Klauder hall with an arched colonnade, chimneys, and a tile roof. |
 | [Engineering Center CU Boulder (55029487863).jpg](https://commons.wikimedia.org/wiki/File:Engineering_Center_CU_Boulder_(55029487863).jpg) | The frame is the Engineering Office Tower. Flickr metadata titles it “Brutalist Library Tower Exterior.” Use the visible concrete shaft, sandstone stair bay, and glass lobby, not the Flickr title. |
 | [Kittredge Central Hall, CU Boulder (55029646520).jpg](https://commons.wikimedia.org/wiki/File:Kittredge_Central_Hall,_CU_Boulder_(55029646520).jpg) | The frame is Kittredge Central sandstone, tile, terrace stairs, and a glazed skybridge. Flickr metadata titles it “Brick Academic Building With Skybridge.” |
+| [Folsom Field, North side.JPG](https://commons.wikimedia.org/wiki/File:Folsom_Field,_North_side.JPG) | The frame is the stadium's south gate, lit by the midday sun, with the same arch as Gate 4. It is not Dal Ward's street face. |
+| [Folsom Field Facade 2006.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_Facade_2006.jpg) | The frame is the east side, under the club, not the west. |
 | [Cockerell Hall, West side.JPG](https://commons.wikimedia.org/wiki/File:Cockerell_Hall,_West_side.JPG) | Commons description text names Brackett Hall. Confirm the west Cockerell elevation in the frame before using it. |
 | [CU Events Center (20231008144937).jpg](https://commons.wikimedia.org/wiki/File:CU_Events_Center_(20231008144937).jpg) and the other 2023 Colohisto files | Search snippets can treat these as exteriors. The frames are volleyball interiors: gold seats, exposed roof steel, center scoreboard. |
 
@@ -135,8 +137,8 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 | --- | --- | --- |
 | South exterior | [Folsom Field at University of Colorado Boulder from south.jpeg](https://commons.wikimedia.org/wiki/File:Folsom_Field_at_University_of_Colorado_Boulder_from_south.jpeg) | Curved brick-and-sandstone wall; pale concrete piers; tall narrow windows; arched gates; Daktronics board on black posts reading COLORADO BUFFALOES / FOLSOM FIELD; Champions Center glass and sandstone at the right. |
 | Scoreboard close | [Colorado Buffaloes Folsom Field Signage (55029303881).jpg](https://commons.wikimedia.org/wiki/File:Colorado_Buffaloes_Folsom_Field_Signage_(55029303881).jpg) | Curved metal fascia; CU buffalo; FOLSOM FIELD; brick wall, concrete piers, arched gate, iron fence. |
-| West facade, 2006 | [Folsom Field Facade 2006.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_Facade_2006.jpg) | Pre-Champions west/club elevation: brick panels, stone piers, tile gables, exposed steel under the club, arched limestone entry. Useful for the masonry rhythm; later work changed the north and east ends. |
-| North street face / Dal Ward | [Folsom Field, North side.JPG](https://commons.wikimedia.org/wiki/File:Folsom_Field,_North_side.JPG) | Brick and sandstone; tall gold panel with two dark slots; FOLSOM FIELD sign; arched tunnel; tile roof at the left; light masts. |
+| East facade, 2006 | [Folsom Field Facade 2006.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_Facade_2006.jpg) | Pre-Champions east side under the club: brick panels, stone piers, tile gables, exposed steel under the club, arched limestone entry. Useful for the masonry rhythm; later work changed the north and east ends. |
+| South gate | [Folsom Field, North side.JPG](https://commons.wikimedia.org/wiki/File:Folsom_Field,_North_side.JPG) | Brick and sandstone; tall gold panel with two dark slots; FOLSOM FIELD sign; arched tunnel; tile roof at the left; light masts. |
 | North end zone interior | [Folsom Field North Endzone.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_North_Endzone.jpg) | Dal Ward brick block with twin gables and video board; Champions Center sandstone with vertical windows and tile roofs on the right; open north end. |
 | East stands and club | [Folsom Field vs. Washington State.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_vs._Washington_State.jpg) | Continuous glass club band; UNIVERSITY OF COLORADO lettering; light towers; Champions Center at the northeast. |
 | East club and Champions | [Folsom Field Champions Center.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_Champions_Center.jpg) | Same east glass; Champions sandstone, vertical lights, tile gables, small roof tower. |
@@ -148,12 +150,13 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 - East side carries the glass club level. North end is Dal Ward plus the later club seats, not a closed bowl.
 - Keep sponsor boards and team artwork out of the model; the silhouette of the Daktronics frame is enough.
 
-**Live model.** `src/folsom.ts` builds the brick street wall with its concrete piers and gates, the south board on posts, the horseshoe of stepped rows, the glass club bands and a pitch on a solid base. The survey ground falls about 11 m from the south end of the pitch to the north end, so the pitch is level and the base reaches down to it.
+**Live model.** `src/folsom.ts` was rebuilt from solved photographs. The turf lies 11.4 m below the south plaza. `gradeFolsom` lowers the ground inside the bowl for both the drawn terrain and the walker. The file also builds the smooth horseshoe of rows, the brick street wall with its gates, the south board, the east club, and the two seat blocks at the north end.
 
-**Remaining differences.** Row counts, gate rhythm and the board graphic are estimates. The corner rows step visibly from above. Camera solves for the signage close-up and the 2006 west facade did not hold, so those two views are not measured.
+**The north seats** come from the 2016 end-zone and west-stand photographs, solved together from painted field lines and surveyed corners. Heights agree to about 0.7 m. Dal Ward has dark chairs between two suites of pale tiers, and its top row meets the foot of the lower windows. The Champions terrace has twelve rows, counted, and climbs to the lowest openings. The older silver bleacher in 2007 photographs is gone. Cream and grey bench colors were sampled from the 2007 stand photograph.
 
-**Missing elevations.** A current west street elevation after the Champions work is thin on Commons. The 2006 facade is historical only.
+**Remaining differences.** Both video boards are blank. The Dal Ward seats climb less than the real ones, because the building sits about 2 m low against the field (see section 5). The east stand's walkway lies about 4 m below the Champions terrace, where the photograph shows them nearly level. The fence stands 1.7 m outside the walking boundary. The stadium interior is closed to the walker.
 
+**Missing elevations.** A current west street elevation is thin on Commons.
 ---
 
 ## 4. Engineering Center
@@ -178,9 +181,9 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 - Roofs are monopitch tile, high toward the towers.
 - Keep the ITLL connector above the Regent path.
 
-**Live model.** `src/engineering.ts` builds the Muchow wings as board-formed concrete over sandstone bases, monopitch tile, the 11-story ECOT shaft, stair bays, the connector and the DLC dome.
+**Live model.** `src/engineering.ts` was rebuilt from camera solves of five photographs: the CU aerial, the lawn, the Events Center, the west side and the west plaza. The surveyed office tower corners land within about 0.3 m in all five. `src/engineeringCourt.ts` digs out the sunken west court and adds its stairs, walls, railings and seat wall. The court can be walked, and its rings stop the walker at the walls.
 
-**Remaining differences.** The massing of the tower group is still far from the photographs. It was placed by eye on the OSM rings and needs a measured rebuild like Leeds and the UMC. The louvered crown, deep reveals, west colonnade and glass lobby are simplified.
+**Remaining differences.** The 1965 group stands one metre high so its lower windows clear the smoothed ground. The east court really sits 1.5 to 5 m lower than the survey grid allows. The west plaza also sits higher than the real one. A tree partly covers the west view.
 
 **Missing elevations.** Commons coverage is strongest on the towers and west wings. ITLL, Gallogly DLC, and the enclosed connector still lack a clear street set. Official CU pages describe the DLC observatory dome without a Commons facade.
 
@@ -194,21 +197,19 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 
 | View | URL | Visible architecture |
 | --- | --- | --- |
-| North street face | [Folsom Field, North side.JPG](https://commons.wikimedia.org/wiki/File:Folsom_Field,_North_side.JPG) | Brick field with sandstone base; gold vertical panel with two dark slots; FOLSOM FIELD sign; arched tunnel; small tile roof at the west; banners and fence. |
 | From the field | [Folsom Field North Endzone.jpg](https://commons.wikimedia.org/wiki/File:Folsom_Field_North_Endzone.jpg) | Brick north building; twin gables; center video board; seating bowl in front after the Touchdown Club work. |
 | 2008 caption context | [Folsom Field (2334641537)](https://commons.wikimedia.org/wiki/File:Folsom_Field,_University_of_Colorado,_Boulder,_Colorado_(2334641537).jpg) | Commons text places the athletic administration center at the north end. Use newer photos for the facade. |
 
 **What to rebuild**
 
-- Low athletic block closing the north horseshoe, brick and sandstone, with the street arch and the gold FOLSOM FIELD panel.
+- Low sandstone athletic block closing the north horseshoe. The gold FOLSOM FIELD panel and arch belong to the stadium's south gate.
 - Field side now includes club seats; do not restore the old open north bleachers as the current condition.
 
-**Live model.** `src/dalWard.ts` builds the brick street front, sandstone base, gold panel, FOLSOM FIELD sign, arched tunnel, field gables and club seats.
+**Live model.** `src/dalWard.ts` was rebuilt from the 2016 end-zone photograph for the field side and from Aerial8 for the street side. It has the twin gables, chimneys, video board, both window storeys and the bridge to Champions Center.
 
-**Remaining differences.** The field side is lower and simpler than the end-zone photograph.
+**Remaining differences.** Against the painted field the building sits about 2 m low, give or take 0.9 m. Moving it also moves its doors, its bridge and the ground around it. The board is blank and the gable roundels are plain. The windows of the east and west walls are guesses.
 
-**Missing elevations.** No dedicated Commons Dal Ward category. East and west street returns are only partly visible in the Folsom north photos.
-
+**Missing elevations.** No dedicated Commons Dal Ward category. The street side is known only from Aerial8.
 ---
 
 ## 6. Champions Center
@@ -230,9 +231,9 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 - Five-story sandstone athletics hall with a taller corner/center tower, limestone crown, tile gables, and arched ground floor.
 - Field side faces Folsom; street side faces Stadium Drive / the plaza.
 
-**Live model.** `src/dalWard.ts` also builds Champions: sandstone wings, the corner tower with its limestone crown and vertical lights, and open street arches on the north and east faces.
+**Live model.** `src/dalWard.ts` also builds Champions. The field side follows the 2016 west-stand photograph and the street side follows Aerial8. The two share the gables and the corner tower, which pins the heights. Floors repeat every 4.45 m.
 
-**Remaining differences.** Window counts on the street faces are estimates. The camera solve for the CU entry photograph lands about 3 m under the surveyed ground, so its heights are not trusted.
+**Remaining differences.** The stone is more orange than in the photographs. The photograph shows eight evenly spaced balcony openings before the corner. The model squeezes the last four. The street has grass where the aerial shows paving and steps, and the survey ground there is 2 to 3 m lower than the aerial suggests, so the pale base runs further down. The south side, the east base and the far half of the east wing are guesses.
 
 **Missing elevations.** Commons Champions files are mostly field and club views. A full Stadium Drive street elevation is still missing; the CU Today entry photo is the best street-side official view.
 
@@ -248,18 +249,18 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 | --- | --- | --- |
 | West wing intersection | [Kittredge West, intersection of two wings (39195833582).jpg](https://commons.wikimedia.org/wiki/File:Kittredge_West,_intersection_of_two_wings_(39195833582).jpg) | Sandstone wings; two-story glass curtain links cantilevered over a recessed ground floor; tile roofs with white fascia; courtyard paving. |
 | Central hall | [Kittredge Central Hall, CU Boulder (55029646520).jpg](https://commons.wikimedia.org/wiki/File:Kittredge_Central_Hall,_CU_Boulder_(55029646520).jpg) | Three-to-four-story sandstone; tile roof; glazed skybridge; terrace stairs; punched windows with light panels. Ignore the Flickr “brick academic” title. |
-| Buckingham, 2023 | [Buckingham Hall - University of Colorado Boulder Campus - Student Housing.jpg](https://commons.wikimedia.org/wiki/File:Buckingham_Hall_-_University_of_Colorado_Boulder_Campus_-_Student_Housing.jpg) | Long sandstone residence; punched windows; standing-seam metal roofs, not clay tile; Flatirons beyond. |
+| Buckingham, 2023 | [Buckingham Hall - University of Colorado Boulder Campus - Student Housing.jpg](https://commons.wikimedia.org/wiki/File:Buckingham_Hall_-_University_of_Colorado_Boulder_Campus_-_Student_Housing.jpg) | Long sandstone residence; punched windows; clay tile roofs; Flatirons beyond. |
 | Lake context | [Ducks at Kittredge lake.jpg](https://commons.wikimedia.org/wiki/File:Ducks_at_Kittredge_lake.jpg) | Water and planting; use only for setting. |
 
 **What to rebuild**
 
 - Kittredge West (1982, renovated 2013): sandstone wings joined by two-story glass links over a recessed ground floor, tile roofs.
 - Kittredge Central: taller sandstone hall, skybridge, terrace stairs.
-- Buckingham’s Commons photo shows metal roofs. Andrews, Smith, and Arnett still need their own elevations before assigning tile or metal.
+- Buckingham's roof is clay tile, not metal. Andrews, Smith, and Arnett still need their own elevations.
 
-**Live model.** `src/kittredge.ts` builds the West glass links over a recessed ground floor, Central's glazed skybridge and the terrace stairs.
+**Live model.** `src/kittredge.ts` was rebuilt for all six halls. Central's terrace, stair, skybridge and tower are measured. West has open passages under its two glazed links. Heights for the residence halls come from Buckingham, 6.05 m to the gutter and 10.4 m to the upper gutter.
 
-**Remaining differences.** Nothing here has been measured from photographs yet.
+**Remaining differences.** The West view is fitted by eye. Trees and a hall partly block the Buckingham comparison. Faces with no photograph repeat the same rhythm.
 
 **Missing elevations.** Commons has one Kittredge West file, one Central file, and one Buckingham file. Andrews, Smith, Arnett, and the remaining West courtyards still lack dedicated Commons elevations.
 
@@ -283,9 +284,9 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 - Faceted silver dome sized to the 65-foot interior dome.
 - Stone is a veneer at the entry cheeks and base, with glass doors under a concrete canopy.
 
-**Live model.** `src/fiske.ts` builds a concrete lobby, cylindrical drum, geodesic dome, stacked stone cheeks and a recessed entry.
+**Live model.** `src/fiske.ts` was rebuilt from the 2022 and dusk entrance photographs, fitted to the outline: drum, shallow silver dome, battered stone cheek, poster wall and the low wing with its ribbon window.
 
-**Remaining differences.** Nothing here has been measured from photographs yet.
+**Remaining differences.** The uphill sides are plain guesses. The drawn door sits about 0.6 m from the mapped entrance.
 
 **Missing elevations.** Commons covers the west entrance well. Rear, east, and observatory-side elevations are missing. A 1974 construction photo is historical only.
 
@@ -309,9 +310,9 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 - Courtyard plan with stepped wings, tile roofs, dovecote chimneys, and tall narrow windows.
 - Entry is a limestone-framed door in sandstone, not a flat glass storefront.
 
-**Live model.** `src/wolfLaw.ts` builds stepped wings, courtyard roofs, tall library lights, chimneys and WOLF LAW BUILDING lettering.
+**Live model.** `src/wolfLaw.ts` was rebuilt from five photographs fitted together with the outline: the library tiers, gabled towers, loggias and stepped offices around the south-west court, and the low garden wall, which stops the walker. The lettering is on the north-east tower.
 
-**Remaining differences.** Nothing here has been measured from photographs yet. The east chimney count is an estimate.
+**Remaining differences.** The curved seat walls and steps in the court are not built. A large spruce stands in the court view. The north front, the curved west end and the length of the garden wall's south arm are guesses.
 
 **Missing elevations.** Courtyard coverage is usable. The east service side and the exact chimney count around the full ring still need a clearer photo.
 
@@ -338,14 +339,13 @@ Commons coverage is interior. The four 2023 Colohisto files are volleyball inter
 **What to rebuild**
 
 - Large arena mass north of Kittredge, with a public entry on the plaza / Regent side.
-- Exterior concrete, roof, and canopy still need a clear street photo. Do not invent a Klauder tile roof from the interior bowl.
+- Exterior details still need a clear street photo. The tile skirt is real and visible in Aerial6.
 
-**Live model.** `src/eventsCenter.ts` extrudes the OSM ring as sandstone with a low cap, solar-array silhouettes and three public entries.
+**Live model.** `src/eventsCenter.ts` is a low concrete arena, about 11 m tall, with a skirt of red tile and rows of solar panels. The massing comes from Aerial6, which shows the east side from about two kilometres away, good to about half a metre.
 
-**Remaining differences.** Published notes describe concrete, and the live walls are sandstone. No street photograph confirms the walls, roof or canopies.
+**Remaining differences.** The north, west and south sides repeat the east one as a guess. No street photograph confirms them.
 
-**Missing elevations.** Commons still supplies no usable exterior elevation. Northwest ticket plaza, east Regent face, and south Kittredge face are all missing.
-
+**Missing elevations.** Every street view. Only the east side is known, from Aerial6.
 ---
 
 ## 11. Other Main Campus halls
@@ -403,14 +403,15 @@ Use these after the priority landmarks. Historic west halls already have dedicat
 ### Campus-wide aerials
 
 - [Aerial3 (23928917688).jpg](https://commons.wikimedia.org/wiki/File:Aerial3_(23928917688).jpg)
-- [Aerial6 (23928923848).jpg](https://commons.wikimedia.org/wiki/File:Aerial6_(23928923848).jpg)
+- [Aerial6 (23928923848).jpg](https://commons.wikimedia.org/wiki/File:Aerial6_(23928923848).jpg), which shows the Events Center from the east
+- Aerial8 from the same Commons series, which shows Dal Ward and Champions Center from the north-east
 - [Leeds / Engineering aerial](https://www.colorado.edu/business/sites/default/files/2025-10/Rustandy_Aerials8GA.JPG)
 
 **Flatirons, measured from Aerial3.** `src/foothills.ts` holds the rock slabs and meadows as outlines traced in that photograph. The camera was solved from the published summits of Green Mountain, Bear Peak and the First, Second and Third Flatirons: `x 797, y 176, z -1294, yaw 2.687, pitch -0.016`, horizontal field of view 39.8 degrees, with 1 degree of roll that the game camera leaves out. The skyline of the terrain survey, which was not used in the solve, follows the ridges in the picture. As a second check, a render from Chautauqua matches the order, spacing and lean of the slabs in [Boulder Flatirons in Spring](https://commons.wikimedia.org/wiki/File:Boulder_Flatirons_in_Spring.jpg).
 
 **Remaining differences.** The terrain survey is coarse, so Bear Peak is rounder than the real one. Tree cover outside the photograph and the low country north, south and east of campus are guesses. Smaller slabs behind other slabs are missing.
 
-`halls.ts` draws Denison, Carlson, Economics, Curtis, Clare Small, Environmental Design, Armory, Reed, Crosman, Brackett, Aden, Cockerell, Mathematics, Eaton, the Woodruff cottage, Duane D-Wing, Wardenburg, University Club, Information Science, Regent, Continuing Education, CIRES, the Ramirez temporary building, OB1, IBS and University Admin Center / Annex. Only Regent has been laid out from a photograph. The shared `stairs()` helper in that file sets steps into the wall instead of in front of it, so most of those entrances still lack visible steps.
+`halls.ts` draws Denison, Carlson, Economics, Curtis, Clare Small, Environmental Design, Armory, Reed, Crosman, Brackett, Aden, Cockerell, Mathematics, Eaton, the Woodruff cottage, Duane D-Wing, Wardenburg, University Club, Information Science, Regent, Continuing Education, CIRES, the Ramirez temporary building, OB1, IBS and University Admin Center / Annex. Regent, Eaton and Clare Small follow photographs, and `labs.ts` carries the JILA towers from photographs of all four sides. Entrance steps now meet their doors and the ground and can be walked. The other halls still use the shared facade parts. Carlson's low side walls beside its steps do not stop the walker.
 
 ---
 
@@ -423,12 +424,12 @@ Use these after the priority landmarks. Historic west halls already have dedicat
 | Rustandy | Commons street set | CU aerial and Coloradan west-glass photo. |
 | Folsom | Current west street elevation after Champions | 2006 facade is historical. |
 | Engineering | ITLL, Gallogly DLC, connector street views | Tower and west-wing Commons photos; CU aerial; DLC official notes. |
-| Dal Ward | Dedicated Commons category; east/west returns | Folsom north street and end-zone photos. |
-| Champions | Full Stadium Drive street elevation | Field photos plus CU Today entry view. |
+| Dal Ward | East and west returns, street level | End-zone photograph and Aerial8. |
+| Champions | Stadium Drive at street level; south side | Field photographs and Aerial8. |
 | Kittredge | Andrews, Smith, Arnett; remaining West courts | One West photo, one Central photo, one Buckingham photo. |
 | Fiske | Rear, east, observatory side | West entrance Commons set. |
-| Wolf Law | East service side; full chimney ring | Courtyard and entry Commons set. |
-| Events Center | All street exteriors | Commons interiors only. |
+| Wolf Law | North front, curved west end | Courtyard and entry Commons set. |
+| Events Center | All street exteriors | Aerial6, east side only. |
 
 ---
 
@@ -438,15 +439,37 @@ Use these after the priority landmarks. Historic west halls already have dedicat
 | --- | --- | --- | --- |
 | Leeds / Rustandy | `src/koelbel.ts` | Yes, nine photographs | Rustandy height, lower north-west court |
 | UMC | `src/umc.ts` | Yes, four photographs | South terrace stairs and beds |
+| Engineering | `src/engineering.ts`, `src/engineeringCourt.ts` | Yes, five photographs | East court depth |
+| Folsom Field | `src/folsom.ts` | Yes | Blank boards, east walkway height |
+| Wolf Law | `src/wolfLaw.ts` | Yes, five photographs | Court seat walls, north front |
+| Champions Center | `src/dalWard.ts` | Field side and street side | Stone color, balcony spacing, street paving |
+| Dal Ward | `src/dalWard.ts` | Field side and street side | Height against the field |
+| Kittredge | `src/kittredge.ts` | Central and Buckingham. West by eye | Andrews, Smith, Arnett elevations |
+| Fiske | `src/fiske.ts` | Entrance side, two photographs | Uphill sides |
+| JILA | `core/labs.ts` | All four sides | Small trim |
+| Eaton, Clare Small | `core/halls.ts` | Entrance sides | Other faces |
 | Regent | `core/halls.ts` | One photograph, fitted by eye | Other three faces |
-| Folsom Field | `src/folsom.ts` | Partly | Camera solves for the sign and west views |
-| Dal Ward, Champions | `src/dalWard.ts` | Partly | Field side, Stadium Drive window counts |
-| Engineering | `src/engineering.ts` | No | Tower group massing |
-| Kittredge | `src/kittredge.ts` | No | Andrews, Smith, Arnett elevations |
-| Fiske | `src/fiske.ts` | No | Rear and observatory side |
-| Wolf Law | `src/wolfLaw.ts` | No | East service side, chimney count |
-| Events Center | `src/eventsCenter.ts` | No | Any street photograph |
-| Other halls | `core/halls.ts` | No | Photo checks and entrance steps |
+| Events Center | `src/eventsCenter.ts` | One distant aerial | Any street photograph |
+| Other halls | `core/halls.ts` | No | Photo checks |
+
+---
+
+## Comparison cameras
+
+Render from these to repeat the side-by-side checks. A blank `y` means eye level. `hfov` is horizontal, so convert it for `campusCamera` as described in section 1. These cameras leave out the slight roll of the photographs.
+
+| View | x | y | z | yaw | pitch | hfov | aspect |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Engineering, West side 2013 | 567.6 | | 230.8 | -0.82 | 0.15 | 37.45 | 1.333 |
+| Engineering, tower close 2025 | 569.75 | | 171.3 | -1.443 | 0.19 | 44.9 | 1.5 |
+| Dal Ward, North Endzone | 338.1 | -10.5 | 6.37 | 0.0594 | -0.0678 | 58.9 | 1.333 |
+| Champions, whole west-stand photograph | 276.14 | -4.92 | -34.47 | -1.015 | -0.059 | 55.32 | 1.333 |
+| Champions, cropped to the building | 278.98 | -4.65 | -35.12 | -0.7828 | 0.0356 | 27.36 | 1.957 |
+| Kittredge Central | 624.81 | -4.27 | 628.26 | -2.626 | 0.164 | 72.42 | 1.5 |
+| Kittredge West, by eye | 578.3 | -4.0 | 671.8 | 0.83 | 0.207 | 69 | 1.333 |
+| Fiske, 2022 | 584.11 | -4.7 | 578.18 | -1.309 | 0.218 | 68.09 | 1.52 |
+| Wolf Law, south-west | 656.62 | -3.2 | 889.34 | -0.899 | 0.052 | 48.11 | 1.333 |
+| Wolf Law, court | 677.05 | -3.6 | 873.32 | -0.833 | 0.279 | 69.81 | 1.5 |
 
 ---
 
@@ -454,10 +477,11 @@ Use these after the priority landmarks. Historic west halls already have dedicat
 
 Ranked by visual impact on the Main Campus walk.
 
-1. **Engineering Center / ECOT.** The tower group is a landmark from most of the east walks and its proportions still come from the OSM rings.
-2. **Dal Ward, field side.** Lower and plainer than the end-zone photograph.
-3. **CU Events Center.** Sandstone walls where published notes describe concrete, with no street photograph to settle it.
-4. **Kittredge, Fiske and Wolf Law.** Live builders, not yet compared with a solved camera.
-5. **Other halls.** Entrance steps are set into the walls by the shared helper.
-6. **Folsom Field.** Row counts, gate rhythm and the board graphic are estimates.
-7. **UMC and Leeds.** Measured. Only the small differences listed in their sections remain.
+1. **Champions Center, field side.** Stone too orange, and four balcony openings squeezed before the corner.
+2. **Dal Ward.** About 2 m low against the field, which flattens the seats in front of it.
+3. **Stadium boards.** Both are blank.
+4. **Champions street side.** Grass where there should be paving and steps.
+5. **Walk edges.** Paths look wavy up close where they meet the lawn.
+6. **Wolf Law court.** Curved seat walls and steps are missing, and a spruce blocks part of the view.
+7. **CU Events Center.** Three sides are guesses until a street photograph turns up.
+8. **Other halls.** Most still use shared facade parts and have not been checked against photographs.
