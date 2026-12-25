@@ -11,7 +11,6 @@ import {
   MeshStandardMaterial,
   Scene,
   ShaderChunk,
-  type Texture,
   type WebGLRenderer,
 } from "three";
 import { campusDaylight } from "./daylight.ts";
@@ -40,16 +39,6 @@ test("one sun, one shade and one haze cover the whole campus", () => {
   assert.equal(scene.environmentIntensity, light.environment);
   assert.equal(renderer.toneMappingExposure, light.exposure);
   assert.deepEqual(sun.position, sunOffset);
-
-  const legacyScene = new Scene();
-  const legacySun = new DirectionalLight();
-  const legacyRenderer = {} as WebGLRenderer;
-  const legacy = campusDaylight(legacyScene, legacyRenderer, {} as Texture, legacySun);
-  legacy.update(-100, -1);
-  assert.equal(legacySun.intensity, sun.intensity);
-  assert.equal(legacySun.color.getHex(), sun.color.getHex());
-  assert.equal((legacyScene.fog as FogExp2).density, (scene.fog as FogExp2).density);
-  assert.equal(legacyRenderer.toneMappingExposure, renderer.toneMappingExposure);
 });
 
 test("shade is cooler than sunlight and never close to black", () => {

@@ -11,7 +11,6 @@ import {
   SRGBColorSpace,
   ShaderMaterial,
   type Scene,
-  type Texture,
   type WebGLRenderer,
 } from "three";
 import { air, light, sky, skyGlsl, sunOffset } from "./look.ts";
@@ -151,23 +150,7 @@ function addSky(scene: Scene) {
 }
 
 /** The same warm sun and cool shade everywhere on campus. */
-export function campusDaylight(scene: Scene, renderer: WebGLRenderer, sun: DirectionalLight): {
-  prepareSky: () => void;
-  update: (x: number, z: number) => void;
-  installGrade: () => void;
-};
-export function campusDaylight(scene: Scene, renderer: WebGLRenderer, sky: Texture, sun: DirectionalLight): {
-  prepareSky: () => void;
-  update: (x: number, z: number) => void;
-  installGrade: () => void;
-};
-export function campusDaylight(
-  scene: Scene,
-  renderer: WebGLRenderer,
-  skyOrSun: DirectionalLight | Texture,
-  maybeSun?: DirectionalLight,
-) {
-  const sun = maybeSun ?? (skyOrSun as DirectionalLight);
+export function campusDaylight(scene: Scene, renderer: WebGLRenderer, sun: DirectionalLight) {
   scene.fog = new FogExp2(sky.horizon, air.density);
   sun.color.setHex(light.sun);
   sun.intensity = light.sunIntensity;
@@ -175,10 +158,5 @@ export function campusDaylight(
   scene.add(new HemisphereLight(light.skyFill, light.groundFill, light.fillIntensity));
   scene.environmentIntensity = light.environment;
   renderer.toneMappingExposure = light.exposure;
-  return {
-    prepareSky: () => addSky(scene),
-    // Temporary no-op stubs kept until M1-F removes legacy calls in src/main.ts.
-    update: (_x: number, _z: number) => {},
-    installGrade: () => {},
-  };
+  return { prepareSky: () => addSky(scene) };
 }

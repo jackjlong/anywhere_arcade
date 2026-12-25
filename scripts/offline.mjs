@@ -9,7 +9,6 @@ const output = "CU Boulder Sim.html";
 const media = {
   "./textures/grass.webp": "image/webp",
   "./textures/paving.webp": "image/webp",
-  "./textures/sky.webp": "image/webp",
   "./terrain/front-range.png": "image/png",
 };
 

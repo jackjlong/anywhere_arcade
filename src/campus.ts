@@ -133,8 +133,6 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const scene = new Scene();
   const hillsInView = addFoothills(scene, manager, (x, z) => elevationAt(x, z));
   const loader = new TextureLoader(manager);
-  const sky = loader.load("./textures/sky.webp");
-  sky.colorSpace = SRGBColorSpace;
   scene.environment = outdoorEnvironment(renderer);
   scene.environmentIntensity = 0.46;
 
@@ -158,7 +156,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   scene.add(sun);
   scene.add(sun.target);
 
-  const daylight = campusDaylight(scene, renderer, sky, sun);
+  const daylight = campusDaylight(scene, renderer, sun);
 
   const lake = createVarsity(gradeLeeds(gradeEngineering(gradeFolsom(buildElevation()))));
   const elevationAt = lake.terrain;

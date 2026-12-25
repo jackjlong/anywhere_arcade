@@ -150,7 +150,6 @@ function start() {
     shadowAge += dt;
     sun.shadow.needsUpdate = moved || walker.airborne || walker.speed > 0.02 || shadowAge >= 1 / 24;
     if (sun.shadow.needsUpdate) shadowAge = 0;
-    world.daylight.update(feet.x, feet.z);
     const fog = scene.fog as FogExp2;
     if (pinned?.clear) {
       haze = fog.density || haze;
@@ -158,7 +157,6 @@ function start() {
     } else fog.density ||= haze;
     if (!startup.ready) {
       view.capture();
-      world.daylight.installGrade();
     }
     people.cull(world.cull(camera, pinned?.clear));
     renderer.render(scene, camera);
