@@ -1,34 +1,25 @@
-import {
-  BoxGeometry,
-  BufferGeometry,
-  Color,
-  DoubleSide,
-  ExtrudeGeometry,
-  Float32BufferAttribute,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshStandardMaterial,
-  Shape,
-  Vector3,
-} from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { BufferGeometry, Color, DoubleSide, Group, InstancedMesh, BoxGeometry, Matrix4, Mesh, MeshStandardMaterial } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
-import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
-import { outwardSash } from "./landmarkMesh.ts";
+import {
+  blockOf,
+  crossSection,
+  lengthSection,
+  masonryKit,
+  surface,
+  type Elevation,
+  type P2,
+  type P3,
+  type Side,
+  type Wall,
+} from "./masonry.ts";
 
-type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
-type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-// OSM Kittredge Complex halls. Andrews, Arnett, Buckingham and Smith keep
-// the 1963–64 Lyons sandstone and barrel-tile language. Kittredge West
-// (1982, renovated 2013) joins sandstone wings with two-story glass curtain
-// links over a recessed ground floor. Kittredge Central (2013) is the taller
-// sandstone hall with a glazed skybridge and terrace stairs. Connector
-// rings on Arnett, and the Smith necks, are elevated slat bridges.
-// Photographs are references, never textures.
+// The six Kittredge halls, laid out from photographs (docs/MAIN_CAMPUS_REFERENCES.md
+// and the 2013 project views). They share one section: a low tile gable with a
+// raised clerestory gable standing on it. Kittredge Central has the terrace, the
+// skybridge and the tower. White slatted bridges with tile roofs join the parts of
+// Arnett, Smith and Buckingham. Faces with no photograph repeat the same rhythm.
 export const kittredgeCentralId = -12097289;
 export const kittredgeWestId = 46938908;
 export const andrewsId = 46938896;
@@ -52,12 +43,142 @@ function ringOf(ring: Ring) {
 
 export const rings = halls.map((site) => ringOf(site.ring));
 
-// West glass links sit on the OSM necks where sandstone wings meet.
-// The west bump at x 544–552 is a sandstone wing, not a glass connector.
-const westLinks: Rect[] = [
-  { x0: 552.0, z0: 627.2, x1: 569.9, z1: 641.6 },
-  { x0: 556.6, z0: 657.8, x1: 566.6, z1: 667.8 },
-];
+type Look = "dorm" | "stack" | "west" | "glass" | "plain";
+/** A clerestory gable standing on the lower roof. */
+type Nave = { half: number; ends: [number, number]; eave: number; off?: number; strip?: boolean };
+type Mass = {
+  x: [number, number];
+  z: [number, number];
+  /** Direction of the ridge. */
+  axis: "x" | "z";
+  /** World height of the ground floor. Left out, it is the mean ground around the walls. */
+  level?: number;
+  eave: number;
+  look: Look;
+  nave?: Nave;
+  /** Metres each roof end runs on into the next mass. Zero is an open gable. */
+  joins?: [number, number];
+  slope?: number;
+  /** The second roof slope has no eave for this many metres, where it runs into a taller part. */
+  late?: number;
+};
+
+// Heights are above each hall's ground floor. Buckingham measures 6.05 m to the
+// gutter and 10.4 m to the clerestory gutter, with both ends of the upper gable
+// 5 m in from the lower one.
+const dormNave: Nave = { half: 5, ends: [5, 5], eave: 10.4, strip: true };
+const dorm = (x: [number, number], z: [number, number], axis: "x" | "z", more: Partial<Mass> = {}): Mass => ({
+  x,
+  z,
+  axis,
+  eave: 6.05,
+  look: "dorm",
+  nave: dormNave,
+  ...more,
+});
+
+// Kittredge Central stands four storeys of 3.33 m above the west path.
+const centralLevel = -6.93;
+const centralEave = 13.95;
+const terraceTop = 4.4;
+const central = (x: [number, number], z: [number, number], axis: "x" | "z", more: Partial<Mass> = {}): Mass => ({
+  x,
+  z,
+  axis,
+  level: centralLevel,
+  eave: 10.6,
+  look: "stack",
+  ...more,
+});
+
+// Kittredge West: the links hang 2.9 m above the court and carry two glass floors.
+const westLevel = -5.85;
+const link = { soffit: 2.9, sill: 4.15, eave: 10.3 };
+const westMass = (x: [number, number], z: [number, number], axis: "x" | "z", more: Partial<Mass> = {}): Mass => ({
+  x,
+  z,
+  axis,
+  level: westLevel,
+  eave: link.eave,
+  look: "west",
+  ...more,
+});
+
+const massing = new Map<number, Mass[]>([
+  [
+    buckinghamId,
+    [
+      dorm([842.2, 889.4], [653, 673.5], "x"),
+      // The lobby is one tall storey with a wide roof and a glass west front.
+      dorm([847.3, 869.1], [680, 698.4], "z", { nave: undefined, eave: 4.3, slope: 0.36, look: "plain", joins: [0, 0.01] }),
+      dorm([853, 872.65], [698.35, 738.4], "z"),
+      dorm([814.8, 844.9], [695.2, 715.4], "x"),
+    ],
+  ],
+  [
+    andrewsId,
+    [
+      dorm([696.6, 735.6], [612.2, 632.4], "x"),
+      dorm([738.1, 757.7], [587.3, 613.9], "z"),
+      dorm([735.6, 751.4], [613.1, 635.8], "z", { nave: undefined, eave: 7, joins: [0, 0] }),
+      dorm([750, 795.1], [620.1, 640.2], "x"),
+    ],
+  ],
+  [
+    smithId,
+    [
+      dorm([709.9, 738.3], [698.3, 719.6], "x"),
+      dorm([737.35, 758.4], [721, 760.1], "z"),
+      dorm([743, 757], [701.8, 721], "z", { nave: undefined, joins: [0, 5] }),
+      dorm([761.2, 780.8], [672, 720.2], "z"),
+      dorm([761.5, 779.7], [720, 726.2], "z", { nave: undefined, eave: 5.2, joins: [5, 5] }),
+      dorm([765.75, 804.5], [726.1, 747.4], "x"),
+      dorm([804.5, 825.4], [729.9, 751.7], "x", { nave: undefined }),
+    ],
+  ],
+  [
+    arnettId,
+    [
+      dorm([846.1, 866.5], [578.3, 625.1], "z"),
+      dorm([822.2, 842.2], [551.1, 577.9], "z"),
+      dorm([825.5, 839.9], [577.9, 597.7], "z", { nave: undefined, look: "plain", joins: [6, 0] }),
+      dorm([787, 819.2], [580, 600.2], "x"),
+    ],
+  ],
+  [
+    kittredgeCentralId,
+    [
+      // North building: a low gabled front, the terrace gables and the long bar.
+      central([620.9, 634], [608.7, 617.4], "x", { eave: 7, slope: 0.42, look: "plain", joins: [0, 0.01] }),
+      central([628, 641], [617.4, 625.4], "x", { eave: centralEave, joins: [0, 5], slope: 0.55, look: "plain" }),
+      central([633.35, 641.2], [625.4, 633.1], "z", { eave: centralEave, joins: [5, 0], slope: 0.55, look: "plain" }),
+      central([634, 676], [608.9, 632.9], "x", { eave: 11.4, slope: 0.42, late: 7.2 }),
+      central([671.4, 688], [610.6, 635.7], "z"),
+      // South building behind the tower.
+      central([630.2, 648.7], [652.2, 680], "z", { eave: 11.8, joins: [0.01, 0] }),
+      central([637, 684], [647.5, 664.4], "x", { joins: [0, 0] }),
+      central([666.3, 683.8], [664.4, 692.3], "z", { joins: [8, 0] }),
+      central([625.2, 657.5], [680, 696.6], "x", { eave: 7.2 }),
+    ],
+  ],
+  [
+    kittredgeWestId,
+    [
+      westMass([548, 568.1], [611.5, 627.5], "x"),
+      westMass([552.1, 565.75], [627.5, 643.5], "z", { joins: [7, 7], nave: { half: 3.6, ends: [-1, -1], eave: 13.3, strip: true } }),
+      westMass([560, 569.85], [631, 640.7], "x", { joins: [0.01, 0] }),
+      westMass([544, 566.4], [643.5, 661.9], "z", { nave: { half: 4.4, off: 4.2, ends: [3, 2.2], eave: 15.7 } }),
+      westMass([556.8, 566.4], [661.9, 667.5], "z", { look: "glass", joins: [3, 6], nave: { half: 3, off: 0.2, ends: [-3, -6], eave: 13.1, strip: true } }),
+      westMass([525.1, 568.2], [667.4, 684], "x"),
+      westMass([566.4, 575.6], [643.6, 658.05], "x", { look: "glass", joins: [6, 6] }),
+      westMass([575.6, 601.3], [643.6, 658.05], "x", { joins: [0.01, 0.01] }),
+      westMass([601.3, 614.9], [641.6, 659], "x", { eave: 10.9 }),
+    ],
+  ],
+]);
+
+const inMass = (mass: Mass, x: number, z: number) =>
+  x > mass.x[0] && x < mass.x[1] && z > mass.z[0] && z < mass.z[1];
 
 function signedArea(ring: Ring) {
   let area = 0;
@@ -69,649 +190,176 @@ function signedArea(ring: Ring) {
   return area / 2;
 }
 
-function inside(ring: Ring, x: number, z: number) {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, zi] = ring[i];
-    const [xj, zj] = ring[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-9) + xi) hit = !hit;
-  }
-  return hit;
-}
-
-function unique(values: number[], eps = 0.18) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const out: number[] = [];
-  for (const value of sorted) if (!out.length || value - out[out.length - 1] > eps) out.push(value);
-  return out;
-}
-
-function footprint(ring: Ring) {
-  const shape = new Shape();
-  for (const [i, [x, z]] of ring.entries()) {
-    if (i) shape.lineTo(x, -z);
-    else shape.moveTo(x, -z);
-  }
-  return shape;
-}
-
-function meshFrom(positions: number[]) {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function extrudeWalls(ring: Ring, foundation: number, eave: number) {
-  const geometry = new ExtrudeGeometry(footprint(ring), {
-    bevelEnabled: false,
-    depth: Math.max(0.2, eave - foundation),
-  });
-  geometry.rotateX(-Math.PI / 2).translate(0, foundation, 0);
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  flat.computeVertexNormals();
-  projectFinish(flat, "sandstone");
-  return flat;
-}
-
-function rectRing(rect: Rect): Ring {
-  return [
-    [rect.x0, rect.z0],
-    [rect.x1, rect.z0],
-    [rect.x1, rect.z1],
-    [rect.x0, rect.z1],
-  ];
-}
-
-function hipPositions(rect: Rect, eave: number, rise: number, overhang: number) {
-  const x0 = rect.x0 - overhang;
-  const x1 = rect.x1 + overhang;
-  const z0 = rect.z0 - overhang;
-  const z1 = rect.z1 + overhang;
-  const w = x1 - x0;
-  const d = z1 - z0;
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  const dx = Math.max(0, (w - d) * 0.5);
-  const dz = Math.max(0, (d - w) * 0.5);
-  const y = eave + rise;
-  const corners: [number, number, number][] = [
-    [x0, eave, z0],
-    [x1, eave, z0],
-    [x1, eave, z1],
-    [x0, eave, z1],
-  ];
-  const ridge: [number, number, number][] = [
-    [cx - dx, y, cz - dz],
-    [cx + dx, y, cz - dz],
-    [cx + dx, y, cz + dz],
-    [cx - dx, y, cz + dz],
-  ];
-  const positions: number[] = [];
-  const face = (a: number[], b: number[], c: number[], last?: number[]) => {
-    positions.push(...a, ...b, ...c);
-    if (last) positions.push(...a, ...c, ...last);
-  };
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4;
-    face(corners[i], ridge[i], corners[j]);
-    if (ridge[i][0] !== ridge[j][0] || ridge[i][2] !== ridge[j][2]) face(ridge[i], ridge[j], corners[j]);
-  }
-  return positions;
-}
-
-function gablePositions(rect: Rect, eave: number, rise: number, overhang: number) {
-  const x0 = rect.x0 - overhang;
-  const x1 = rect.x1 + overhang;
-  const z0 = rect.z0 - overhang;
-  const z1 = rect.z1 + overhang;
-  const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
-  const y = eave + rise;
-  const positions: number[] = [];
-  const face = (a: number[], b: number[], c: number[], last?: number[]) => {
-    positions.push(...a, ...b, ...c);
-    if (last) positions.push(...a, ...c, ...last);
-  };
-  if (alongX) {
-    const cz = (z0 + z1) / 2;
-    face([x0, eave, z0], [x1, eave, z0], [x1, y, cz], [x0, y, cz]);
-    face([x1, eave, z1], [x0, eave, z1], [x0, y, cz], [x1, y, cz]);
-  } else {
-    const cx = (x0 + x1) / 2;
-    face([x0, eave, z1], [x0, eave, z0], [cx, y, z0], [cx, y, z1]);
-    face([x1, eave, z0], [x1, eave, z1], [cx, y, z1], [cx, y, z0]);
-  }
-  return positions;
-}
-
-function gableEnds(rect: Rect, eave: number, rise: number, overhang: number) {
-  const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
-  const y = eave + rise;
-  const x0 = rect.x0 - overhang;
-  const x1 = rect.x1 + overhang;
-  const z0 = rect.z0 - overhang;
-  const z1 = rect.z1 + overhang;
-  const positions: number[] = [];
-  if (alongX) {
-    const cz = (z0 + z1) / 2;
-    positions.push(x0, eave, z0, x0, eave, z1, x0, y, cz);
-    positions.push(x1, eave, z1, x1, eave, z0, x1, y, cz);
-  } else {
-    const cx = (x0 + x1) / 2;
-    positions.push(x0, eave, z0, x1, eave, z0, cx, y, z0);
-    positions.push(x1, eave, z1, x0, eave, z1, cx, y, z1);
-  }
-  return positions;
-}
-
-function roofFor(rect: Rect, eave: number, rise: number, overhang: number) {
-  const w = rect.x1 - rect.x0;
-  const d = rect.z1 - rect.z0;
-  const long = Math.max(w, d) / Math.max(0.1, Math.min(w, d)) > 1.42;
-  return long ? gablePositions(rect, eave, rise, overhang) : hipPositions(rect, eave, rise, overhang);
-}
-
-function wings(ring: Ring) {
-  const xs = unique(ring.map((p) => p[0]));
-  const zs = unique(ring.map((p) => p[1]));
-  const nx = xs.length - 1;
-  const nz = zs.length - 1;
-  const cell = Array.from({ length: nz }, (_, j) =>
-    Array.from({ length: nx }, (_, i) => inside(ring, (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2)),
-  );
-  const used = Array.from({ length: nz }, () => Array(nx).fill(false));
-  const rects: Rect[] = [];
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      if (!cell[j][i] || used[j][i]) continue;
-      let i2 = i;
-      while (i2 + 1 < nx && cell[j][i2 + 1] && !used[j][i2 + 1]) i2++;
-      let j2 = j;
-      grow: while (j2 + 1 < nz) {
-        for (let k = i; k <= i2; k++) if (!cell[j2 + 1][k] || used[j2 + 1][k]) break grow;
-        j2++;
-      }
-      for (let jj = j; jj <= j2; jj++) for (let ii = i; ii <= i2; ii++) used[jj][ii] = true;
-      const w = xs[i2 + 1] - xs[i];
-      const d = zs[j2 + 1] - zs[j];
-      if (w > 2.2 && d > 2.2) rects.push({ x0: xs[i], z0: zs[j], x1: xs[i2 + 1], z1: zs[j2 + 1] });
-    }
-  return rects;
-}
-
-function mergeRects(rects: Rect[]) {
-  const merged = rects.map((rect) => ({ ...rect }));
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (let i = 0; i < merged.length; i++) {
-      for (let j = i + 1; j < merged.length; j++) {
-        const a = merged[i];
-        const b = merged[j];
-        const sameX = Math.abs(a.x0 - b.x0) < 0.35 && Math.abs(a.x1 - b.x1) < 0.35;
-        const sameZ = Math.abs(a.z0 - b.z0) < 0.35 && Math.abs(a.z1 - b.z1) < 0.35;
-        const touchZ = a.z1 + 0.35 >= b.z0 && b.z1 + 0.35 >= a.z0;
-        const touchX = a.x1 + 0.35 >= b.x0 && b.x1 + 0.35 >= a.x0;
-        if (sameX && touchZ) {
-          merged[i] = {
-            x0: Math.min(a.x0, b.x0),
-            z0: Math.min(a.z0, b.z0),
-            x1: Math.max(a.x1, b.x1),
-            z1: Math.max(a.z1, b.z1),
-          };
-          merged.splice(j, 1);
-          changed = true;
-          break;
-        }
-        if (sameZ && touchX) {
-          merged[i] = {
-            x0: Math.min(a.x0, b.x0),
-            z0: Math.min(a.z0, b.z0),
-            x1: Math.max(a.x1, b.x1),
-            z1: Math.max(a.z1, b.z1),
-          };
-          merged.splice(j, 1);
-          changed = true;
-          break;
-        }
-      }
-      if (changed) break;
-    }
-  }
-  return merged;
-}
-
-function storiesOf(id: number, levels: number, area: number) {
-  if (id === kittredgeWestId) return 3;
-  if (id === kittredgeCentralId) return 4;
-  if (id === arnettId && area < 700) return 2;
-  if (id === smithId || id === andrewsId || id === buckinghamId || id === arnettId) return 3;
-  return Math.max(2, Math.min(levels, 4));
-}
-
-function outward(area: number, dx: number, dz: number, length: number) {
-  const out = area < 0 ? -1 : 1;
-  return { ox: (out * dz) / length, oz: (-out * dx) / length };
-}
-
-function inRect(rect: Rect, x: number, z: number, pad = 0.55) {
-  return x >= rect.x0 - pad && x <= rect.x1 + pad && z >= rect.z0 - pad && z <= rect.z1 + pad;
-}
-
-function westLinkEdge(x: number, z: number) {
-  return westLinks.some((rect) => inRect(rect, x, z));
-}
-
-function overlapRect(a: Rect, b: Rect): Rect | null {
-  const x0 = Math.max(a.x0, b.x0);
-  const z0 = Math.max(a.z0, b.z0);
-  const x1 = Math.min(a.x1, b.x1);
-  const z1 = Math.min(a.z1, b.z1);
-  if (x1 - x0 < 2.4 || z1 - z0 < 2.4) return null;
-  return { x0, z0, x1, z1 };
-}
-
-function subtractRect(rect: Rect, cut: Rect): Rect[] {
-  const rest: Rect[] = [];
-  if (cut.z0 - rect.z0 > 2.2) rest.push({ x0: rect.x0, z0: rect.z0, x1: rect.x1, z1: cut.z0 });
-  if (rect.z1 - cut.z1 > 2.2) rest.push({ x0: rect.x0, z0: cut.z1, x1: rect.x1, z1: rect.z1 });
-  if (cut.x0 - rect.x0 > 2.2) rest.push({ x0: rect.x0, z0: cut.z0, x1: cut.x0, z1: cut.z1 });
-  if (rect.x1 - cut.x1 > 2.2) rest.push({ x0: cut.x1, z0: cut.z0, x1: rect.x1, z1: cut.z1 });
-  return rest;
-}
-
-function westMasses(rects: Rect[]) {
-  const stone: Rect[] = [];
-  for (const rect of rects) {
-    let pieces = [rect];
-    for (const link of westLinks) {
-      const next: Rect[] = [];
-      for (const piece of pieces) {
-        const hit = overlapRect(piece, link);
-        if (!hit) {
-          next.push(piece);
-          continue;
-        }
-        next.push(...subtractRect(piece, hit));
-      }
-      pieces = next;
-    }
-    stone.push(...pieces);
-  }
-  return {
-    stone: mergeRects(stone.filter((rect) => rect.x1 - rect.x0 > 2.2 && rect.z1 - rect.z0 > 2.2)),
-    links: westLinks,
-  };
-}
-
-function clipEdgeToRect(x0: number, z0: number, x1: number, z1: number, rect: Rect) {
-  const dx = x1 - x0;
-  const dz = z1 - z0;
-  let t0 = 0;
-  let t1 = 1;
-  const clip = (p: number, q: number) => {
-    if (Math.abs(p) < 1e-9) return q >= 0;
-    const t = q / p;
-    if (p < 0) {
-      if (t > t1) return false;
-      if (t > t0) t0 = t;
-    } else {
-      if (t < t0) return false;
-      if (t < t1) t1 = t;
-    }
-    return true;
-  };
-  if (
-    clip(-dx, x0 - rect.x0) &&
-    clip(dx, rect.x1 - x0) &&
-    clip(-dz, z0 - rect.z0) &&
-    clip(dz, rect.z1 - z0) &&
-    t1 - t0 > 0.08
-  ) {
-    return { x0: x0 + dx * t0, z0: z0 + dz * t0, x1: x0 + dx * t1, z1: z0 + dz * t1 };
-  }
-  return null;
-}
-
-function boxAt(w: number, h: number, d: number, x: number, y: number, z: number, yaw = 0) {
-  const mesh = new Mesh(new BoxGeometry(w, h, d));
-  mesh.position.set(x, y, z);
-  mesh.rotation.y = yaw;
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
-function addRoof(
-  roofGeoms: BufferGeometry[],
-  gableGeoms: BufferGeometry[],
-  rect: Rect,
-  eave: number,
-  rise: number,
-  overhang: number,
-) {
-  const w = rect.x1 - rect.x0;
-  const d = rect.z1 - rect.z0;
-  if (w < 2.4 || d < 2.4) return;
-  const long = Math.max(w, d) / Math.max(0.1, Math.min(w, d)) > 1.42;
-  roofGeoms.push(meshFrom(roofFor(rect, eave, rise, overhang)));
-  if (long) gableGeoms.push(meshFrom(gableEnds(rect, eave, rise, overhang)));
-}
-
-function longestRect(rects: Rect[]) {
-  return rects.reduce((best, rect) => {
-    const span = Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0);
-    const bestSpan = best ? Math.max(best.x1 - best.x0, best.z1 - best.z0) : 0;
-    return span > bestSpan ? rect : best;
-  }, null as Rect | null);
-}
-
-function mergeSafe(geoms: BufferGeometry[]) {
-  if (!geoms.length) return null;
-  return mergeGeometries(geoms, false);
-}
-
 export function createKittredge(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "kittredge-complex";
-  const find = (name: string) => {
+  const shared = (name: string) => {
     const source = buildings.getObjectByName(name);
     if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return source as Mesh<BufferGeometry, MeshStandardMaterial>;
+    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
   };
-  const stone = find("sandstone-walls").material;
-  const tile = find("terracotta-roofs").material.clone();
+  const stone = shared("sandstone-walls");
+  const tile = shared("terracotta-roofs").clone();
   tile.side = DoubleSide;
-  const limestone = find("limestone-trim").material;
-  const sash = find("window-bays");
-  const doorMat = find("doors").material;
-  const glassMat = sash.material.clone();
-  glassMat.side = DoubleSide;
-  glassMat.transparent = true;
-  glassMat.opacity = 0.48;
-  glassMat.depthWrite = false;
-  glassMat.metalness = 0.22;
-  glassMat.roughness = 0.1;
-  const railMat = doorMat.clone();
-  railMat.color.setHex(0x1c1f22);
-  railMat.roughness = 0.42;
-  railMat.metalness = 0.28;
-  const fasciaMat = limestone.clone();
-  fasciaMat.color.setHex(0xf2eee6);
-  const soffitMat = limestone.clone();
-  soffitMat.color.setHex(0xcfc6b6);
-  const panelMat = limestone.clone();
-  panelMat.color.setHex(0xd8d3c8);
-  panelMat.metalness = 0.28;
-  panelMat.roughness = 0.34;
-  const creamMat = limestone.clone();
-  creamMat.color.setHex(0xe8e0d0);
-  const frameMat = railMat.clone();
-  frameMat.color.setHex(0x2a2d30);
+  tile.color.setHex(0xeaa492);
+  const limestone = shared("limestone-trim").clone();
+  limestone.color.multiply(new Color(0.94, 0.95, 0.98));
+  const doorMat = shared("doors");
+  const finish = (color: number, roughness: number, metalness = 0) =>
+    new MeshStandardMaterial({ color, roughness, metalness });
+  const glass = finish(0x5b7484, 0.16, 0.3);
+  const panel = finish(0x5d757c, 0.3, 0.2);
+  const metal = finish(0x1b1d20, 0.55, 0.2);
+  const clay = finish(0xa94a36, 0.85);
+  const fascia = finish(0xe9e6de, 0.7);
+  const white = finish(0xe7e5df, 0.75);
+  const soffit = finish(0x8a5f43, 0.85);
+  soffit.side = DoubleSide;
+  const { add, box, bar, onWall, rail, flush } = masonryKit(group, { glass, metal, trim: limestone, name: "kittredge-parts" });
 
-  const wallGeoms: BufferGeometry[] = [];
-  const roofGeoms: BufferGeometry[] = [];
-  const gableGeoms: BufferGeometry[] = [];
-  const panes: Matrix4[] = [];
-  const paneTint: number[] = [];
-  const frames: Matrix4[] = [];
-  const doors: { x: number; y: number; z: number; yaw: number }[] = [];
-  const extras: Mesh[] = [];
-  const mullions: Matrix4[] = [];
-  const slats: Matrix4[] = [];
-
-  const pushPane = (yaw: number, w: number, h: number, x: number, y: number, z: number, tint: number) => {
-    panes.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(w, h, 1)).setPosition(x, y, z));
-    paneTint.push(tint);
-    frames.push(
-      new Matrix4()
-        .makeRotationY(yaw)
-        .scale(new Vector3(w + 0.18, h + 0.16, 0.1))
-        .setPosition(x, y, z),
-    );
-  };
-
-  const addCurtainFace = (
-    x0: number,
-    z0: number,
-    x1: number,
-    z1: number,
-    y0: number,
-    y1: number,
-    outwardX: number,
-    outwardZ: number,
-  ) => {
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const length = Math.hypot(dx, dz);
-    if (length < 1.2) return;
-    const yaw = Math.atan2(outwardX, outwardZ);
-    const mx = (x0 + x1) / 2 + outwardX * 0.06;
-    const mz = (z0 + z1) / 2 + outwardZ * 0.06;
-    const h = y1 - y0;
-    const glass = boxAt(length - 0.06, h, 0.07, mx, (y0 + y1) / 2, mz, yaw);
-    glass.material = glassMat;
-    glass.castShadow = false;
-    extras.push(glass);
-    const cols = Math.max(3, Math.round(length / 1.08));
-    const rows = Math.max(2, Math.round(h / 1.48));
-    for (let m = 0; m <= cols; m++) {
-      const t = m / cols;
-      const px = x0 + dx * t + outwardX * 0.09;
-      const pz = z0 + dz * t + outwardZ * 0.09;
-      mullions.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(0.065, h, 0.08)).setPosition(px, (y0 + y1) / 2, pz));
-    }
-    for (let r = 0; r <= rows; r++) {
-      const y = y0 + (h * r) / rows;
-      mullions.push(new Matrix4().makeRotationY(yaw).scale(new Vector3(length + 0.04, 0.065, 0.08)).setPosition(mx, y, mz));
-    }
-  };
-
-  const addGlassLink = (ring: Ring, rect: Rect, grade: number, groundFloor: number, eave: number) => {
-    const w = rect.x1 - rect.x0;
-    const d = rect.z1 - rect.z0;
-    const cx = (rect.x0 + rect.x1) / 2;
-    const cz = (rect.z0 + rect.z1) / 2;
-    extras.push(Object.assign(boxAt(w + 0.28, 0.18, d + 0.28, cx, groundFloor - 0.02, cz), { material: soffitMat }));
-    extras.push(Object.assign(boxAt(w + 0.34, 0.46, d + 0.34, cx, groundFloor + 0.22, cz), { material: panelMat }));
-    extras.push(Object.assign(boxAt(w + 0.22, 0.16, d + 0.22, cx, eave + 0.04, cz), { material: fasciaMat }));
-    extras.push(Object.assign(boxAt(w - 0.2, 0.1, d - 0.2, cx, grade + 0.05, cz), { material: soffitMat }));
-    const glassLow = groundFloor + 0.46;
-    const glassHigh = eave - 0.1;
-    const area = signedArea(ring);
-    for (let i = 0; i < ring.length; i++) {
-      const [x, z] = ring[i];
-      const [xx, zz] = ring[(i + 1) % ring.length];
-      const clipped = clipEdgeToRect(x, z, xx, zz, rect);
-      if (!clipped) continue;
-      const length = Math.hypot(clipped.x1 - clipped.x0, clipped.z1 - clipped.z0);
-      if (length < 2.2) continue;
-      const { ox, oz } = outward(area, xx - x, zz - z, Math.hypot(xx - x, zz - z) || 1);
-      addCurtainFace(clipped.x0, clipped.z0, clipped.x1, clipped.z1, glassLow, glassHigh, ox, oz);
-    }
-    const pierH = Math.max(2.35, groundFloor - grade);
-    const inset = 0.42;
-    const corners: [number, number][] = [
-      [rect.x0 + inset, rect.z0 + inset],
-      [rect.x1 - inset, rect.z0 + inset],
-      [rect.x1 - inset, rect.z1 - inset],
-      [rect.x0 + inset, rect.z1 - inset],
-    ];
-    for (const [px, pz] of corners) {
-      extras.push(Object.assign(boxAt(0.58, pierH, 0.58, px, grade + pierH / 2, pz), { material: stone }));
-    }
-    if (Math.max(w, d) > 9) {
-      extras.push(Object.assign(boxAt(0.52, pierH, 0.52, cx, grade + pierH / 2, cz), { material: stone }));
-    }
-    extras.push(Object.assign(boxAt(Math.min(2.4, Math.max(w, d) * 0.28), 2.32, 0.1, cx, grade + 1.2, cz), { material: glassMat }));
-  };
-
-  const addSlatBridge = (rect: Rect, deck: number) => {
-    const w = rect.x1 - rect.x0;
-    const d = rect.z1 - rect.z0;
-    const cx = (rect.x0 + rect.x1) / 2;
-    const cz = (rect.z0 + rect.z1) / 2;
-    const bridgeH = 2.78;
-    extras.push(Object.assign(boxAt(w + 0.18, 0.22, d + 0.18, cx, deck, cz), { material: limestone }));
-    extras.push(Object.assign(boxAt(w - 0.08, 1.62, d - 0.08, cx, deck + 1.68, cz), { material: glassMat }));
-    extras.push(Object.assign(boxAt(w + 0.12, 0.16, d + 0.12, cx, deck + bridgeH, cz), { material: creamMat }));
-    extras.push(Object.assign(boxAt(w + 0.08, 0.38, d + 0.08, cx, deck + 0.36, cz), { material: creamMat }));
-    extras.push(Object.assign(boxAt(w + 0.16, 0.12, d + 0.16, cx, deck + bridgeH + 0.12, cz), { material: tile }));
-    const slatCount = Math.max(6, Math.round(Math.max(w, d) / 0.38));
-    const alongX = w >= d;
-    for (let i = 0; i < slatCount; i++) {
-      const t = (i + 0.5) / slatCount;
-      if (alongX) {
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x0 + t * w, deck + 1.52, rect.z0 + 0.08));
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x0 + t * w, deck + 1.52, rect.z1 - 0.08));
-      } else {
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x0 + 0.08, deck + 1.52, rect.z0 + t * d));
-        slats.push(new Matrix4().makeScale(0.07, 2.2, 0.07).setPosition(rect.x1 - 0.08, deck + 1.52, rect.z0 + t * d));
+  /** Tile gable with a pale fascia and a boarded soffit under the overhang. */
+  function gable(
+    [x0, x1]: [number, number],
+    [z0, z1]: [number, number],
+    axis: "x" | "z",
+    eave: number,
+    slope: number,
+    joins: [number, number],
+    over = 0.8,
+    covered: (a: P3) => boolean = () => false,
+    late = 0,
+  ) {
+    const alongX = axis === "x";
+    const [a0, a1, b0, b1] = alongX ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
+    const mid = (b0 + b1) / 2;
+    const first = a0 - (joins[0] || over);
+    const end = a1 + (joins[1] || over);
+    const low = eave - slope * over;
+    const ridge = eave + slope * (mid - b0);
+    const at = (a: number, y: number, b: number): P3 => (alongX ? [a, y, b] : [b, y, a]);
+    for (const [edge, wall, start] of [
+      [b0 - over, b0, first],
+      [b1 + over, b1, late ? a0 + late : first],
+    ]) {
+      const lift = 0.16;
+      add(
+        surface([[at(start, low + lift, edge), at(end, low + lift, edge), at(end, ridge + lift, mid), at(start, ridge + lift, mid)]], "tile"),
+        tile,
+        "kittredge-roofs",
+      );
+      if (start !== first) {
+        const [y, b] = [eave + 0.6 * slope + lift, wall - 0.6];
+        add(surface([[at(a0, y, b), at(start, y, b), at(start, ridge + lift, mid), at(a0, ridge + lift, mid)]], "tile"), tile, "kittredge-roofs");
+      }
+      const under = eave - 0.02;
+      add(
+        surface([[at(start, low - 0.02, edge), at(end, low - 0.02, edge), at(end, under, wall), at(start, under, wall)]], "sandstone"),
+        soffit,
+        "kittredge-soffits",
+      );
+      // The gutter stops where another roof takes over.
+      const pieces = Math.ceil((end - start) / 0.4);
+      let from = -1;
+      for (let i = 0; i <= pieces; i++) {
+        const open = i < pieces && !covered(at(start + ((i + 0.5) * (end - start)) / pieces, low, edge));
+        if (open && from < 0) from = i;
+        if (open || from < 0) continue;
+        bar(
+          fascia,
+          at(start + (from * (end - start)) / pieces, low + 0.06, edge),
+          at(start + (i * (end - start)) / pieces, low + 0.06, edge),
+          0.07,
+          0.24,
+        );
+        // Red ends of the tiles over the pale board.
+        bar(
+          clay,
+          at(start + (from * (end - start)) / pieces, low + 0.25, edge),
+          at(start + (i * (end - start)) / pieces, low + 0.25, edge),
+          0.18,
+          0.15,
+        );
+        from = -1;
+      }
+      for (const [a, open, wallAt] of [
+        [start, !joins[0] && start === first, a0],
+        [end, !joins[1], a1],
+      ] as [number, boolean, number][]) {
+        if (!open) continue;
+        bar(fascia, at(a, low + 0.06, edge), at(a, ridge + 0.06, mid), 0.07, 0.24);
+        bar(clay, at(a, low + 0.25, edge), at(a, ridge + 0.25, mid), 0.2, 0.15);
+        add(
+          surface([[at(a, low - 0.03, edge), at(a, ridge - 0.03, mid), at(wallAt, ridge - 0.03, mid), at(wallAt, low - 0.03, edge)]], "sandstone"),
+          soffit,
+          "kittredge-soffits",
+        );
       }
     }
-    const pierH = Math.max(2.4, deck - ground(cx, cz) + 0.1);
-    extras.push(Object.assign(boxAt(0.38, pierH, 0.38, rect.x0 + 0.28, deck - pierH / 2, rect.z0 + 0.28), { material: stone }));
-    extras.push(Object.assign(boxAt(0.38, pierH, 0.38, rect.x1 - 0.28, deck - pierH / 2, rect.z1 - 0.28), { material: stone }));
-  };
+  }
 
-  const addClerestory = (rect: Rect, eave: number) => {
-    const alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
-    const cx = (rect.x0 + rect.x1) / 2;
-    const cz = (rect.z0 + rect.z1) / 2;
-    const span = alongX ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
-    const inset = 1.15;
-    if (span < 12) return;
-    if (alongX) {
-      extras.push(Object.assign(boxAt(span - inset * 2, 0.92, 2.2, cx, eave + 0.62, cz), { material: glassMat }));
-      extras.push(Object.assign(boxAt(span - inset * 2 + 0.3, 0.12, 2.5, cx, eave + 1.12, cz), { material: tile }));
-    } else {
-      extras.push(Object.assign(boxAt(2.2, 0.92, span - inset * 2, cx, eave + 0.62, cz), { material: glassMat }));
-      extras.push(Object.assign(boxAt(2.5, 0.12, span - inset * 2 + 0.3, cx, eave + 1.12, cz), { material: tile }));
+  /** Stone body with gable ends. */
+  function body([x0, x1]: [number, number], [z0, z1]: [number, number], axis: "x" | "z", foot: number, eave: number, slope: number) {
+    const [b0, b1] = axis === "x" ? [z0, z1] : [x0, x1];
+    const outline: P2[] = [
+      [b0, foot],
+      [b1, foot],
+      [b1, eave],
+      [(b0 + b1) / 2, eave + (slope * (b1 - b0)) / 2],
+      [b0, eave],
+    ];
+    add(axis === "x" ? lengthSection(outline, x0, x1) : crossSection(outline, z0, z1), stone, "kittredge-walls");
+  }
+
+  /** Dark framed window with one transom and one mullion. */
+  function sash(wall: Wall, at: number, y0: number, y1: number, width: number, sill = true) {
+    const [a0, a1] = [at - width / 2, at + width / 2];
+    wall(metal, a0 - 0.07, a1 + 0.07, y0 - 0.07, y1 + 0.07, 0, 0.04);
+    wall(glass, a0, a1, y0, y1, 0.02, 0.06);
+    wall(metal, at - 0.04, at + 0.04, y0, y1, 0.03, 0.09);
+    if (y1 - y0 > 1.2) wall(metal, a0, a1, y1 - (y1 - y0) * 0.36, y1 - (y1 - y0) * 0.36 + 0.05, 0.03, 0.09);
+    if (sill) wall(limestone, a0 - 0.12, a1 + 0.12, y0 - 0.19, y0 - 0.07, 0, 0.12);
+  }
+
+  /** Two glass floors with the wide and narrow panes of the West links. */
+  function curtain(wall: Wall, a0: number, a1: number, y0: number, y1: number) {
+    const middle = (y0 + y1) / 2;
+    wall(glass, a0, a1, y0, y1, 0, 0.05);
+    wall(panel, a0, a1, middle - 0.95, middle + 0.9, 0.02, 0.07);
+    const pairs = Math.max(1, Math.round((a1 - a0) / 1.95));
+    const step = (a1 - a0) / pairs;
+    for (let i = 0; i <= pairs; i++)
+      for (const a of i < pairs ? [a0 + i * step, a0 + (i + 0.34) * step] : [a1]) wall(metal, a - 0.035, a + 0.035, y0, y1, 0.02, 0.13);
+    for (const y of [y0 + 0.05, y0 + 0.62, middle - 0.95, middle + 0.9, middle + 1.5, y1 - 0.05])
+      wall(metal, a0, a1, y - 0.03, y + 0.03, 0.02, 0.12);
+    wall(metal, a0, a1, middle - 0.1, middle + 0.1, 0.02, 0.15);
+  }
+
+  /** White bridge between two halls: deep fins over glass under a tile roof. */
+  function slatBridge(x: [number, number], z: [number, number], axis: "x" | "z", level: number) {
+    const deck = level + 2.75;
+    const eave = level + 6;
+    box(white, x[0], x[1], deck, deck + 0.95, z[0], z[1]);
+    const [ix, iz] = axis === "x" ? [0, 0.3] : [0.3, 0];
+    box(glass, x[0] + ix, x[1] - ix, deck + 0.95, eave, z[0] + iz, z[1] - iz);
+    gable(x, z, axis, eave, 0.42, [0.01, 0.01], 0.7);
+    const [run, across] = axis === "x" ? [x, z] : [z, x];
+    const n = Math.max(3, Math.round((run[1] - run[0]) / 0.62));
+    for (const side of (axis === "x" ? ["N", "S"] : ["W", "E"]) as Side[]) {
+      const wall = onWall(side, side === "N" || side === "W" ? across[0] : across[1]);
+      for (let i = 0; i <= n; i++) {
+        const at = run[0] + 0.06 + ((run[1] - run[0] - 0.12) * i) / n;
+        wall(white, at - 0.05, at + 0.05, deck + 0.95, eave, -0.3, 0);
+      }
     }
-  };
+  }
 
-  const addEaveFascia = (ring: Ring, area: number, eave: number) => {
-    for (let i = 0; i < ring.length; i++) {
-      const [x, z] = ring[i];
-      const [xx, zz] = ring[(i + 1) % ring.length];
-      const dx = xx - x;
-      const dz = zz - z;
-      const length = Math.hypot(dx, dz);
-      if (length < 2.2) continue;
-      const { ox, oz } = outward(area, dx, dz, length);
-      const fascia = boxAt(length + 0.1, 0.16, 0.24, (x + xx) / 2 + ox * 0.2, eave + 0.03, (z + zz) / 2 + oz * 0.2, Math.atan2(ox, oz));
-      fascia.material = fasciaMat;
-      extras.push(fascia);
-    }
-  };
-
+  const doors: { x: number; y: number; z: number; yaw: number }[] = [];
   for (const site of halls) {
     const ring = site.ring as Ring;
-    const grades = ring.map(([x, z]) => ground(x, z));
-    const grade = grades.reduce((sum, y) => sum + y, 0) / grades.length;
-    const foundation = Math.min(...grades) - 1.5;
     const area = signedArea(ring);
-    const areaAbs = Math.abs(area);
-    const stories = storiesOf(site.id, site.levels, areaAbs);
-    const story = site.id === kittredgeWestId ? 3.22 : site.id === kittredgeCentralId ? 3.38 : 3.18;
-    const eave = grade + stories * story + 0.42;
-    const rise = Math.min(2.75, 1.52 + stories * 0.22);
-    const arnettBridge = site.id === arnettId && areaAbs < 90;
-    const west = site.id === kittredgeWestId;
-    const central = site.id === kittredgeCentralId;
-    const smith = site.id === smithId;
-    const hall = site.id === andrewsId || site.id === buckinghamId || smith || site.id === arnettId;
-    const groundFloor = grade + (west ? 3.18 : story);
-
-    if (arnettBridge) {
-      const xs = ring.map((p) => p[0]);
-      const zs = ring.map((p) => p[1]);
-      const rect = { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
-      addSlatBridge(rect, grade + 3.48);
-      continue;
-    }
-
-    const rects = mergeRects(wings(ring));
-    if (west) {
-      wallGeoms.push(extrudeWalls(ring, foundation, grade + 0.18));
-      const masses = westMasses(wings(ring));
-      for (const rect of masses.stone) {
-        wallGeoms.push(extrudeWalls(rectRing(rect), grade + 0.12, eave));
-        addRoof(roofGeoms, gableGeoms, rect, eave, rise, 0.54);
-      }
-      for (const rect of masses.links) {
-        addGlassLink(ring, rect, grade, groundFloor, eave);
-        addRoof(roofGeoms, gableGeoms, rect, eave, Math.min(rise, 1.22), 0.38);
-      }
-      addEaveFascia(ring, area, eave);
-    } else if (smith) {
-      const connectors: Rect[] = [];
-      const masses: Rect[] = [];
-      for (const rect of wings(ring)) {
-        const w = rect.x1 - rect.x0;
-        const d = rect.z1 - rect.z0;
-        if (Math.min(w, d) < 5.2 && Math.max(w, d) < 10) connectors.push(rect);
-        else masses.push(rect);
-      }
-      wallGeoms.push(extrudeWalls(ring, foundation, grade + 0.16));
-      for (const rect of mergeRects(masses)) {
-        wallGeoms.push(extrudeWalls(rectRing(rect), grade + 0.1, eave));
-        addRoof(roofGeoms, gableGeoms, rect, eave, rise, 0.58);
-      }
-      for (const rect of connectors) addSlatBridge(rect, grade + 3.52);
-      addEaveFascia(ring, area, eave);
-    } else {
-      wallGeoms.push(extrudeWalls(ring, foundation, eave));
-      for (const rect of rects) addRoof(roofGeoms, gableGeoms, rect, eave, rise, 0.58);
-      if (central || hall) addEaveFascia(ring, area, eave);
-    }
-
-    for (let i = 0; i < ring.length; i++) {
-      const [x, z] = ring[i];
-      const [xx, zz] = ring[(i + 1) % ring.length];
-      const dx = xx - x;
-      const dz = zz - z;
-      const length = Math.hypot(dx, dz);
-      if (length < 2.4) continue;
-      const ux = dx / length;
-      const uz = dz / length;
-      const { ox, oz } = outward(area, dx, dz, length);
-      const yaw = Math.atan2(ox, oz);
-      const mx = (x + xx) / 2;
-      const mz = (z + zz) / 2;
-      const glassLink = west && westLinkEdge(mx, mz) && length > 3.4;
-      const smithNeck = smith && length < 8.4 && (Math.abs(mx - 740.6) < 3.2 || Math.abs(mx - 759.1) < 3.2);
-
-      if (glassLink || smithNeck) continue;
-
-      const bays = Math.max(1, Math.round((length - 1.1) / (central ? 2.65 : west ? 3.05 : 3.15)));
-      for (let bay = 0; bay < bays; bay++) {
-        const u = ((bay + 0.5) / bays) * length;
-        const px = x + ux * u + ox * 0.12;
-        const pz = z + uz * u + oz * 0.12;
-        const local = ground(px, pz);
-        const door = site.entrances.some((entrance) => Math.hypot(entrance.x - px, entrance.z - pz) < 2.05);
-        for (let floor = 0; floor < stories; floor++) {
-          const sill = 0.92 + floor * story;
-          if (sill < local - grade + 0.35) continue;
-          if (door && floor === 0) continue;
-          const y = grade + sill + 0.92;
-          const stacked = central && floor > 0;
-          const wide = west && length > 9 && floor === stories - 1;
-          const w = wide ? 1.72 : central ? 1.22 : 1.08;
-          const h = wide ? 2.12 : stacked ? 1.78 : central ? 1.92 : 1.72;
-          pushPane(yaw, w, h, px, y, pz, 0xc5d7e6);
-          if (central) {
-            extras.push(
-              Object.assign(boxAt(w + 0.1, 0.42, 0.08, px + ox * 0.04, y + h / 2 + 0.32, pz + oz * 0.04, yaw), {
-                material: creamMat,
-              }),
-            );
-          }
-        }
-      }
-    }
-
     for (const entrance of site.entrances) {
+      // Neighbouring parts of a hall list the doors between them twice.
+      if (doors.some((door) => door.x === entrance.x && door.z === entrance.z)) continue;
       let bestD = Infinity;
       let yaw = 0;
       for (let i = 0; i < ring.length; i++) {
@@ -724,145 +372,362 @@ export function createKittredge(ground: Elevation, buildings: Group) {
         const d = Math.hypot(entrance.x - (x + dx * t), entrance.z - (z + dz * t));
         if (d < bestD) {
           bestD = d;
-          const { ox, oz } = outward(area, dx, dz, length);
-          yaw = Math.atan2(ox, oz);
+          const out = area < 0 ? -1 : 1;
+          yaw = Math.atan2((out * dz) / length, (-out * dx) / length);
         }
       }
       doors.push({ x: entrance.x, y: ground(entrance.x, entrance.z), z: entrance.z, yaw });
     }
+  }
 
-    if (site.id === arnettId && areaAbs > 400) {
-      if (areaAbs > 700 && areaAbs < 900) {
-        extras.push(Object.assign(boxAt(7.6, 5.4, 0.16, 832.2, grade + 2.85, 597.62), { material: glassMat }));
-        extras.push(Object.assign(boxAt(8.1, 0.18, 1.7, 832.2, grade + 5.62, 597.05), { material: creamMat }));
-        extras.push(Object.assign(boxAt(7.8, 0.12, 0.12, 832.2, grade + 2.55, 597.72), { material: railMat }));
-        for (let s = 0; s < 8; s++) {
-          extras.push(Object.assign(boxAt(4.8, 0.18, 0.42, 832.2, grade + 0.12 + s * 0.18, 599.4 - s * 0.28), { material: stone }));
+  for (const [id, masses] of massing) {
+    const levels = masses.map((mass) => {
+      if (mass.level !== undefined) return mass.level;
+      const [xs, zs] = [mass.x, mass.z].map(([a, b]) => [a, (a + b) / 2, b]);
+      const around = xs.flatMap((x) => zs.map((z) => ground(x, z)));
+      return around.reduce((sum, y) => sum + y, 0) / around.length;
+    });
+    masses.forEach((mass, index) => {
+      const level = levels[index];
+      const slope = mass.slope ?? 0.48;
+      const joins = mass.joins ?? [0, 0];
+      const eave = level + mass.eave;
+      const [x0, x1] = mass.x;
+      const [z0, z1] = mass.z;
+      const foot = Math.min(...[x0, x1].flatMap((x) => [z0, z1].map((z) => ground(x, z))), level) - 1.5;
+      const isGlass = mass.look === "glass";
+      body(mass.x, mass.z, mass.axis, isGlass ? level + link.soffit : foot, eave, slope);
+      const over = 0.8;
+      gable(mass.x, mass.z, mass.axis, eave, slope, joins, over, ([x, y, z]) =>
+        masses.some(
+          (other, k) =>
+            k !== index &&
+            levels[k] + other.eave > y &&
+            x > other.x[0] - over + 0.01 && x < other.x[1] + over - 0.01 &&
+            z > other.z[0] - over + 0.01 && z < other.z[1] + over - 0.01 &&
+            // Two eaves in one line keep their gutters.
+            !(other.axis === mass.axis && Math.abs(levels[k] + other.eave - eave) < 0.05 &&
+              (mass.axis === "x" ? Math.abs(other.z[0] - mass.z[0]) + Math.abs(other.z[1] - mass.z[1]) : Math.abs(other.x[0] - mass.x[0]) + Math.abs(other.x[1] - mass.x[1])) < 0.1),
+        ),
+        mass.late,
+      );
+
+      const nave = mass.nave;
+      if (nave) {
+        const alongX = mass.axis === "x";
+        const [b0, b1] = alongX ? mass.z : mass.x;
+        const [a0, a1] = alongX ? mass.x : mass.z;
+        const mid = (b0 + b1) / 2 + (nave.off ?? 0);
+        const run: [number, number] = [a0 + nave.ends[0], a1 - nave.ends[1]];
+        const across: [number, number] = [mid - nave.half, mid + nave.half];
+        const top = level + nave.eave;
+        body(alongX ? run : across, alongX ? across : run, mass.axis, eave, top, slope);
+        gable(alongX ? run : across, alongX ? across : run, mass.axis, top, slope, [0, 0], 0.7);
+        if (nave.strip)
+          for (const side of (alongX ? ["N", "S"] : ["W", "E"]) as Side[]) {
+            const plane = side === "N" || side === "W" ? across[0] : across[1];
+            const wall = onWall(side, plane);
+            const drop = side === "N" || side === "W" ? plane - b0 : b1 - plane;
+            const low = eave + slope * drop + 0.5;
+            const length = run[1] - run[0];
+            const [s0, s1] = [run[0] + length * 0.14, run[1] - length * 0.14];
+            wall(metal, s0, s1, low - 0.25, top - 0.42, 0, 0.05);
+            const n = Math.max(2, Math.round((s1 - s0) / 1.15));
+            for (let i = 0; i < n; i++) {
+              const a = s0 + ((s1 - s0) * i) / n;
+              wall(glass, a + 0.06, a + (s1 - s0) / n - 0.06, low, top - 0.5, 0.03, 0.08);
+            }
+          }
+      }
+
+      // Windows go only on the parts of each wall that no other mass covers.
+      for (const side of ["N", "S", "W", "E"] as Side[]) {
+        const alongX = side === "N" || side === "S";
+        const plane = side === "N" ? z0 : side === "S" ? z1 : side === "W" ? x0 : x1;
+        const out = side === "N" || side === "W" ? -0.5 : 0.5;
+        const [from, to] = alongX ? mass.x : mass.z;
+        const open: [number, number][] = [];
+        const steps = Math.ceil((to - from) / 0.25);
+        for (let i = 0; i < steps; i++) {
+          const a = from + ((i + 0.5) * (to - from)) / steps;
+          const hidden = masses.some((other, k) => {
+            if (k === index) return false;
+            const covers = alongX ? inMass(other, a, plane + out) : inMass(other, plane + out, a);
+            return covers && levels[k] + other.eave > eave - 1;
+          });
+          const last = open[open.length - 1];
+          const [s0, s1] = [from + (i * (to - from)) / steps, from + ((i + 1) * (to - from)) / steps];
+          if (hidden) continue;
+          if (last && s0 - last[1] < 0.01) last[1] = s1;
+          else open.push([s0, s1]);
+        }
+        const wall = onWall(side, plane);
+        for (const [a0, a1] of open) {
+          const length = a1 - a0;
+          const point = (a: number): [number, number] => (alongX ? [a, plane + out] : [plane + out, a]);
+          const clear = (a: number, sill: number) =>
+            sill > ground(...point(a)) + 0.35 &&
+            !masses.some((other, k) => k !== index && inMass(other, ...point(a)) && levels[k] + other.eave + 0.9 > sill);
+          const atDoor = (a: number) => {
+            const [px, pz] = point(a);
+            return doors.some((door) => Math.hypot(door.x - px, door.z - pz) < 1.9);
+          };
+          if (isGlass) {
+            if (length < 2) continue;
+            curtain(wall, a0 + 0.05, a1 - 0.05, level + link.sill, eave - 0.45);
+            wall(limestone, a0, a1, level + link.soffit - 0.05, level + link.sill, 0, 0.14);
+            for (const y of [link.soffit + 0.45]) wall(metal, a0, a1, level + y, level + y + 0.02, 0.13, 0.145);
+            continue;
+          }
+          if (length < 2.6 || mass.look === "plain") continue;
+          if (mass.look === "west") {
+            const n = Math.max(1, Math.round(length / 3.7));
+            const end = length > 11 && length < 18;
+            for (let i = 0; i < n; i++)
+              for (let floor = 0; floor < 3; floor++) {
+                const a = a0 + ((i + 0.5) * length) / n;
+                const sill = level + 1.35 + floor * 3.15;
+                // The pier in the court corner has no windows.
+                if (length < 4.2 || !clear(a, sill) || (floor === 0 && atDoor(a))) continue;
+                sash(wall, a, sill, sill + 1.4, end ? 2.1 : i % 3 === 1 ? 1.5 : 1, false);
+              }
+            continue;
+          }
+          if (mass.look === "stack") {
+            const n = Math.max(1, Math.round(length / 3.5));
+            const floors = Math.round((mass.eave - 0.6) / 3.33);
+            for (let i = 0; i < n; i++) {
+              const a = a0 + ((i + 0.5) * length) / n;
+              for (let floor = 0; floor < floors; floor++) {
+                const sill = level + 1.65 + floor * 3.33;
+                if (!clear(a, sill) || (floor === 0 && atDoor(a))) continue;
+                sash(wall, a, sill, sill + 1.82, 1.4);
+                // Pale panels join the top two floors into one tall bay.
+                if (floor === floors - 2 && floor > 0) wall(limestone, a - 0.72, a + 0.72, sill + 1.89, sill + 3.2, 0, 0.05);
+              }
+            }
+            continue;
+          }
+          // Buckingham's long face reads three narrow, one wide, two narrow, one wide.
+          const n = Math.max(1, Math.round(length / 3.6));
+          for (let i = 0; i < n; i++) {
+            const a = a0 + ((i + 0.5) * length) / n;
+            const wide = n > 5 && i % 3 === 0 && i > 0 && i < n - 1;
+            for (const [y0, y1] of [
+              [1.5, 3.05],
+              [4.45, 5.72],
+            ]) {
+              if (!clear(a, level + y0) || (y0 < 2 && atDoor(a))) continue;
+              sash(wall, a, level + y0, level + y1, wide ? 2.05 : 1.05, false);
+            }
+          }
         }
       }
+    });
+    if (id === kittredgeWestId) westCourt();
+    if (id === kittredgeCentralId) centralTerrace();
+    if (id === buckinghamId) {
+      slatBridge([858, 866], [673.5, 680], "z", levels[1]);
+      slatBridge([844.9, 853], [695.2, 703.6], "x", levels[3]);
+      lobby("W", 847.3, 682.5, 697.6, levels[1], 3.7);
+      add(blockOf(847.4, 849.2, levels[1] - 1.5, levels[1] + 9, 680.2, 681.9), stone, "kittredge-walls");
     }
-
-    if (site.id === buckinghamId) {
-      extras.push(Object.assign(boxAt(8.4, 3.2, 0.16, 831.2, grade + 1.95, 715.48), { material: glassMat }));
-      extras.push(Object.assign(boxAt(8.8, 0.16, 1.55, 831.2, grade + 3.62, 714.85), { material: creamMat }));
-      addSlatBridge({ x0: 844.9, z0: 704.0, x1: 852.8, z1: 714.9 }, grade + 3.48);
-      extras.push(Object.assign(boxAt(1.15, 3.4, 1.15, 868.4, eave + 1.15, 668.2), { material: stone }));
-      extras.push(Object.assign(boxAt(1.35, 0.22, 1.35, 868.4, eave + 2.92, 668.2), { material: limestone }));
-      const monitor = longestRect(rects);
-      if (monitor) addClerestory(monitor, eave);
+    if (id === smithId) {
+      slatBridge([738.3, 743], [710.2, 717.7], "x", levels[2]);
+      slatBridge([757, 761.2], [709.3, 715.9], "x", levels[2]);
     }
-
-    if (site.id === andrewsId || smith) {
-      const monitor = longestRect(rects);
-      if (monitor) addClerestory(monitor, eave);
-    }
-
-    if (central) {
-      const towerX = 684.7;
-      const towerZ = 622.1;
-      const towerGrade = ground(towerX, towerZ);
-      const towerTop = towerGrade + 19.4;
-      extras.push(
-        Object.assign(boxAt(6.6, towerTop - towerGrade + 1.2, 7.8, towerX, (towerTop + towerGrade - 1.2) / 2, towerZ), {
-          material: stone,
-        }),
-      );
-      const capGeo = meshFrom(
-        hipPositions({ x0: towerX - 3.7, z0: towerZ - 4.3, x1: towerX + 3.7, z1: towerZ + 4.3 }, towerTop, 1.95, 0.52),
-      );
-      projectFinish(capGeo, "tile");
-      extras.push(Object.assign(new Mesh(capGeo, tile), { castShadow: true, receiveShadow: true }));
-      extras.push(Object.assign(boxAt(7.6, 0.16, 8.8, towerX, towerTop + 0.04, towerZ), { material: fasciaMat }));
-      extras.push(Object.assign(boxAt(0.42, 7.1, 1.15, towerX, towerTop - 4.55, towerZ + 3.95), { material: glassMat }));
-      extras.push(Object.assign(boxAt(1.15, 7.1, 0.42, towerX + 3.35, towerTop - 4.55, towerZ), { material: glassMat }));
-      extras.push(Object.assign(boxAt(1.28, 8.1, 0.16, towerX - 3.35, towerGrade + 12.2, towerZ), { material: creamMat }));
-      extras.push(Object.assign(boxAt(0.16, 8.1, 1.28, towerX, towerGrade + 12.2, towerZ - 3.95), { material: creamMat }));
-      extras.push(Object.assign(boxAt(0.38, 5.6, 0.12, towerX + 3.38, towerTop - 5.4, towerZ + 1.7), { material: glassMat }));
-      for (let floor = 0; floor < 4; floor++) {
-        extras.push(
-          Object.assign(boxAt(1.18, 1.58, 0.1, towerX + 3.32, towerGrade + 2.15 + floor * 3.35, towerZ + 1.6), {
-            material: glassMat,
-          }),
-        );
-      }
-
-      // Glazed skybridge across the south courtyard: cream panels, glass band, dark soffit.
-      const bridgeY = grade + 7.35;
-      const bx = 657.5;
-      const bz = 671.55;
-      extras.push(Object.assign(boxAt(18.8, 0.22, 4.65, bx, bridgeY - 1.62, bz), { material: railMat }));
-      extras.push(Object.assign(boxAt(18.5, 0.28, 4.5, bx, bridgeY - 1.4, bz), { material: limestone }));
-      extras.push(Object.assign(boxAt(18.1, 2.62, 4.15, bx, bridgeY + 0.04, bz), { material: glassMat }));
-      extras.push(Object.assign(boxAt(18.3, 0.62, 4.28, bx, bridgeY - 1.04, bz), { material: creamMat }));
-      extras.push(Object.assign(boxAt(18.3, 0.48, 4.28, bx, bridgeY + 1.28, bz), { material: creamMat }));
-      extras.push(Object.assign(boxAt(18.6, 0.14, 4.45, bx, bridgeY + 1.58, bz), { material: panelMat }));
-      for (let i = 0; i < 8; i++) {
-        const px = bx - 7.7 + i * 2.2;
-        extras.push(Object.assign(boxAt(0.18, 2.45, 4.22, px, bridgeY + 0.08, bz), { material: creamMat }));
-      }
-      for (let i = 0; i < 6; i++) {
-        const px = bx - 7.2 + i * 2.85;
-        extras.push(Object.assign(boxAt(0.42, bridgeY - grade - 1.7, 0.42, px, grade + (bridgeY - grade - 1.7) / 2, bz - 1.85), { material: stone }));
-        extras.push(Object.assign(boxAt(0.42, bridgeY - grade - 1.7, 0.42, px, grade + (bridgeY - grade - 1.7) / 2, bz + 1.85), { material: stone }));
-      }
-
-      // Terrace stairs from the courtyard up to the skybridge landing.
-      const stairX = 657.6;
-      const stairZ0 = 678.55;
-      const steps = 16;
-      for (let s = 0; s < steps; s++) {
-        const y = grade + 0.14 + s * 0.26;
-        extras.push(Object.assign(boxAt(5.6, 0.26, 0.58, stairX, y, stairZ0 - s * 0.46), { material: stone }));
-      }
-      extras.push(Object.assign(boxAt(0.48, 2.75, 7.6, stairX - 3.02, grade + 1.72, 675.15), { material: stone }));
-      extras.push(Object.assign(boxAt(0.48, 2.75, 7.6, stairX + 3.02, grade + 1.72, 675.15), { material: stone }));
-      extras.push(Object.assign(boxAt(6.4, 0.22, 2.6, stairX, grade + 4.12, 671.55), { material: limestone }));
-      extras.push(Object.assign(boxAt(0.07, 0.94, 7.6, stairX - 2.68, grade + 2.38, 675.15), { material: railMat }));
-      extras.push(Object.assign(boxAt(0.07, 0.94, 7.6, stairX + 2.68, grade + 2.38, 675.15), { material: railMat }));
-      extras.push(Object.assign(boxAt(8.8, 1.12, 0.42, 648.4, grade + 0.68, 684.55), { material: stone }));
-      extras.push(Object.assign(boxAt(0.42, 1.12, 6.8, 644.4, grade + 0.68, 681.35), { material: stone }));
-      extras.push(Object.assign(boxAt(3.2, 0.42, 1.05, 651.6, grade + 0.34, 682.15), { material: stone }));
-      extras.push(Object.assign(boxAt(10.4, 3.6, 0.16, 657.4, grade + 2.05, 664.55), { material: glassMat }));
-      extras.push(Object.assign(boxAt(4.6, 0.18, 1.35, 657.4, grade + 3.95, 664.15), { material: creamMat }));
+    if (id === arnettId) {
+      slatBridge([839.9, 846.1], [582.5, 589.8], "x", levels[2]);
+      slatBridge([819.2, 825.5], [582.3, 589.6], "x", levels[2]);
+      lobby("S", 597.7, 827.4, 836.4, levels[2], 5.6);
+      add(blockOf(837.6, 839.4, levels[2] + 5, levels[2] + 11, 586, 587.8), stone, "kittredge-walls");
     }
   }
 
-  const walls = new Mesh(mergeSafe(wallGeoms)!, stone);
-  walls.name = "kittredge-walls";
-  walls.castShadow = walls.receiveShadow = true;
-  group.add(walls);
-
-  for (const geometry of roofGeoms) projectFinish(geometry, "tile");
-  const roofs = new Mesh(mergeSafe(roofGeoms)!, tile);
-  roofs.name = "kittredge-roofs";
-  roofs.castShadow = roofs.receiveShadow = true;
-  group.add(roofs);
-
-  if (gableGeoms.length) {
-    for (const geometry of gableGeoms) projectFinish(geometry, "sandstone");
-    const gables = new Mesh(mergeSafe(gableGeoms)!, stone);
-    gables.name = "kittredge-gables";
-    gables.castShadow = gables.receiveShadow = true;
-    group.add(gables);
+  /** Lobby front in dark framed glass. */
+  function lobby(side: Side, plane: number, a0: number, a1: number, level: number, height: number) {
+    const wall = onWall(side, plane);
+    wall(glass, a0, a1, level, level + height, 0, 0.06);
+    const n = Math.round((a1 - a0) / 1.5);
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n;
+      wall(metal, a - 0.05, a + 0.05, level, level + height, 0.02, 0.14);
+    }
+    for (const y of [0.05, 2.5, height - 0.05]) wall(metal, a0, a1, level + y - 0.05, level + y + 0.05, 0.02, 0.13);
   }
 
-  const windows = new InstancedMesh(outwardSash(sash.geometry), sash.material, panes.length);
-  windows.name = "kittredge-windows";
-  const color = new Color();
-  panes.forEach((matrix, i) => {
-    windows.setMatrixAt(i, matrix);
-    windows.setColorAt(i, color.setHex(paneTint[i]).multiplyScalar(0.72 + 0.22 * Math.abs(Math.sin(i * 1.7))));
-  });
-  windows.castShadow = false;
-  windows.receiveShadow = true;
-  group.add(windows);
+  /** Recessed ground floor under the West links. */
+  function westCourt() {
+    const y = westLevel;
+    const top = y + link.soffit;
+    // Both links stand over open passages. The stone inside them is in deep shade.
+    const shade = stone.clone();
+    shade.color.multiplyScalar(0.36);
+    const dim = finish(0x4b4640, 0.95);
+    for (const [x0, x1, z0, z1] of [
+      [557.6, 566.3, 661.9, 663.2],
+      [556.9, 566.3, 667.3, 667.4],
+      [566.4, 575.6, 646.6, 650.4],
+      [566.4, 566.5, 650.4, 657.9],
+      [575.5, 575.6, 650.4, 657.9],
+    ])
+      add(blockOf(x0, x1, y - 1.5, top, z0, z1), shade, "kittredge-walls");
+    // Paved floor and dark ceiling of each passage.
+    for (const [x0, x1, z0, z1] of [
+      [556.9, 566.3, 663.2, 667.3],
+      [566.5, 575.5, 650.4, 657.9],
+    ]) {
+      const floor = Math.max(...[x0, x1].flatMap((x) => [z0, z1].map((z) => ground(x, z)))) + 0.03;
+      box(dim, x0, x1, floor - 0.6, floor, z0, z1);
+      box(dim, x0, x1, top - 0.08, top - 0.02, z0, z1);
+    }
+    for (const x of [569.4])
+      for (const z of [644.4, 657.2]) add(blockOf(x - 0.45, x + 0.45, y - 1.5, top, z - 0.45, z + 0.45), stone, "kittredge-walls");
+    // Upper gable in the corner, with its corner window.
+    const [x, z]: [number, number][] = [[559, 567.4], [645.4, 655.4]];
+    const eave = y + 14.2;
+    body(x, z, "z", y + link.eave, eave, 0.48);
+    gable(x, z, "z", eave, 0.48, [0, 0], 0.7);
+    onWall("S", z[1])(glass, x[1] - 3.2, x[1], eave - 2.5, eave - 0.5, 0, 0.05);
+    onWall("E", x[1])(glass, z[1] - 5, z[1], eave - 2.5, eave - 0.5, 0, 0.05);
+    for (const a of [3.2, 1.6, 0]) onWall("S", z[1])(metal, x[1] - a - 0.05, x[1] - a + 0.05, eave - 2.5, eave - 0.5, 0, 0.09);
+    for (const a of [5, 3.3, 1.6]) onWall("E", x[1])(metal, z[1] - a - 0.05, z[1] - a + 0.05, eave - 2.5, eave - 0.5, 0, 0.09);
+    // Tall lobby window in the bay on the north lawn.
+    lobby("E", 569.85, 633, 637.5, y + 0.3, 5.2);
+    // Red name board on the corner pier.
+    onWall("E", 566.4)(finish(0x7c2622, 0.6), 659.6, 660.7, y + 5.3, y + 5.75, 0, 0.05);
+  }
 
-  const surrounds = new InstancedMesh(new BoxGeometry(1, 1, 1), frameMat, Math.max(frames.length, 1));
-  surrounds.name = "kittredge-trim";
-  frames.forEach((matrix, i) => surrounds.setMatrixAt(i, matrix));
-  surrounds.count = frames.length;
-  surrounds.castShadow = surrounds.receiveShadow = true;
-  group.add(surrounds);
+  /** Terrace, stair, skybridge and tower on the west side of Kittredge Central. */
+  function centralTerrace() {
+    const y = centralLevel;
+    const top = y + terraceTop;
+    const parapet = top + 0.5;
+    // Terrace in front of the two gables. Its south wall holds three small lights.
+    add(blockOf(621.3, 628, y - 1.6, parapet, 617.4, 627), stone, "kittredge-walls");
+    add(blockOf(628, 633.4, y - 1.6, top, 625.4, 627), stone, "kittredge-walls");
+    add(blockOf(631.2, 633.4, y - 1.6, top, 627, 630.4), stone, "kittredge-walls");
+    box(limestone, 621.2, 621.7, parapet, parapet + 0.12, 617.4, 627.1);
+    box(limestone, 621.2, 631.2, parapet, parapet + 0.12, 626.7, 627.1);
+    add(blockOf(628, 631.2, top, parapet, 626.7, 627), stone, "kittredge-walls");
+    rail([[621.45, 617.5], [621.45, 626.9], [631.1, 626.9]], parapet, 0.55);
+    const light = onWall("S", 627);
+    light(limestone, 622.8, 625.6, y + 1.7, y + 3.3, 0, 0.12);
+    for (const x of [623.3, 624.2, 625.1]) light(glass, x - 0.31, x + 0.31, y + 1.9, y + 2.95, 0.1, 0.15);
+
+    // Tall paired lights in the low west gable, with small ones under them.
+    const front = onWall("W", 620.9);
+    for (const z of [610.6, 613.05, 615.5]) {
+      front(limestone, z - 0.85, z + 0.85, y + 2.6, y + 6.5, 0, 0.08);
+      for (const a of [z - 0.36, z + 0.36]) {
+        front(glass, a - 0.28, a + 0.28, y + 3.7, y + 6.3, 0.06, 0.12);
+        front(glass, a - 0.28, a + 0.28, y + 1.4, y + 2.5, 0, 0.06);
+      }
+    }
+    // Windows of the two terrace gables, placed from the photograph.
+    const stacked = (wall: Wall, a: number, width: number, floors = [8.3, 11.63]) => {
+      for (const sill of floors) sash(wall, a, y + sill, y + sill + 1.95, width);
+      if (floors.length > 1) wall(limestone, a - width / 2, a + width / 2, y + floors[0] + 2.02, y + floors[1] - 0.1, 0, 0.05);
+    };
+    const west = onWall("W", 628);
+    stacked(west, 623.2, 2.1);
+    for (const sill of [8.7, 12]) sash(west, 620, y + sill, y + sill + 1.35, 0.7);
+    stacked(onWall("S", 625.4), 630.7, 2.2);
+    const inner = onWall("W", 633.35);
+    stacked(inner, 628, 1.3);
+    stacked(inner, 631.4, 1.4);
+    sash(inner, 631.5, top + 0.55, top + 2.35, 1.5);
+    for (const [wall, a] of [
+      [inner, 628],
+      [onWall("S", 625.4), 629.6],
+      [onWall("S", 625.4), 631.4],
+    ] as [Wall, number][]) {
+      wall(metal, a - 0.65, a + 0.65, top, top + 2.4, 0, 0.05);
+      wall(glass, a - 0.55, a + 0.55, top + 0.1, top + 2.28, 0.03, 0.08);
+    }
+    const south = onWall("S", 633.1);
+    stacked(south, 638.8, 1.2, [11.63]);
+
+    // The stair starts at the path, turns on the landing and climbs the terrace wall.
+    const landing = y + 1.15;
+    const tread = finish(0xa8a196, 0.92);
+    add(blockOf(621.3, 628.4, y - 1.6, landing, 627, 629.2), stone, "kittredge-walls");
+    box(tread, 621.3, 628.4, landing, landing + 0.06, 627, 629.25);
+    for (let i = 0; i < 7; i++) box(tread, 626.3, 628.4, y - 1.2, landing - (i * 1.2) / 7, 629.2 + i * 0.4, 629.6 + i * 0.4);
+    for (let i = 0; i < 18; i++)
+      box(tread, 627.3 + i * 0.22, 631.3, y - 1.2, landing + ((top - landing) * (i + 1)) / 18, 627, 628.7);
+    // Sloped cheek walls with limestone caps.
+    add(
+      lengthSection([[628.7, y - 1.6], [634.6, y - 1.6], [634.6, y + 0.8], [634.1, y + 0.8], [628.7, landing + 1]], 628.4, 628.8),
+      stone,
+      "kittredge-walls",
+    );
+    bar(limestone, [628.6, landing + 1.05, 628.7], [628.6, y + 0.85, 634.1], 0.5, 0.12);
+    bar(limestone, [628.6, y + 0.85, 634.1], [628.6, y + 0.85, 634.7], 0.5, 0.12);
+    add(
+      crossSection([[628.4, y - 1.6], [633.3, y - 1.6], [633.3, top + 1], [632.6, top + 1], [628.4, landing + 1]], 628.7, 629.1),
+      stone,
+      "kittredge-walls",
+    );
+    bar(limestone, [628.4, landing + 1.05, 628.9], [632.6, top + 1.05, 628.9], 0.5, 0.12);
+    // Stone seats stepping down to the path.
+    for (let i = 1; i < 3; i++) {
+      const seat = landing - i * 0.42;
+      add(blockOf(621.3 - i * 0.9, 626.3, y - 1.4, seat - 0.1, 627, 629.2 + i * 1.25), stone, "kittredge-walls");
+      box(tread, 621.26 - i * 0.9, 626.3, seat - 0.1, seat, 627, 629.25 + i * 1.25);
+    }
+
+    // Skybridge over the court.
+    const [x0, x1] = [635.1, 639.6];
+    const [z0, z1] = [633, 647.6];
+    const bottom = y + 6.96;
+    const sill = bottom + 1.2;
+    const eave = y + 10.75;
+    box(limestone, x0, x1, bottom, sill, z0, z1);
+    box(soffit, x0 + 0.1, x1 - 0.1, bottom - 0.06, bottom, z0, z1);
+    box(glass, x0 + 0.06, x1 - 0.06, sill, eave, z0, z1);
+    gable([x0, x1], [z0, z1], "z", eave, 0.42, [0.01, 0.01], 0.6);
+    for (const side of ["W", "E"] as Side[]) {
+      const wall = onWall(side, side === "W" ? x0 : x1);
+      const n = 7;
+      const step = (z1 - z0) / n;
+      for (let i = 0; i < n; i++) {
+        const a = z0 + i * step;
+        wall(panel, a, a + step * 0.3, sill, sill + 1.9, -0.05, 0.02);
+        for (const at of [a, a + step * 0.3]) wall(metal, at - 0.05, at + 0.05, sill, eave, -0.05, 0.07);
+        wall(metal, a + step * 0.3, a + step, sill + 0.42, sill + 0.5, -0.05, 0.05);
+      }
+      for (const h of [sill, sill + 1.9]) wall(metal, z0, z1, h - 0.05, h + 0.05, -0.05, 0.05);
+      for (let i = 1; i < 10; i++) {
+        const a = z0 + (i * (z1 - z0)) / 10;
+        wall(metal, a - 0.01, a + 0.01, bottom, sill, 0, 0.006);
+      }
+      wall(metal, z0, z1, bottom + 0.55, bottom + 0.57, 0, 0.006);
+    }
+
+    // Tower at the south end of the bridge, with an open lantern under its roof.
+    const [tx, tz]: [number, number][] = [[630.2, 637.2], [646.4, 652.4]];
+    const crown = y + 19.6;
+    body(tx, tz, "z", y - 1.6, crown, 0.5);
+    gable(tx, tz, "z", crown, 0.5, [0, 0], 0.8);
+    for (const [side, plane] of [["W", tx[0]], ["E", tx[1]]] as [Side, number][]) {
+      const wall = onWall(side, plane);
+      wall(glass, 647.2, 651.6, crown - 2.3, crown - 0.3, 0, 0.05);
+      for (const z of [647.2, 649.35, 649.55, 651.6]) wall(metal, z - 0.05, z + 0.05, crown - 2.3, crown - 0.3, 0, 0.1);
+      wall(limestone, 647.1, 651.7, crown - 2.5, crown - 2.3, 0, 0.1);
+      wall(limestone, 647.4, 649.5, crown - 10, crown - 3.5, 0, 0.05);
+      for (let i = 1; i < 6; i++) wall(metal, 647.4, 649.5, crown - 10 + i * 1.08, crown - 9.98 + i * 1.08, 0.05, 0.056);
+    }
+    const west4 = onWall("W", tx[0]);
+    sash(west4, 648.4, y + 7.1, y + 9.4, 2);
+    // Tall recessed entry at the foot of the tower.
+    west4(metal, 647.4, 649.6, y, y + 5.4, 0, 0.04);
+    west4(glass, 647.6, 649.4, y + 0.1, y + 5.2, 0.03, 0.07);
+    west4(limestone, 647.1, 649.9, y + 5.4, y + 5.8, 0, 0.12);
+    const north = onWall("N", tz[0]);
+    north(metal, 633.4, 634, crown - 2.6, crown + 0.1, 0, 0.05);
+    north(metal, 631.3, 632.5, y, y + 5.4, 0, 0.05);
+  }
 
   const doorMesh = new InstancedMesh(new BoxGeometry(1.35, 2.55, 0.12), doorMat, Math.max(doors.length, 1));
   doorMesh.name = "kittredge-doors";
@@ -871,18 +736,6 @@ export function createKittredge(ground: Elevation, buildings: Group) {
   });
   doorMesh.count = doors.length;
   group.add(doorMesh);
-  const curtain = new InstancedMesh(new BoxGeometry(1, 1, 1), railMat, Math.max(mullions.length, 1));
-  curtain.name = "kittredge-mullions";
-  mullions.forEach((matrix, i) => curtain.setMatrixAt(i, matrix));
-  curtain.count = mullions.length;
-  curtain.castShadow = curtain.receiveShadow = true;
-  group.add(curtain);
-  const bridgeSlats = new InstancedMesh(new BoxGeometry(1, 1, 1), creamMat, Math.max(slats.length, 1));
-  bridgeSlats.name = "kittredge-bridge-slats";
-  slats.forEach((matrix, i) => bridgeSlats.setMatrixAt(i, matrix));
-  bridgeSlats.count = slats.length;
-  bridgeSlats.castShadow = bridgeSlats.receiveShadow = true;
-  group.add(bridgeSlats);
-  group.add(...extras);
+  flush();
   return group;
 }

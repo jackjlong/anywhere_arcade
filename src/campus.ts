@@ -27,7 +27,7 @@ import { createDalWard } from "./dalWard.ts";
 import { createEventsCenter } from "./eventsCenter.ts";
 import { createFiske } from "./fiske.ts";
 import { createKittredge } from "./kittredge.ts";
-import { createWolfLaw } from "./wolfLaw.ts";
+import { createWolfLaw, gardenWallRings } from "./wolfLaw.ts";
 import { mergeStatic } from "./landmarkMesh.ts";
 import { createSewall, sewallRings, sewallObstacles, sewallField } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
@@ -508,6 +508,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       ...mackyRails,
       ...regentPlanters,
       ...courtRails,
+      ...gardenWallRings,
       ...courts.rings,
       ...southObstacles,
     ],
@@ -545,6 +546,8 @@ function blocksFacade(tree: TreeInstance): boolean {
   // Rustandy's east court.
   if (!tree.mapped && tree.x > 645 && tree.x < 676 && tree.z > 258 && tree.z < 290) return true;
   if (tree.x > 86 && tree.x < 120 && tree.z > -99 && tree.z < -74) return true;
+  // One tree lands on Carlson's front steps.
+  if (Math.hypot(tree.x - 174.7, tree.z + 82.6) < 1.5) return true;
   if (tree.x > 483 && tree.x < 521 && tree.z > 419 && tree.z < 446) return true;
   if (!tree.mapped && tree.x > 455 && tree.x < 535 && tree.z > 417 && tree.z < 448) return true;
   if (tree.x > 244 && tree.x < 268 && tree.z > 38 && tree.z < 56) return true;
