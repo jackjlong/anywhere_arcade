@@ -31,8 +31,9 @@ export function captureQuad(renderer: WebGLRenderer, campus: CampusWorld) {
         vec2 uv = .5 + vec2(-ray.z/1.5,ray.y)/(2.654*max(.05,-ray.x));
         float edge = max(abs(uv.x-.5),abs(uv.y-.5));
         float strength = (.14+.2*pow(1.-abs(ray.x),2.))*(1.-smoothstep(.42,.5,edge));
-        outgoingLight += texture2D(quadView,uv).rgb * strength;
         #include <opaque_fragment>
+        // Over the painted sky that every window shares.
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, texture2D(quadView,uv).rgb, min(1., 1.7 * strength));
       `,
       );
   };
