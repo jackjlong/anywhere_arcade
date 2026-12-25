@@ -6,14 +6,13 @@ import {
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
   ShapeUtils,
   Vector2,
 } from "three";
+import { tintedBatch } from "./landmarkMesh.ts";
 import { coreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
@@ -53,50 +52,10 @@ export const southObstacles = [...beds, ...rails, ...posts].map(obstacle);
 // the full length of the handrails and low planters.
 export const southLamps = rails.map(([x, z, , d]) => obstacle([x, z - d / 2, 0.16, 0.16]));
 
-function batch(
-  parent: Group,
-  geometry: BufferGeometry,
-  material: MeshStandardMaterial,
-  name: string,
-  cast = true,
-) {
-  const transforms: Matrix4[] = [],
-    colors: number[] = [];
-  function put(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    color: number,
-    yaw = 0,
-    tilt = 0,
-  ) {
-    const m = new Matrix4().makeRotationY(yaw);
-    if (tilt) m.multiply(new Matrix4().makeRotationZ(tilt));
-    transforms.push(m.multiply(new Matrix4().makeScale(w, h, d)).setPosition(x, y, z));
-    colors.push(color);
-  }
-  function finish() {
-    const mesh = new InstancedMesh(geometry, material, transforms.length);
-    mesh.name = name;
-    mesh.castShadow = cast;
-    mesh.receiveShadow = true;
-    const color = new Color();
-    transforms.forEach((m, i) => {
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, color.setHex(colors[i]));
-    });
-    parent.add(mesh);
-  }
-  return { put, finish };
-}
-
 function createCourt(group: Group, grade: Grade) {
   const trim = new MeshStandardMaterial({ roughness: 0.89 });
-  const details = batch(group, new BoxGeometry(), trim, "south-court-stonework");
-  const shrubs = batch(group, new IcosahedronGeometry(1, 0), trim, "south-court-planting");
+  const details = tintedBatch(group, new BoxGeometry(), trim, "south-court-stonework");
+  const shrubs = tintedBatch(group, new IcosahedronGeometry(1, 0), trim, "south-court-planting");
   const box = details.put;
   let seed = 2513;
   const rand = () => (seed = Math.imul(seed, 48271) >>> 0) / 4294967296;
@@ -235,15 +194,15 @@ export function createSouth(grade: Grade, buildings: Group): Group {
     (buildings.getObjectByName(name) as Mesh<BufferGeometry, MeshStandardMaterial>).material;
   // One reusable half-round fanlight. Inset the glass between the radial
   // muntins and the face of the trim so it stays legible from the walkway.
-  const fans = batch(
+  const fans = tintedBatch(
     center,
     fanlight(),
     new MeshStandardMaterial({ vertexColors: true, roughness: 0.64 }),
     "c4c-fanlights",
     false,
   );
-  const trim = batch(center, new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.83 }), "c4c-reveals");
-  const glass = batch(center, new PlaneGeometry(), material("window-bays"), "c4c-sashes", false);
+  const trim = tintedBatch(center, new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.83 }), "c4c-reveals");
+  const glass = tintedBatch(center, new PlaneGeometry(), material("window-bays"), "c4c-sashes", false);
   const box = trim.put;
   const walls: number[] = [],
     roof: number[] = [];
