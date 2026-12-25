@@ -1,6 +1,8 @@
-import { BufferGeometry, Color, DoubleSide, Group, InstancedMesh, BoxGeometry, Matrix4, Mesh, MeshStandardMaterial } from "three";
+import { Color, DoubleSide, Group, InstancedMesh, BoxGeometry, Matrix4 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import {
+  campusMaterial,
+  finish,
   blockOf,
   crossSection,
   lengthSection,
@@ -36,12 +38,6 @@ export const ids = new Set([
 ]);
 
 const halls = sites.filter((site) => ids.has(site.id));
-
-function ringOf(ring: Ring) {
-  return ring.map(([x, z]) => ({ x, z }));
-}
-
-export const rings = halls.map((site) => ringOf(site.ring));
 
 type Look = "dorm" | "stack" | "west" | "glass" | "plain";
 /** A clerestory gable standing on the lower roof. */
@@ -193,20 +189,13 @@ function signedArea(ring: Ring) {
 export function createKittredge(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "kittredge-complex";
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const stone = shared("sandstone-walls");
-  const tile = shared("terracotta-roofs").clone();
+  const stone = campusMaterial(buildings, "sandstone-walls");
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.side = DoubleSide;
   tile.color.setHex(0xeaa492);
-  const limestone = shared("limestone-trim").clone();
+  const limestone = campusMaterial(buildings, "limestone-trim").clone();
   limestone.color.multiply(new Color(0.94, 0.95, 0.98));
-  const doorMat = shared("doors");
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
+  const doorMat = campusMaterial(buildings, "doors");
   const glass = finish(0x5b7484, 0.16, 0.3);
   const panel = finish(0x5d757c, 0.3, 0.2);
   const metal = finish(0x1b1d20, 0.55, 0.2);
@@ -476,7 +465,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
             if (length < 2) continue;
             curtain(wall, a0 + 0.05, a1 - 0.05, level + link.sill, eave - 0.45);
             wall(limestone, a0, a1, level + link.soffit - 0.05, level + link.sill, 0, 0.14);
-            for (const y of [link.soffit + 0.45]) wall(metal, a0, a1, level + y, level + y + 0.02, 0.13, 0.145);
+            wall(metal, a0, a1, level + (link.soffit + 0.45), level + (link.soffit + 0.45) + 0.02, 0.13, 0.145);
             continue;
           }
           if (length < 2.6 || mass.look === "plain") continue;
@@ -729,12 +718,11 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     north(metal, 631.3, 632.5, y, y + 5.4, 0, 0.05);
   }
 
-  const doorMesh = new InstancedMesh(new BoxGeometry(1.35, 2.55, 0.12), doorMat, Math.max(doors.length, 1));
+  const doorMesh = new InstancedMesh(new BoxGeometry(1.35, 2.55, 0.12), doorMat, doors.length);
   doorMesh.name = "kittredge-doors";
   doors.forEach((door, i) => {
     doorMesh.setMatrixAt(i, new Matrix4().makeRotationY(door.yaw).setPosition(door.x, door.y + 1.28, door.z));
   });
-  doorMesh.count = doors.length;
   group.add(doorMesh);
   flush();
   return group;

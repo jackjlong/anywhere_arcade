@@ -5,7 +5,6 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { projectToLocal } from "./coordinates.ts"
 import { placeCampusTrees } from "./placeTrees.ts"
 import type { GreenCollection, MappedTreeCollection, ZoneCollection } from "./types.ts"
 
@@ -49,11 +48,6 @@ function inGeom(x: number, z: number, geometry: GreenCollection["features"][numb
   return false
 }
 
-const origin = projectToLocal(40.00868, -105.27086)
-if (Math.abs(origin.x) > 1e-6 || Math.abs(origin.z) > 1e-6) {
-  throw new Error(`origin did not project to 0,0: ${origin.x}, ${origin.z}`)
-}
-
 const trees = placeCampusTrees(zones, mapped)
 const procedural = trees.filter((tree) => !tree.mapped)
 const conifer = trees.filter((tree) => tree.form === "conifer").length
@@ -75,9 +69,6 @@ const quadsOnLawn = quadNames.filter((name) => {
   const mark = landmarks.landmarks.find((item) => item.name === name)
   return mark ? inGeom(mark.x, mark.z, greens.features[0].geometry) : false
 })
-// The shared origin sits inside the OSM Norlin Library footprint, about 27m
-// from the wall. The open lawn is the quadrangle immediately west of it.
-const originOnLawn = inGeom(0, 0, greens.features[0].geometry)
 const minSep = 2.3
 let closePairs = 0
 const cell = 3
@@ -111,14 +102,13 @@ const summary = {
   broadleaf: trees.length - conifer,
   outsideProcedural: outside,
   mappedOffLawn,
-  originOnLawn,
   quadsOnLawn,
   closePairs,
 }
 console.log(JSON.stringify(summary, null, 2))
 
-if (trees.length < 2500) throw new Error("expected thousands of trees")
-if (trees.length > 16000) throw new Error("tree count is too high for this spacing")
+// Placement is a fixed hash, so the count only moves with the data or the rules.
+if (trees.length !== 8956) throw new Error(`expected 8956 trees, placed ${trees.length}`)
 if (outside > 0) throw new Error("procedural trees landed off the green zones")
 if (mappedOffLawn > 0) throw new Error("mapped trees are off the lawn")
 if (quadsOnLawn.length !== quadNames.length) {

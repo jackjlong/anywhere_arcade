@@ -1,22 +1,20 @@
 import {
   BoxGeometry,
   BufferGeometry,
-  Color,
   CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
   ShapeUtils,
   Vector2,
 } from "three";
-import type { CoreBuilding } from "./worlds/boulder/main-campus/core/buildings.ts";
+import type { CoreBuilding } from "./worlds/boulder/main-campus/core/footprints.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
+import { tintedBatch } from "./landmarkMesh.ts";
 import { breezeTime } from "./breeze.ts";
 import data from "../data/processed/boulder/main-campus/core/sewall.json" with { type: "json" };
 
@@ -88,41 +86,6 @@ export const sewallObstacles = [
   }),
 ];
 
-function batch(
-  group: Group,
-  geometry: BufferGeometry,
-  material: MeshStandardMaterial,
-  name: string,
-  cast = true,
-) {
-  const matrices: Matrix4[] = [];
-  const colors: number[] = [];
-  return {
-    add(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, yaw = 0, tilt = 0) {
-      matrices.push(
-        new Matrix4()
-          .makeRotationY(yaw)
-          .multiply(new Matrix4().makeRotationZ(tilt))
-          .multiply(new Matrix4().makeScale(w, h, d))
-          .setPosition(x, y, z),
-      );
-      colors.push(tint);
-    },
-    finish() {
-      const mesh = new InstancedMesh(geometry, material, matrices.length);
-      mesh.name = "sewall-" + name;
-      mesh.castShadow = cast;
-      mesh.receiveShadow = true;
-      const color = new Color();
-      matrices.forEach((m, i) => {
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, color.setHex(colors[i]));
-      });
-      group.add(mesh);
-    },
-  };
-}
-
 export function createSewall(elevationAt: (x: number, z: number) => number, buildings: Group) {
   const group = new Group();
   group.name = "sewall-hall";
@@ -134,9 +97,9 @@ export function createSewall(elevationAt: (x: number, z: number) => number, buil
     cap = 0xf0dec1,
     dark = 0x43312b;
   const trim = new MeshStandardMaterial({ roughness: 0.87 });
-  const boxes = batch(group, new BoxGeometry(), trim, "trim");
-  const box = boxes.add;
-  const panes = batch(group, new PlaneGeometry(), getMaterial("window-bays"), "sashes", false);
+  const boxes = tintedBatch(group, new BoxGeometry(), trim, "sewall-trim");
+  const box = boxes.put;
+  const panes = tintedBatch(group, new PlaneGeometry(), getMaterial("window-bays"), "sewall-sashes", false);
   const walls: number[] = [],
     tiles: number[] = [];
   function face(target: number[], a: P3, b: P3, c: P3, d?: P3) {
@@ -189,7 +152,7 @@ export function createSewall(elevationAt: (x: number, z: number) => number, buil
         for (let f = 0; f < (wide ? 2 : 1); f++) {
           const center = wide ? t + (f - 0.5) * 0.94 : t;
           const tint = [0xf2eee6, 0xd2e3ef, 0xe1e7ee, 0xe8d7c9, 0xb6c3cb][(i + j + 2 * k + 3 * f + 5) % 5];
-          panes.add(...local(center, bottom + height / 2, 0.131), wide ? 0.88 : w, height, 1, tint, yaw);
+          panes.put(...local(center, bottom + height / 2, 0.131), wide ? 0.88 : w, height, 1, tint, yaw);
         }
         if (wide) box(...local(t, bottom + height / 2, 0.133), 0.1, height, 0.092, stone, yaw);
         if (!k && garden) {
@@ -317,7 +280,7 @@ export function createSewall(elevationAt: (x: number, z: number) => number, buil
       }
       bar(0, 9.12, 0.028, 2.23, 2.25, 0.22, dark);
       for (const sign of [-1, 1])
-        panes.add(
+        panes.put(
           x + Math.sin(yaw) * 0.18 + sign * Math.cos(yaw) * 0.535,
           8.77,
           z - sign * Math.sin(yaw) * 0.535 + Math.cos(yaw) * 0.18,
@@ -386,14 +349,14 @@ export function createSewall(elevationAt: (x: number, z: number) => number, buil
 
   // Klauder's south rose garden and recirculating lion fountain, described
   // in CU Boulder's Campus Design Guidelines, Landscaping Elements.
-  const ornaments = batch(group, new IcosahedronGeometry(1, 0), trim, "garden");
-  const oval = ornaments.add;
+  const ornaments = tintedBatch(group, new IcosahedronGeometry(1, 0), trim, "sewall-garden");
+  const oval = ornaments.put;
   const cx = -22.58,
     cz = -171.26;
-  const basin = batch(group, new CylinderGeometry(1, 1, 1, 48), trim, "fountain");
-  basin.add(cx, 0.138, cz, 1.72, 0.66, 1.72, 0xc39876);
-  basin.add(cx, 0.403, cz, 1.78, 0.193, 1.78, stone);
-  basin.add(cx, 0.51, cz, 1.53, 0.04, 1.53, 0x386468);
+  const basin = tintedBatch(group, new CylinderGeometry(1, 1, 1, 48), trim, "sewall-fountain");
+  basin.put(cx, 0.138, cz, 1.72, 0.66, 1.72, 0xc39876);
+  basin.put(cx, 0.403, cz, 1.78, 0.193, 1.78, stone);
+  basin.put(cx, 0.51, cz, 1.53, 0.04, 1.53, 0x386468);
   for (let j = 0; j < 32; j++) {
     const a = (Math.PI * j) / 16;
     box(cx + 1.65 * Math.sin(a), 0.56, cz + 1.65 * Math.cos(a), 0.322, 0.159, 0.314, j % 3 ? stone : cap, a);
@@ -457,7 +420,7 @@ export function createSewall(elevationAt: (x: number, z: number) => number, buil
       [0.39, 0.15, 0.575],
       [0.45, 0.12, 0.71],
     ])
-      basin.add(x, y + base, z, r, h, r, stone);
+      basin.put(x, y + base, z, r, h, r, stone);
     for (let k = 0; k < 60; k++) {
       const t = k / 60,
         r = 0.48 * (1 - t),
@@ -512,13 +475,13 @@ export function createSewall(elevationAt: (x: number, z: number) => number, buil
  `,
       );
   };
-  const streams = batch(group, new CylinderGeometry(1, 1, 1, 6), water, "jets", false);
+  const streams = tintedBatch(group, new CylinderGeometry(1, 1, 1, 6), water, "sewall-jets", false);
   for (const sign of [-1, 1]) {
     const jet = (t: number) => 1.96 + 0.68 * t - 2.12 * t * t;
     for (let i = 0; i < 20; i++) {
       const t = i / 20,
         dy = jet(t + 0.05) - jet(t);
-      streams.add(
+      streams.put(
         cx + sign * (1.4 - t - 0.025),
         jet(t) + dy * 0.5,
         cz,

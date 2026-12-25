@@ -2,22 +2,20 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
-  InstancedMesh,
   BoxGeometry,
   CylinderGeometry,
   PlaneGeometry,
   BufferGeometry,
   Float32BufferAttribute,
-  Matrix4,
   Vector2,
   ShapeUtils,
-  Color,
   DoubleSide,
   CanvasTexture,
   SRGBColorSpace,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
+import { tintedBatch } from "./landmarkMesh.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 const vac = "Visual Arts Complex",
@@ -30,7 +28,6 @@ const pale = 0xe2d4bd,
   limestone = 0xd8cbb3,
   steel = 0x484442,
   bronze = 0x453630,
-  slate = 0x39434d,
   iron = 0x2a2c2e,
   panel = 0xcfc6b6,
   copper = 0x8a5a3c,
@@ -39,59 +36,26 @@ const north = Math.PI,
   west = -Math.PI / 2,
   east = Math.PI / 2;
 
-// One immutable instancing batch for trim, a second for the reflective panels.
-function instances(
-  parent: Group,
-  geometry: BufferGeometry,
-  mat: MeshStandardMaterial,
-  name: string,
-  shadow: boolean,
-) {
-  const transforms: Matrix4[] = [],
-    colors: number[] = [];
-  return {
-    put(x: number, y: number, z: number, w: number, h: number, d: number, color: number, yaw = 0, tilt = 0) {
-      const m = new Matrix4().makeRotationY(yaw);
-      if (tilt) m.multiply(new Matrix4().makeRotationX(tilt));
-      transforms.push(m.multiply(new Matrix4().makeScale(w, h, d)).setPosition(x, y, z));
-      colors.push(color);
-    },
-    finish() {
-      if (!transforms.length) return;
-      const mesh = new InstancedMesh(geometry, mat, transforms.length);
-      mesh.name = name;
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      const color = new Color();
-      transforms.forEach((m, i) => {
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, color.setHex(colors[i]));
-      });
-      parent.add(mesh);
-    },
-  };
-}
-
 export function createArts(grade: (x: number, z: number) => number, buildings: Group): Group {
   const group = new Group();
   group.name = "arts-and-engagement";
   const material = (name: string) =>
     (buildings.getObjectByName(name) as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  const trim = instances(
+  const trim = tintedBatch(
     group,
     new BoxGeometry(),
     new MeshStandardMaterial({ roughness: 0.74 }),
     "arts-trim",
     true,
   );
-  const drums = instances(
+  const drums = tintedBatch(
     group,
     new CylinderGeometry(0.5, 0.5, 1, 12),
     new MeshStandardMaterial({ roughness: 0.7 }),
     "arts-drums",
     true,
   );
-  const glazing = instances(group, new PlaneGeometry(), material("window-bays"), "arts-panes", false);
+  const glazing = tintedBatch(group, new PlaneGeometry(), material("window-bays"), "arts-panes", false);
   const box = trim.put;
   const walls: number[] = [],
     tiles: number[] = [];
@@ -185,27 +149,21 @@ export function createArts(grade: (x: number, z: number) => number, buildings: G
       part(dx, h, 0.088, w + 0.09, height + 0.095, 0.18, index === 4 ? limestone : steel);
       signs.push(g.rotateY(yaw).translate(...point(dx, h, 0.193)));
     }
-    function entry(index: number, w: number, offset = 0) {
-      part(offset, 2.19, 0.036, w, 4.81, 0.095, bronze);
+    function entry(index: number, w: number) {
+      part(0, 2.19, 0.036, w, 4.81, 0.095, bronze);
       const n = Math.round(w / 1.43);
       for (let i = 0; i < n; i++) {
-        const a = offset + ((i + 0.5) / n - 0.5) * w;
+        const a = ((i + 0.5) / n - 0.5) * w;
         pane(a, 1.48, w / n - 0.203, 2.65, steel);
         pane(a, 3.39, w / n - 0.203, 0.8, steel);
       }
       for (const side of [-1, 1]) {
-        part(offset + side * (w / 2 + 0.21), 2.2, 0.045, 0.4, 4.98, 0.301, pale);
-        part(offset + side * 0.135, 1.12, 0.169, 0.055, 0.73, 0.071, 0xc7995c);
+        part(side * (w / 2 + 0.21), 2.2, 0.045, 0.4, 4.98, 0.301, pale);
+        part(side * 0.135, 1.12, 0.169, 0.055, 0.73, 0.071, 0xc7995c);
       }
-      sign(index, offset, 4.25, w - 0.04, 0.55);
+      sign(index, 0, 4.25, w - 0.04, 0.55);
       // A shallow lip below jump height clearance. Deep canopies start above 5m.
-      part(offset, 4.68, 0.036, w + 1.12, 0.176, 0.34, steel);
-    }
-    function triplet(dx: number, h: number, height: number, pitch: number) {
-      for (const s of [-1, 0, 1]) {
-        pane(dx + pitch * s, h, pitch * 0.64, height);
-        part(dx + pitch * s, h, 0.155, pitch * 0.65, height * 0.26, 0.04, slate);
-      }
+      part(0, 4.68, 0.036, w + 1.12, 0.176, 0.34, steel);
     }
     function arch(dx: number, spring: number, span: number, rise: number) {
       for (let k = -5; k <= 5; k++) {
@@ -214,7 +172,7 @@ export function createArts(grade: (x: number, z: number) => number, buildings: G
         part(dx + (k * span) / 11, spring + h / 2, 0.052, span / 10.4, h + 0.16, 0.15, limestone);
       }
     }
-    return { point, part, drum, pane, sign, entry, triplet, arch };
+    return { point, part, drum, pane, sign, entry, arch };
   }
 
   function ridge(x: number, y: number, z: number, w: number, d: number, rise: number, yaw = 0) {
@@ -375,7 +333,7 @@ export function createArts(grade: (x: number, z: number) => number, buildings: G
             f.pane(dx, -11.25, 1.38, 2.55, iron);
           }
           f.part(dx, -9.12, 0.06, 3.25, 0.26, 0.26, limestone);
-        } else if (isVac) {
+        } else {
           const northFace = cz < 110,
             westFace = cx < 16.4;
           if (northFace) {
@@ -407,8 +365,6 @@ export function createArts(grade: (x: number, z: number) => number, buildings: G
               f.pane(dx + 0.54, -15.15, 0.94, 1.95, limestone);
             }
           }
-        } else {
-          for (const h of [-2.2, -6.62, -11.25, -15.42]) f.pane(dx, h, 2.52, 2.71);
         }
       }
       if (isVac || isAtlas) f.part(0, -4.42, 0.06, len + 0.03, 0.114, 0.257, limestone);

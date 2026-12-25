@@ -65,24 +65,6 @@ STREET = {
 PATH = {"footway", "path", "pedestrian", "steps", "bridleway"}
 CYCLE = {"cycleway"}
 KEEP = ARTERIAL | STREET | PATH | CYCLE
-DROP_HIGHWAY = {
-    "proposed",
-    "construction",
-    "abandoned",
-    "razed",
-    "disused",
-    "planned",
-    "corridor",
-    "elevator",
-    "platform",
-    "raceway",
-    "bus_guideway",
-    "no",
-    "escape",
-    "bus_stop",
-    "rest_area",
-    "services",
-}
 
 # Rendering widths used only when OSM has no width. Not surveyed.
 DEFAULT_WIDTH = {
@@ -158,15 +140,6 @@ LANDMARK_NOTES = {
 
 # When a name covers several ways, the landmark sits on this highway.
 LANDMARK_HIGHWAY = {"Pleasant Street": "pedestrian"}
-
-GREEN_KIND = {
-    "Norlin Quadrangle": "quad",
-    "Norlin Quad": "quad",
-    "Hawthorne Lawn": "lawn",
-    "Sewall Field": "field",
-    "Farrand Field": "field",
-    "Engebretson Quad": "quad",
-}
 
 
 def xz(lat: float, lon: float) -> tuple[float, float]:
@@ -672,10 +645,8 @@ def chain_rings(node_rings: list[list[str]]) -> list[list[str]]:
     rings = []
     while unused:
         ring = unused.pop(0)
-        guard = 0
         progressed = True
-        while progressed and unused and guard < 1000:
-            guard += 1
+        while progressed and unused:
             progressed = False
             for i, part in enumerate(unused):
                 if part[0] == ring[-1]:
@@ -788,7 +759,7 @@ def main():
         east + DEM_PAD,
         north + DEM_PAD,
     )
-    # ~8 m cells across the campus.
+    # ~12 m cells across the campus.
     dem_width, dem_height = 220, 200
     fetch(
         "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage"
@@ -834,7 +805,7 @@ def main():
         highway = tags.get("highway")
         if highway not in KEEP:
             continue
-        if highway in DROP_HIGHWAY or tags.get("indoor") == "yes":
+        if tags.get("indoor") == "yes":
             skipped["dropped"] += 1
             continue
         if tags.get("area") == "yes":
@@ -1087,7 +1058,7 @@ def main():
             }
         )
     for name, note in LANDMARK_NOTES.items():
-        if name in GREEN_KIND:
+        if name in largest_named:
             continue
         lines = by_name_lines.get(name) or []
         if not lines:

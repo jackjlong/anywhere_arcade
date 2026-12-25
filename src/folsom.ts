@@ -6,7 +6,6 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -21,6 +20,7 @@ import {
 import { settle } from "./look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import data from "../data/processed/boulder/main-campus/core/folsom.json" with { type: "json" };
+import { tintedMesh, type Tinted } from "./landmarkMesh.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 type Point = [number, number];
@@ -268,7 +268,7 @@ function fieldPaint() {
     g.save();
     g.translate(x, z);
     g.rotate(turn);
-    g.font = font.replace("SIZE", "100px");
+    g.font = font;
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
     const box = g.measureText(text);
@@ -295,7 +295,7 @@ function fieldPaint() {
     for (const side of [-1, 1]) {
       const x = side < 0 ? left + 8 * yard : right - 8 * yard;
       const turn = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-      for (const k of [0, 1]) label(n[k], x, z - side * (k ? 0.95 : -0.95), turn, 1.15, 1.83, "700 SIZE Georgia, serif");
+      for (const k of [0, 1]) label(n[k], x, z - side * (k ? 0.95 : -0.95), turn, 1.15, 1.83, "700 100px Georgia, serif");
       if (i === 5) continue;
       const to = i < 5 ? -1 : 1;
       g.beginPath();
@@ -306,8 +306,8 @@ function fieldPaint() {
     }
   }
   // End zone letters measure 40 m by 7 m and read from inside the field.
-  label("BUFFALOES", mid, south + 4.9 * yard, Math.PI, 39.6, 7, "900 SIZE Arial, sans-serif", true);
-  label("BUFFALOES", mid, north - 4.9 * yard, 0, 39.6, 7, "900 SIZE Arial, sans-serif", true);
+  label("BUFFALOES", mid, south + 4.9 * yard, Math.PI, 39.6, 7, "900 100px Arial, sans-serif", true);
+  label("BUFFALOES", mid, north - 4.9 * yard, 0, 39.6, 7, "900 100px Arial, sans-serif", true);
   // Midfield buffalo: 13.1 m long and 9.4 m tall in the 2008 and 2016 photographs.
   // It stands on the west sideline's view, head to the south.
   g.save();
@@ -423,8 +423,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const walls: BufferGeometry[] = [];
   const roofs: BufferGeometry[] = [];
   const cladding: BufferGeometry[] = [];
-  const matrices: Matrix4[] = [],
-    colors: Color[] = [];
+  const boxes: Tinted[] = [];
   const limestone = 0xc5af93,
     pale = 0xd8d0bd,
     black = 0x232125,
@@ -440,13 +439,11 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     gold = 0xb59b55,
     rose = 0xa87b6c;
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, a = 0) {
-    matrices.push(
-      new Matrix4()
-        .makeRotationY(a)
-        .scale(new Vector3(w, h, d))
-        .setPosition(x, y, z),
-    );
-    colors.push(new Color(tint));
+    const transform = new Matrix4()
+      .makeRotationY(a)
+      .scale(new Vector3(w, h, d))
+      .setPosition(x, y, z);
+    boxes.push({ transform, color: tint });
   }
   type Bay = (s: number, y: number, offset: number, w: number, h: number, d: number, tint: number) => void;
   /** A vertical face from one plan point to the next, seen with `a` on the left. */
@@ -460,8 +457,8 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     const bay: Bay = (s, y, offset, w, h, d, tint) => box(X + c * s + n * offset, y, Z - n * s + c * offset, w, h, d, tint, yaw);
     const place = (geometry: BufferGeometry, s = 0, y = 0, offset = 0) =>
       geometry.rotateY(yaw).translate(X + c * s + n * offset, y, Z - n * s + c * offset);
-    const mass = (s: number, y0: number, y1: number, offset: number, w: number, d: number, to = walls) =>
-      to.push(place(new BoxGeometry(w, y1 - y0, d), s, (y0 + y1) / 2, offset).toNonIndexed());
+    const mass = (s: number, y0: number, y1: number, offset: number, w: number, d: number) =>
+      walls.push(place(new BoxGeometry(w, y1 - y0, d), s, (y0 + y1) / 2, offset).toNonIndexed());
     return { span, yaw, X, Z, bay, place, mass };
   };
 
@@ -840,10 +837,10 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const footing = (at: ReturnType<typeof face>) => Math.min(grade(at.X, at.Z), 0.2) - 1.5;
   const lowerStorey = (at: ReturnType<typeof face>) => at.mass(0, footing(at), seam, -0.2, at.span + 0.08, 0.6);
   const plaques: BufferGeometry[] = [];
-  const gateNames = [2, 3, 4, 5, 6];
+  const gates = 5;
   const labels = document.createElement("canvas");
   labels.width = 256;
-  labels.height = 128 * gateNames.length;
+  labels.height = 128 * gates;
   const ctx = labels.getContext("2d")!;
   ctx.fillStyle = "#161519";
   ctx.fillRect(0, 0, labels.width, labels.height);
@@ -885,15 +882,14 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     }
     at.mass(0, footing(at), wallTop + 0.25, 0.05, at.span + 0.1, 1.1);
     slot(at, 0, 6.5, 0.62, 1.05, 2.75, 5);
-    const gate = gateNames[(pavilion + 4) / 2];
-    if (pavilion % 2 === 0 && gate) {
+    if (pavilion % 2 === 0) {
       arch(at, 0, foot - 0.05, 0.6, 2.3, 3.3, limestone);
       for (const s of [-0.75, 0, 0.75]) at.bay(s, foot + 1.3, 0.7, 0.05, 2.6, 0.05, steel);
-      const n = gateNames.indexOf(gate);
-      ctx.fillText("GATE " + gate, 128, 128 * n + 66);
+      const n = pavilion / 2 + 2;
+      ctx.fillText("GATE " + (n + 2), 128, 128 * n + 66);
       const plaque = new PlaneGeometry(1.3, 0.65);
       const uv = plaque.getAttribute("uv");
-      for (let j = 0; j < uv.count; j++) uv.setY(j, 1 - (n + 1 - uv.getY(j)) / gateNames.length);
+      for (let j = 0; j < uv.count; j++) uv.setY(j, 1 - (n + 1 - uv.getY(j)) / gates);
       plaques.push(at.place(plaque, 0, foot + 4.15, 0.86));
       at.bay(0, foot + 4.15, 0.78, 1.42, 0.77, 0.12, black);
     } else {
@@ -912,8 +908,8 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     if (Math.abs(at.X - 336) < 19) continue;
     at.bay(0, 12.65, 0, at.span + 0.12, 1.3, 0.9, 0x26262a);
   }
-  spans.forEach(({ a0, pier, pavilion }, i) => {
-    if (!pier || pavilion !== undefined || i % 5 === 3) return;
+  spans.forEach(({ a0, pier }, i) => {
+    if (!pier || i % 5 === 3) return;
     const at = face(curb(a0 - 0.01), curb(a0 + 0.01));
     if (Math.abs(at.X - 336) < 19) return;
     at.bay(0, 9, 0.75, 0.2, 6.2, 0.2, 0x26262a);
@@ -1230,12 +1226,6 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const brickMesh = new Mesh(mergeGeometries(cladding), brickFinish());
   brickMesh.castShadow = brickMesh.receiveShadow = true;
   group.add(brickMesh);
-  const details = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.69 }), matrices.length);
-  matrices.forEach((m, i) => {
-    details.setMatrixAt(i, m);
-    details.setColorAt(i, colors[i]);
-  });
-  details.castShadow = details.receiveShadow = true;
-  group.add(details);
+  group.add(tintedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.69 }), boxes));
   return group;
 }

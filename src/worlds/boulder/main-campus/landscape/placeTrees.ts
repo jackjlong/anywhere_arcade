@@ -1,6 +1,6 @@
 import type { MappedTreeCollection, TreeInstance, ZoneCollection } from "./types.ts"
 
-const DEFAULT_SEED = 20261216
+const seed = 20261216
 
 interface RingPoly {
   outer: Edges
@@ -26,15 +26,6 @@ function hash(a: number, b: number, c: number, seed: number): number {
     Math.imul(c | 0, 0xc2b2ae35) ^
     Math.imul(seed | 0, 0x27d4eb2f)
   return mix(n)
-}
-
-function ringOpen(ring: number[][]): number[][] {
-  if (ring.length > 1) {
-    const a = ring[0]
-    const b = ring[ring.length - 1]
-    if (a[0] === b[0] && a[1] === b[1]) return ring.slice(0, -1)
-  }
-  return ring
 }
 
 /** Ring edges sorted into z bands, so a test only visits edges that can cross. */
@@ -104,15 +95,14 @@ function explode(zones: ZoneCollection): RingPoly[] {
   const polys: RingPoly[] = []
   for (const feature of zones.features) {
     const spacing = feature.properties.spacing
-    const conifer = feature.properties.conifer ?? 0.12
     const polygons =
       feature.geometry.type === "Polygon" ? [feature.geometry.coordinates] : feature.geometry.coordinates
     for (const rings of polygons) {
       if (!rings.length) continue
-      const outer = ringOpen(rings[0])
-      const holes = rings.slice(1).map(ringOpen)
+      const outer = rings[0]
+      const holes = rings.slice(1)
       const [minX, minZ, maxX, maxZ] = bbox(outer)
-      polys.push({ outer: edgesOf(outer), holes: holes.map(edgesOf), spacing, conifer, minX, minZ, maxX, maxZ })
+      polys.push({ outer: edgesOf(outer), holes: holes.map(edgesOf), spacing, conifer: feature.properties.conifer, minX, minZ, maxX, maxZ })
     }
   }
   return polys
@@ -178,7 +168,6 @@ class Near {
 export function placeCampusTrees(
   zones: ZoneCollection,
   mapped: MappedTreeCollection,
-  seed = DEFAULT_SEED,
 ): TreeInstance[] {
   const polys = explode(zones)
   const trees: TreeInstance[] = []

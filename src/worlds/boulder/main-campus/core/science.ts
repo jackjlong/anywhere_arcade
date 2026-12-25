@@ -1,4 +1,5 @@
 import {
+  centredBox as box,
   addBox,
   addDoors,
   addHip,
@@ -45,15 +46,6 @@ function rectangle(x: number, z: number, w: number, d: number): Pt[] {
     [1, 1],
     [-1, 1],
   ].map(([sx, sz]) => ({ x: x + (sx * w) / 2, z: z + (sz * d) / 2 }));
-}
-function box(b: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-  addBox(
-    b,
-    { x: x - w / 2, y: y - h / 2, z: z - d / 2 },
-    { x: w, y: 0, z: 0 },
-    { x: 0, y: h, z: 0 },
-    { x: 0, y: 0, z: d },
-  );
 }
 
 // Local u follows world x on a north/south front or z on an end wall.
@@ -124,7 +116,6 @@ function secondary(f: Facade, top: number, skip: (x: number, z: number) => boole
       f.building.entrances,
       f.recesses,
       f.glass,
-      1,
       f.datum + 0.8,
       f.frames,
       "standard",

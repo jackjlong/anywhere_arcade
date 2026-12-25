@@ -24,11 +24,11 @@ export function setupNavigation(
     el("dragHint").hidden = true;
     if (value) canvas.focus();
   }
-  function hint(message: string, duration = 2300) {
+  function hint(message: string) {
     el("dragHint").textContent = message;
     el("dragHint").hidden = false;
     clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => (el("dragHint").hidden = true), duration);
+    hintTimer = window.setTimeout(() => (el("dragHint").hidden = true), 2300);
   }
   function title(name: string) {
     el("place").textContent = name;
@@ -182,7 +182,6 @@ export function setupNavigation(
   const direction = el("direction"),
     nearby = el("nearby");
   function update(dt: number, now: number) {
-    if (panel.open) return;
     walker.update(dt);
     if (playing) guide.update();
     // H clears the walking view, so it hides this name with the map and place.

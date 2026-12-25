@@ -204,9 +204,6 @@ h2 {
     serif;
   letter-spacing: -0.045em;
 }
-.actions {
-  gap: 25px;
-}
 #walk,
 #retry {
   white-space: nowrap;
@@ -229,9 +226,7 @@ h2 {
   stroke-width: 2.2;
 }
 .desktop {
-  font-size: 14px;
   font-weight: 500;
-  gap: 4px;
 }
 .touch {
   display: none;
@@ -348,30 +343,11 @@ dialog button:not(.close):hover {
   }
 }
 @media (max-width: 680px) {
-  nav {
-    gap: 5px;
-  }
-  nav button,
-  #map {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-  }
-  .brand {
-    font-size: 16px;
-    gap: 6px;
-  }
   .brand img {
     width: 30px;
   }
-  #map span,
   .desktop {
     display: none;
-  }
-  .actions {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
   }
   footer {
     font-size: 9px;
@@ -383,15 +359,9 @@ dialog button:not(.close):hover {
   }
 }
 @media (max-height: 530px) {
-  #intro {
-    bottom: 36px;
-  }
   h1 {
     font-size: 38px;
     margin: 4px 0 12px;
-  }
-  #walk {
-    height: 41px;
   }
   footer {
     font-size: 9px;
@@ -403,20 +373,11 @@ dialog button:not(.close):hover {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 75px;
   width: max-content;
   border-radius: 20px;
   background: #101b21d9;
   font-size: 14px;
   padding: 10px 16px;
-}
-@media (max-width: 360px) {
-  .brand {
-    font-size: 14px;
-  }
-  header {
-    padding-inline: 12px;
-  }
 }
 .brand small {
   display: block;
@@ -426,8 +387,6 @@ dialog button:not(.close):hover {
   margin-top: 3px;
 }
 .actions {
-  flex-direction: row;
-  align-items: center;
   gap: 12px;
 }
 .tip {
@@ -550,7 +509,6 @@ dialog {
   }
   #bearing {
     left: 12px;
-    max-width: 62vw;
     font-size: 12px;
     padding: 9px 11px;
     gap: 7px;
@@ -648,9 +606,6 @@ dialog:has(#destinations:not([hidden])) {
   font-weight: 600;
   margin: 4px 0 10px;
 }
-#quick {
-  margin-top: 22px;
-}
 #lookup {
   display: block;
   width: 100%;
@@ -709,15 +664,11 @@ dialog:has(#destinations:not([hidden])) {
   #stops button {
     font-size: 12px;
     height: auto;
-    min-height: 41px;
     margin: 0;
     gap: 6px;
   }
   #stops button::after {
     display: none;
-  }
-  #quick {
-    margin: 12px 0;
   }
 }
 @media (min-width: 761px) {
@@ -738,13 +689,12 @@ dialog:has(#destinations:not([hidden])) {
 }
 #intro #place.extended {
   font-size: clamp(24px, 3vw, 48px);
-  text-wrap: balance;
 }
 #bearing {
   max-width: min(62vw, 380px);
 }
 
-/* Keep all twelve stops reachable beside a legible campus plan. */
+/* Keep the stops reachable beside a legible campus plan. */
 @media (max-width: 720px) {
   dialog:has(#destinations:not([hidden])) > .kicker {display: none;}
   dialog:has(#destinations:not([hidden])) h2 {margin: 1px 0 10px;}

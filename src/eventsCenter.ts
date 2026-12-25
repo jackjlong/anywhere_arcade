@@ -1,15 +1,13 @@
 import {
   BackSide,
-  BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  Mesh,
   MeshStandardMaterial,
 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import { boardFormed, projectConcrete } from "./fiske.ts";
-import { extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
+import { campusMaterial, finish, extruded, masonryKit, surface, type Elevation, type P2, type P3 } from "./masonry.ts";
 
 type Ring = number[][];
 
@@ -19,15 +17,10 @@ type Ring = number[][];
 // lower outer wall on the survey outline, dark panels at the corners and rows of solar
 // panels on a flat roof. The mapped east porch sets the scale, good to about half a metre.
 // The other three sides repeat the east one as a guess.
-export const eventsCenterId = 46938886;
+const eventsCenterId = 46938886;
 export const eventsCenterIds = new Set([eventsCenterId]);
 
 const site = sites.find((item) => item.id === eventsCenterId)!;
-const ring = site.ring as Ring;
-
-export const eventsCenterRing = ring.map(([x, z]) => ({ x, z }));
-export const rings = [eventsCenterRing];
-
 // World heights. The survey ground falls from about -6 in the south to -13 in the north.
 const FOOT = -16;
 const EAVE = -2.9; // outer wall
@@ -71,16 +64,10 @@ const blocks: P2[][] = [
 export function createEventsCenter(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "cu-events-center";
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const doorMat = shared("doors");
-  const tile = shared("terracotta-roofs").clone();
+  const doorMat = campusMaterial(buildings, "doors");
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.side = DoubleSide;
   tile.shadowSide = BackSide;
-  const finish = (color: number, roughness: number, metalness = 0) => new MeshStandardMaterial({ color, roughness, metalness });
   const concrete = boardFormed();
   const pale = finish(0xc3bbae, 0.9);
   const dark = finish(0x23272d, 0.6, 0.15);
@@ -89,11 +76,11 @@ export function createEventsCenter(ground: Elevation, buildings: Group) {
   const solar = finish(0x252d36, 0.8);
   const { add, box, bar, flush } = masonryKit(group, { glass, metal, trim: pale, name: "events-parts" });
 
-  const prism = (plan: Ring, y0: number, y1: number, material = concrete, name = "events-walls") => {
+  const prism = (plan: Ring, y0: number, y1: number) => {
     const geometry = extruded(plan.map(([x, z]): P2 => [x, -z]), y1 - y0).rotateX(-Math.PI / 2).translate(0, y0, 0);
     geometry.computeVertexNormals();
     projectConcrete(geometry);
-    return add(geometry, material, name);
+    return add(geometry, concrete, "events-walls");
   };
   /** Pale line along the top of a wall. */
   const coping = (plan: Ring, y: number) =>
