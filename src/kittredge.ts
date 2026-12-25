@@ -358,6 +358,8 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     const ring = site.ring as Ring;
     const area = signedArea(ring);
     for (const entrance of site.entrances) {
+      // Neighbouring parts of a hall list the doors between them twice.
+      if (doors.some((door) => door.x === entrance.x && door.z === entrance.z)) continue;
       let bestD = Infinity;
       let yaw = 0;
       for (let i = 0; i < ring.length; i++) {
