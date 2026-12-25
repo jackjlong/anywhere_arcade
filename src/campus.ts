@@ -53,6 +53,7 @@ import {
   SphereGeometry,
   WebGLRenderer,
   BackSide,
+  BufferGeometry,
   Box3,
   Vector3,
   CustomToneMapping,
@@ -514,6 +515,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     }
   };
 
+  separateBindings(scene);
+
   return {
     scene,
     sun,
@@ -660,6 +663,27 @@ function farTier(mesh: InstancedMesh): InstancedMesh {
   mesh.parent?.add(far);
   mesh.userData.far = far;
   return far;
+}
+
+/** three keeps attribute bindings per geometry, so instanced meshes sharing one
+ * rebind everything at each draw. Give each its own object over the same buffers. */
+function separateBindings(scene: Scene) {
+  const taken = new Set<BufferGeometry>();
+  scene.traverse((child) => {
+    if (!(child instanceof InstancedMesh)) return;
+    const shared = child.geometry as BufferGeometry;
+    if (!taken.has(shared)) {
+      taken.add(shared);
+      return;
+    }
+    const own = new BufferGeometry();
+    own.setIndex(shared.index);
+    for (const [name, attribute] of Object.entries(shared.attributes)) own.setAttribute(name, attribute);
+    own.groups = shared.groups;
+    own.boundingBox = shared.boundingBox;
+    own.boundingSphere = shared.boundingSphere;
+    child.geometry = own;
+  });
 }
 
 function outdoorEnvironment(renderer: WebGLRenderer) {
