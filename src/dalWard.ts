@@ -879,11 +879,14 @@ function championsHall(group: Group, mats: Mats) {
   box(limestone, 447.6, 448.9, 1.4, 1.8, court[0] - 0.1, court[1] + 0.1);
   lights("E", 448.8, [-152.5, -149.7, -146.9], [[-2.6, 0], [-7.4, -4.4]], 1.6);
 
-  // Field side. Each stretch is drawn square to its own wall and turned into place.
+  // Field side. Each stretch is drawn square to its own wall and turned into place. The
+  // ends are survey corners. The bend between the loggias is not: the west-stand and
+  // end-zone photographs both put it 3 m north of the survey's (406.61, -159.7), give or
+  // take half a metre.
   const corners: P2[] = [
     [379.78, -179.61],
     [394.98, -171.94],
-    [406.61, -159.7],
+    [405.65, -162.65],
     [409.31, -147.94],
     [409.41, -142.65],
   ];
@@ -948,9 +951,9 @@ function championsHall(group: Group, mats: Mats) {
   plan(
     [
       [394.98, -171.94],
-      [396.39, -173.28],
-      [408.39, -160.66],
-      [411.2, -148.38],
+      [396.23, -173.37],
+      [407.35, -163.69],
+      [411.15, -148.4],
       [410, -147.9],
       [410, -142.7],
       [436.5, -142.7],
@@ -961,29 +964,18 @@ function championsHall(group: Group, mats: Mats) {
     DECK - 0.1,
   );
   group.add(shaded(extrude([...corners.slice(1), [436.5, -142.65], [436.4, -188], [402.6, -188]], DECK - 0.1, DECK, "tile"), pale));
-  const loggias: [number, P2[], number[]][] = [
-    [
-      1,
-      [
-        [0.15, 3.05],
-        [3.9, 6.9],
-        [7.8, 10.85],
-        [11.75, 14.75],
-      ],
-      [0.65, 2.5, 4.4, 6.35, 8.35, 10.3, 12.3, 14.3],
-    ],
-    [
-      2,
-      [
-        [-1.1, 1.65],
-        [2.95, 5.75],
-        [6.9, 9.85],
-        [10.4, 11.7],
-      ].map(([a, b]): P2 => [Math.max(a, 0.35), b]),
-      [1, 3.1, 5.15, 7.25, 9.3, 11.15],
-    ],
+  // The seats' walkway stops at the survey line, so carry it back to the wall in its color,
+  // starting just under its edge.
+  const walkway = new MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.82 });
+  group.add(shaded(extrude([corners[1], [394.76, -171.73], [406.39, -159.49], [406.61, -159.7], corners[2]], -3.56, -3.26, "sandstone"), walkway));
+  // Eight even openings, four on each side of the bend, under two small windows apiece.
+  const loggias: [number, number, number][] = [
+    [1, 0.15, 0.85],
+    [2, 0.4, 1],
   ];
-  for (const [i, open, small] of loggias) {
+  for (const [i, first, light] of loggias) {
+    const open = [0, 1, 2, 3].map((n): P2 => [first + n * 3.6, first + n * 3.6 + 2.85]);
+    const small = Array.from({ length: 8 }, (_, n) => light + n * 1.8);
     const bay = stretch(i);
     const w = bay.span;
     const thick = 1.9;
@@ -1041,9 +1033,9 @@ export function createDalWard(_ground: Elevation, buildings: Group) {
   };
   const stone = shared("sandstone-walls").clone();
   stone.color.setRGB(1.12, 1.14, 1.1);
-  // Champions sandstone is a warmer golden buff in the 2016 field photographs.
+  // Champions sandstone is a pale tan, sampled on the 2016 west-stand photograph.
   const buff = stone.clone();
-  buff.color.setRGB(1.18, 1.1, 0.96);
+  buff.color.setRGB(1.19, 1.58, 1.8);
   const tile = shared("terracotta-roofs").clone();
   tile.side = DoubleSide;
   const limestone = shared("limestone-trim");

@@ -2,7 +2,7 @@
 
 ## December 24, 2026 · Landmarks rebuilt from photographs
 
-The campus now has one painted look, and its main landmarks were rebuilt by finding where each photographer stood and measuring from there. The branch is `feat/m1-preview`. The [reference brief](docs/MAIN_CAMPUS_REFERENCES.md) lists what is measured, what is a guess and what still looks wrong. The [style guide](docs/STYLE.md) explains the shared look.
+The campus now has one painted look, and its main landmarks were rebuilt by finding where each photographer stood and measuring from there. The work is merged into `main`. The [reference brief](docs/MAIN_CAMPUS_REFERENCES.md) lists what is measured, what is a guess and what still looks wrong. The [style guide](docs/STYLE.md) explains the shared look.
 
 - **Look.** One late-afternoon light, painted sky, haze and palette in `src/look.ts`. Walks are the warm tan measured from photographs.
 - **Setting.** The Flatirons and meadows follow outlines traced in a campus aerial. Distant trees connect to the foothills, the pale gap at the edge of the ground is closed, and roads no longer smear past the edge of the map.
