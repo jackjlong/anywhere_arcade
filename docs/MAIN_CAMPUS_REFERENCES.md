@@ -112,6 +112,8 @@ The inspection build can render from any solved camera with `campusCamera({ x, y
 
 **Measured from photographs.** `src/umc.ts` is laid out from a camera solve of the west Commons photo, two southwest terrace photos, a 2012 north entrance photo and the Commons aerial. Plan positions stay on OSM way `46217915`. Heights are world heights, anchored to the surveyed ground at the west podium.
 
+**Survey record.** The footprint is [way 46217915](https://api.openstreetmap.org/api/0.6/way/46217915/full), version 27 of September 13, 2025, retrieved December 16, 2026. Its mapped entrances are nodes 2136688319 and 2136688323 (main), 2703445615, 2703445617, 8260725321 and 8260725322. The fountain is node 2261042701. Bicycle racks are nodes 2144234616, 2142857678, 2703445643 and 2138298842. [USGS 3DEP](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples) bare-earth samples (raster 72608, 1 m, bilinear, NAVD88) put the ground around the walls at 1648.5 to 1653.2 m and the Norlin lawn origin at 1647.321 m. The game's 15.6 m ground grid uses 1646.90 m for that origin, so do not mix the two sets of heights.
+
 The inspection build can render from any solved camera with `campusCamera({ x, y, z, yaw, pitch, fov })`.
 
 | Photograph | x | y | z | yaw | pitch | fov |
@@ -370,6 +372,7 @@ Use these after the priority landmarks. Historic west halls already have dedicat
 - [Aden hall.JPG](https://commons.wikimedia.org/wiki/File:Aden_hall.JPG) — low sandstone residence; tile hips; tall chimney; punched windows.
 - Also on Commons: Brackett, Cockerell, Hallett, Libby, Cheyenne Arapaho, Crosman. [Main Campus category](https://commons.wikimedia.org/wiki/Category:University_of_Colorado_Boulder_-_Main_Campus)
 - CU: [Farrand Field scenic](https://www.colorado.edu/news/formedia/scenic-photo-opportunities), [Farrand renovation](https://www.colorado.edu/fm/farrand-renovation)
+- Farrand Field is [way 203796978](https://api.openstreetmap.org/api/0.6/way/203796978/full), version 13 of April 25, 2022, retrieved December 16, 2026. The same 1 m USGS samples as the [UMC](#2-university-memorial-center) put its edge between 3.3 m below and 0.4 m above the Norlin lawn. Its bicycle racks are nodes 2138298834, 2138298835 and 2138298836. The 1 m heights at each vertex are in commit `9ee93a5`.
 - Live `southern.ts` already carries Baker’s south porch, Imig’s concert wing, and Farrand’s courtyard chimneys. Remaining gaps are smaller trim counts.
 
 ### Center for Community

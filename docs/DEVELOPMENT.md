@@ -49,7 +49,7 @@ The outer mesh, routes and collision code use the same east-positive x and south
 | Buildings, roads, landscape, exterior context | `data/processed/boulder/main-campus/` contains the local records. See [source credits](../THIRD_PARTY.md). |
 | Additional districts | `scripts/districts.py` writes the data. `src/districts.ts` defines terrain sampling, work fences, crossings and planting. `src/perimeter.ts` and `src/districtFronts.ts` build the exterior mesh. |
 | Core buildings | `src/worlds/boulder/main-campus/core/` owns the footprint catalogue, district builders, shared facade parts and render batches. |
-| Grounds, trees, UMC | The sibling `grounds/`, `landscape/` and `umc-farrand/` directories own generation and validation. |
+| Grounds, trees | The sibling `grounds/` and `landscape/` directories own generation and validation. |
 | Measured landmarks | `src/koelbel.ts`, `src/umc.ts`, `src/engineering.ts` with `src/engineeringCourt.ts`, `src/folsom.ts`, `src/dalWard.ts` (Dal Ward and Champions Center), `src/kittredge.ts`, `src/wolfLaw.ts`, `src/fiske.ts` and `src/eventsCenter.ts`. Read the [reference brief](MAIN_CAMPUS_REFERENCES.md) first. |
 | Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
 | Building names on approach | `src/wayfinding/facing.ts` picks the building ahead. `src/wayfinding/label.ts` shows its name. |
@@ -68,7 +68,7 @@ Check the doorway both from the path and while jumping away from the wall. The c
 
 Run from the repository root with the locked dependencies installed.
 
-1. `npm run check` type-checks the app, runs the district, motion, visibility, daylight and wayfinding tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
+1. `npm run check` type-checks the app, runs the district, motion, visibility, daylight and wayfinding tests, then validates core buildings, landscape and grounds. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
 2. `npm run offline` builds the static site and the portable file. It checks relative bundle paths, image bytes and embedded credits. CI runs both steps with Node 22. The single JavaScript chunk exceeds Vite's default warning threshold.
 3. For interactive changes use the existing separate Playwright WebKit installation. If needed, point `NODE_PATH` at its node_modules directory. No browser dependency is bundled with the app.
 
