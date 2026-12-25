@@ -424,12 +424,21 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   ]);
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
+  // True while the camera, trees and light stay where the last pass saw them.
+  let settled = false;
   function cull(camera: Camera, clear = false) {
-    view.reach = clear ? Infinity : massing;
+    const limit = clear ? Infinity : massing;
+    if (limit !== view.reach) settled = false;
+    view.reach = limit;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
-    if (view.update(camera, sunlight)) sun.shadow.needsUpdate = true;
+    if (view.update(camera, sunlight)) {
+      sun.shadow.needsUpdate = true;
+      settled = false;
+    }
+    if (settled) return view;
+    settled = true;
     cullLandmarks(view, sun.shadow.getFrustum());
     for (const batch of treesInView) batch.cull(view);
     grass.update(view, camera.position);
@@ -451,6 +460,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   scene.add(horizonTrees.group);
   instanceBatches.push(...horizonTrees.filters);
   const compact = (x: number, z: number) => {
+    settled = false;
     horizonTrees.compact(x, z);
     const near: TreeInstance[] = [];
     for (const tree of trees) {
