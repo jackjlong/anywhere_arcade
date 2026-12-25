@@ -39,7 +39,11 @@ async function playable(page) {
   );
   assert(await page.evaluate(() => window.__campusReady));
   assert(await page.isHidden("#loading"));
-  assert(await page.evaluate(() => window.campusSnapshot().avatar && window.campusSnapshot().triangles > 1000));
+  // Being drawn is not enough: the student must stand in view on the quad.
+  const pose = await page.evaluate(() => window.campusSnapshot());
+  assert(pose.avatar && pose.triangles > 50000, JSON.stringify(pose));
+  assert(pose.headNdc < 1 && pose.feetNdc > -1 && pose.headNdc > pose.feetNdc, JSON.stringify(pose));
+  assert(Math.hypot(pose.x + 100.75, pose.z + 1.12) < 0.02, JSON.stringify(pose));
 }
 
 // A slow image must not cause a forced reload or leave a retry button over play.
@@ -101,9 +105,8 @@ async function openingFrame(browser, url, output) {
   }
 }
 
-module.exports = async function recovery(browser, url, output, snapshot) {
-  await openingFrame(browser, url, output);
-  for (const kind of ["style", "script", "webgl", "asset", "context"]) {
+module.exports = async function recovery(browser, url, output, snapshot, together) {
+  const failure = async (kind) => {
     const phone = kind === "context";
     const page = await browser.newPage(
       phone
@@ -163,6 +166,11 @@ module.exports = async function recovery(browser, url, output, snapshot) {
     } finally {
       await page.close();
     }
-  }
-  await slowLoad(browser, url, output);
+  };
+  // The slow download waits 15 seconds, so start it first.
+  await together([
+    () => slowLoad(browser, url, output),
+    () => openingFrame(browser, url, output),
+    ...["style", "script", "webgl", "asset", "context"].map((kind) => () => failure(kind)),
+  ]);
 };

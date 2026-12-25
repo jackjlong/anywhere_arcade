@@ -76,11 +76,13 @@ Run from the repository root with the locked dependencies installed.
 npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
 ```
 
-The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Each map stop must show its own name and place. The default run uses up to four pages at once, so take the frame intervals it prints from `GUIDE_ONLY=1` instead. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+
+The runner stops if `dist/` is older than the source it was built from. A portable file from another path skips this check. The runner serves on port 5187, or the next free port when another run has it.
 
 ### Verifying the expanded campus
 
-Use a separate output directory for each run. Keep the source checkout and standalone file at the same revision. The cross-campus test reads collision geometry from the loaded game and runs the checkout’s guide and motion functions in Node at a fixed 30 Hz. It does not render the whole walk. The optional per-building sweep resets to the quad before each record. The 18-leg loop preserves position and velocity between destinations.
+Use a separate output directory for each run. Keep the source checkout and standalone file at the same revision. The cross-campus test reads collision geometry from the loaded game and runs the checkout’s guide and motion functions in Node at a fixed 30 Hz. It does not render the whole walk. The optional per-building sweep resets to the quad before each record, so six threads share it. The 18-leg loop preserves position and velocity between destinations.
 
 ```sh
 CROSS_CAMPUS=1 EVERY_BUILDING=1 npm run check:browser -- "$PWD/checks.local/walks" "dist/CU Boulder Sim.html"
@@ -115,7 +117,7 @@ Run this separately after the production build using the same WebKit installatio
 RECOVERY_ONLY=1 npm run check:browser -- "$PWD/checks.local/recovery" "dist/CU Boulder Sim.html"
 ```
 
-The runner first checks the foreground canopy in a frozen 1440 × 900 quad view. If the opening camera or landscaping changes, inspect the screenshot before adjusting the upper-left sample. It then returns one 404 for each of the stylesheet, module and terrain image in separate sessions. It also simulates unavailable WebGL 2 and dispatches a context loss event with the offline map open. Each case checks disabled gameplay, a retry, a rendered avatar and a working map. A final check holds the terrain request past the retry prompt and then lets it finish. The event test leaves the host graphics device alone. GitHub Actions runs the source and packaging checks. These browser checks run locally.
+The cases run at once on separate pages. One checks the foreground canopy in a frozen 1440 × 900 quad view. If the opening camera or landscaping changes, inspect the screenshot before adjusting the upper-left sample. Others return one 404 for each of the stylesheet, module and terrain image in separate sessions. The runner also simulates unavailable WebGL 2 and dispatches a context loss event with the offline map open. Each case checks disabled gameplay, a retry, a rendered avatar and a working map. The last case holds the terrain request past the retry prompt and then lets it finish. The event test leaves the host graphics device alone. GitHub Actions runs the source and packaging checks. These browser checks run locally.
 
 ## Coordinating a change
 
