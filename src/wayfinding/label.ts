@@ -2,7 +2,7 @@ import { stops } from "../map.ts";
 import { sites as districts } from "../districts.ts";
 import { folsomNorth, folsomOutline } from "../folsom.ts";
 import { sewallHall } from "../sewall.ts";
-import { coreBuildings } from "../worlds/boulder/main-campus/core/buildings.ts";
+import { coreBuildings } from "../worlds/boulder/main-campus/core/footprints.ts";
 import type { Walker } from "../walk.ts";
 import { facing, outlines } from "./facing.ts";
 

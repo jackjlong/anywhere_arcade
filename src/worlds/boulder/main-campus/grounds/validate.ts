@@ -1,12 +1,11 @@
 /**
- * Checks the processed grounds and the ribbon/polygon meshes.
+ * Checks the processed grounds.
  * Run: node --experimental-strip-types src/worlds/boulder/main-campus/grounds/validate.ts
  */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { METERS_PER_DEGREE_LAT, METERS_PER_DEGREE_LON, ORIGIN_LAT, ORIGIN_LON, fromCoordinate, project } from "./coordinates.ts";
-import { buildRibbon, horizontalArea, lineLength, triangulateRing } from "./mesh.ts";
+import { METERS_PER_DEGREE_LAT, METERS_PER_DEGREE_LON, ORIGIN_LAT, ORIGIN_LON, project } from "./coordinates.ts";
 import type { GeoCollection, GreenProps, Landmark, LineProps, PlazaProps } from "./types.ts";
 
 const root = resolve(import.meta.dirname, "../../../../../");
@@ -16,50 +15,14 @@ function load<T>(name: string): T {
   return JSON.parse(readFileSync(resolve(dir, name), "utf8")) as T;
 }
 
-function fail(message: string): never {
-  throw new Error(message);
-}
-
 function assert(condition: unknown, message: string): void {
-  if (!condition) fail(message);
+  if (!condition) throw new Error(message);
 }
 
-function meshSelfTest(): void {
-  const straight = [
-    { x: 0, y: 0, z: 0 },
-    { x: 10, y: 0, z: 0 },
-  ];
-  const ribbon = buildRibbon(straight, 2);
-  assert(ribbon, "straight ribbon");
-  const area = horizontalArea(ribbon!);
-  assert(Math.abs(area - 20) < 0.05, `straight area ${area}`);
-
-  const elbow = [
-    { x: 0, y: 0, z: 0 },
-    { x: 10, y: 0, z: 0 },
-    { x: 10, y: 0, z: 10 },
-  ];
-  const bent = buildRibbon(elbow, 2);
-  assert(bent, "elbow ribbon");
-  const bentArea = horizontalArea(bent!);
-  assert(bentArea > 32 && bentArea < 48, `elbow area ${bentArea}`);
-  for (let i = 0; i < bent!.positions.length; i++) {
-    assert(Number.isFinite(bent!.positions[i]), "finite elbow vertex");
-  }
-
-  const square = [
-    { x: 0, y: 1, z: 0 },
-    { x: 4, y: 1, z: 0 },
-    { x: 4, y: 1, z: 3 },
-    { x: 0, y: 1, z: 3 },
-  ];
-  const tris = triangulateRing(square);
-  assert(tris, "square triangulation");
-  assert(Math.abs(horizontalArea(tris!) - 12) < 0.05, `square area ${horizontalArea(tris!)}`);
-
-  const origin = project(ORIGIN_LAT, ORIGIN_LON);
-  assert(Math.abs(origin.x) < 1e-6 && Math.abs(origin.z) < 1e-6, "origin projects to 0");
-  assert(METERS_PER_DEGREE_LAT > 110000 && METERS_PER_DEGREE_LON > 80000, "meter scale");
+function ringArea([ring]: number[][][]): number {
+  let area = 0;
+  for (let i = 0; i < ring.length - 1; i++) area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  return Math.abs(area) / 2;
 }
 
 function networkCheck(roads: GeoCollection<LineProps>): void {
@@ -111,6 +74,7 @@ function networkCheck(roads: GeoCollection<LineProps>): void {
         unite(ids[i - 1], id);
       }
     }
+    assert(featureLength > 0.02, `line ${feature.properties.osm_id} has no length`);
     length += featureLength;
     lengthAt.set(ids[0], (lengthAt.get(ids[0]) ?? 0) + featureLength);
   }
@@ -133,7 +97,9 @@ function networkCheck(roads: GeoCollection<LineProps>): void {
 }
 
 function main(): void {
-  meshSelfTest();
+  const origin = project(ORIGIN_LAT, ORIGIN_LON);
+  assert(Math.abs(origin.x) < 1e-6 && Math.abs(origin.z) < 1e-6, "origin projects to 0");
+  assert(METERS_PER_DEGREE_LAT > 110000 && METERS_PER_DEGREE_LON > 80000, "meter scale");
   const roads = load<GeoCollection<LineProps>>("roads.geojson");
   const plazas = load<GeoCollection<PlazaProps>>("plazas.geojson");
   const greens = load<GeoCollection<GreenProps>>("greens.geojson");
@@ -156,14 +122,14 @@ function main(): void {
   }
   let greenArea = 0;
   for (const feature of greens.features) {
-    const ring = (feature.geometry.coordinates as number[][][])[0];
-    let area = 0;
-    for (let i = 0; i < ring.length - 1; i++) {
-      area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
-    }
-    greenArea += Math.abs(area) / 2;
+    const area = ringArea(feature.geometry.coordinates as number[][][]);
+    assert(area > 30, `${feature.properties.osm_id} is tiny`);
+    greenArea += area;
   }
   assert(greenArea > 50000, `lawns only ${Math.round(greenArea)} m2`);
+  for (const feature of plazas.features) {
+    assert(ringArea(feature.geometry.coordinates as number[][][]) > 1, `plaza ${feature.properties.osm_id} is flat`);
+  }
 
   const names = new Set(landmarks.map((item) => item.name));
   for (const required of ["Norlin Quadrangle", "Pleasant Street", "Euclid Avenue", "Farrand Field", "Engebretson Quad"]) {
@@ -173,38 +139,13 @@ function main(): void {
     assert(landmark.note.length > 20 && !landmark.note.includes("\n"), `note ${landmark.name}`);
   }
 
-  let meshCount = 0;
-  let meshArea = 0;
-  for (const feature of roads.features) {
-    const coords = (feature.geometry.coordinates as number[][]).map(fromCoordinate);
-    const mesh = buildRibbon(coords, feature.properties.width_m);
-    assert(mesh, `mesh ${feature.properties.osm_id}`);
-    const area = horizontalArea(mesh!);
-    const length = lineLength(coords);
-    const expected = length * feature.properties.width_m;
-    assert(area > expected * 0.7 && area < expected * 1.45, `ribbon area ${feature.properties.osm_id} ${area} vs ${expected}`);
-    meshCount += 1;
-    meshArea += area;
-  }
-  for (const feature of greens.features) {
-    const ring = (feature.geometry.coordinates as number[][][])[0].map(fromCoordinate);
-    const mesh = triangulateRing(ring);
-    assert(mesh, `green mesh ${feature.properties.osm_id}`);
-    assert(horizontalArea(mesh!) > 30, `${feature.properties.osm_id} is tiny`);
-  }
-  for (const feature of plazas.features) {
-    const ring = (feature.geometry.coordinates as number[][][])[0].map(fromCoordinate);
-    const mesh = triangulateRing(ring);
-    assert(mesh, `plaza mesh ${feature.properties.osm_id}`);
-  }
-
   networkCheck(roads);
   const pathKm = sources.kilometers.path ?? 0;
   const streetKm = sources.kilometers.street ?? 0;
   assert(pathKm > 15, `paths only ${pathKm} km`);
   assert(streetKm > 2, `streets only ${streetKm} km`);
   console.log(
-    `ok roads ${roads.features.length} plazas ${plazas.features.length} greens ${greens.features.length} meshes ${meshCount} ribbon area ${Math.round(meshArea)} m2`,
+    `ok roads ${roads.features.length} plazas ${plazas.features.length} greens ${greens.features.length}`,
   );
 }
 

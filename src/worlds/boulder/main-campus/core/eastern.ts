@@ -6,7 +6,6 @@ import {
   addBox,
   addWalls,
   addCornice,
-  addPyramid,
   mass,
   clipX,
   clipZ,
@@ -57,7 +56,6 @@ export function eastern(f: Facade): boolean {
       mainsForDuane,
       recesses,
       glass,
-      1,
       base + 1,
       frames,
       "gallery",
@@ -67,14 +65,6 @@ export function eastern(f: Facade): boolean {
   addDoors(doors, ring, base, mainsForDuane, trim, glass, elevationAt);
 
   return true;
-}
-
-export function championsTower({ walls, trim, tile, recesses, glass, frames, datum }: Facade) {
-  const tower = square({ x: 444.8, z: -198.7 }, 8.48);
-  addWalls(walls, tower, datum + 29, datum + 42.2);
-  addCornice(trim, tower, datum + 42.2);
-  addPyramid(tile, tower, datum + 42.2, 2.8, 0.34);
-  addOpenings(tower, datum + 32, datum + 42, [], recesses, glass, 1, datum + 32.7, frames);
 }
 
 // CU Athletics 2018 guide, p. 15. The gable is the full width of the field.

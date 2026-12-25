@@ -45,7 +45,6 @@ export interface Facade extends FacadeBatches {
   ring: Pt[];
   y0: number;
   datum: number;
-  levels: number;
   hallEave: number;
   mains: Pt[];
   elevationAt: (x: number, z: number) => number;
@@ -433,7 +432,6 @@ function addOpenings(
   doors: Pt[],
   recesses: Bay[],
   glass: Bay[],
-  depthScale = 1,
   yStart = y0 + 1.25,
   frames?: Bay[],
   type: "standard" | "paired" | "gallery" = "standard",
@@ -455,7 +453,7 @@ function addOpenings(
     const oz = -iz;
     // Socket into a narrow limestone surround. The glass is a single plane
     // just inside the projection of the sill, including on east-facing walls.
-    const depth = 0.115 * depthScale;
+    const depth = 0.115;
     const outward = depth * 0.37;
     const margin = len > 8 ? 1.15 : 0.58;
     const paired = type === "paired" && len > 8;
@@ -684,9 +682,7 @@ export {
   pushBay,
   addOpenings,
   addDoors,
-  scale,
   Bucket,
   type Pt,
-  type Vec,
   type Bay,
 };

@@ -50,7 +50,7 @@ export function southern(f: Facade): boolean {
       if (Math.abs(z - 196.28) < 0.45 && x > 244.8 && x < 272.1) continue;
       if (Math.abs(x - 232.92) < 0.4 && z > 196 && z < 210) continue;
       if (Math.abs(x - 283.91) < 0.4 && z > 196 && z < 210) continue;
-      addOpenings([a, b], base, base + 14.05, mains, recesses, glass, 1, base + 0.95, frames);
+      addOpenings([a, b], base, base + 14.05, mains, recesses, glass, base + 0.95, frames);
     }
     addDoors(doors, ring, base, mains, trim, glass, elevationAt);
     return true;
@@ -100,7 +100,6 @@ export function southern(f: Facade): boolean {
         [],
         recesses,
         glass,
-        1,
         datum + 1.11,
         frames,
         "standard",
@@ -115,7 +114,6 @@ export function southern(f: Facade): boolean {
       mains,
       recesses,
       glass,
-      1,
       datum + (arcade ? 4.39 : 0.99),
       frames,
       music ? "standard" : "paired",
@@ -196,12 +194,13 @@ function addBaker(
     const gable = rect(stack, 202.8, 11.65, 28.12);
     addWalls(walls, gable, y0 + eave - 0.15, y0 + 17.54);
     addSouthGable(walls, gable, y0 + 17.54, 2.17, 0);
-    const ridge = rect(stack, 202.8, 11.73, 28.44);
+    const z0 = 202.8 - 14.22,
+      z1 = 202.8 + 14.22;
     for (const slope of [-1, 1]) {
       const outer = stack + slope * 5.97;
-      const a = { x: outer, y: y0 + 17.56, z: ridge[0].z };
-      const b = { x: stack, y: y0 + 19.77, z: ridge[0].z };
-      tile.face([a, b, { ...b, z: ridge[2].z }, { ...a, z: ridge[2].z }], { x: slope, y: 1, z: 0 });
+      const a = { x: outer, y: y0 + 17.56, z: z0 };
+      const b = { x: stack, y: y0 + 19.77, z: z0 };
+      tile.face([a, b, { ...b, z: z1 }, { ...a, z: z1 }], { x: slope, y: 1, z: 0 });
     }
     const vent = stack + side * 0.37;
     archedChimney(walls, trim, doors, vent, 216.91, y0 + 16.9, 3.7, 2.26, 4.85);
@@ -776,7 +775,7 @@ function farrandEast(
       { x: 0, y: 5.35, z: 0 },
       { x: 0, y: 0, z: 7.7 },
     );
-    eastGable(tile, 458.15, 462.45, z, top + 4.85, 1.85, 4.05);
+    westGable(tile, 458.15, 462.45, z, top + 4.85, 1.85, 4.05);
     for (const dz of [-1.35, 1.35]) {
       northArch(trim, doors, 460.55, top - 0.55, z + dz, 2.05, 3.15, 1, 0);
       pushBay(glass, 460.7, top + 1.05, z + dz, 0, 1, -1, 0, 1.45, 2.15, 1);
@@ -811,18 +810,6 @@ function farrandEast(
   }
 }
 
-function eastGable(
-  tile: Bucket,
-  x0: number,
-  x1: number,
-  z: number,
-  yEave: number,
-  rise: number,
-  half: number,
-) {
-  westGable(tile, x0, x1, z, yEave, rise, half);
-}
-
 function rect(x: number, z: number, w: number, d: number): Pt[] {
   return [
     { x: x - w / 2, z: z - d / 2 },
@@ -847,8 +834,8 @@ function farrandRoofs(tile: Bucket, eave: number) {
   for (const [x, z, w, d, rise] of wings) addHip(tile, rect(x, z, w, d), eave, rise, 0.52);
   westGable(tile, 398.3, 406.4, 277.4, eave + 0.08, 2.15, 4.55);
   westGable(tile, 398.3, 406.4, 317.6, eave + 0.08, 2.15, 4.55);
-  eastGable(tile, 459.8, 468.5, 277.6, eave + 0.08, 2.15, 4.55);
-  eastGable(tile, 459.8, 468.5, 317.8, eave + 0.08, 2.15, 4.55);
+  westGable(tile, 459.8, 468.5, 277.6, eave + 0.08, 2.15, 4.55);
+  westGable(tile, 459.8, 468.5, 317.8, eave + 0.08, 2.15, 4.55);
 }
 
 /** Klauder dovecote stack: sandstone shaft, arched vents, limestone cap. */

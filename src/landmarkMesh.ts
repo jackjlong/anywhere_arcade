@@ -1,13 +1,6 @@
 import { InstancedMesh, Matrix4, Mesh, type BufferGeometry, type Group, type Material } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-/** The shared sash faces into the building because core bays use an inward
- * axis. Standalone landmarks place panes with yaw along the outward normal,
- * so turn the sash around and stand it just proud of its solid surround. */
-export function outwardSash(sash: BufferGeometry, proud = 0.1) {
-  return sash.clone().rotateY(Math.PI).translate(0, 0, proud);
-}
-
 /** Bake a landmark's fixed parts into one mesh per material. Trim, rails and
  * steps are authored as separate boxes, which otherwise cost a draw each. */
 export function mergeStatic(group: Group) {
@@ -22,7 +15,6 @@ export function mergeStatic(group: Group) {
     if (matrix.determinant() < 0) return;
     const geometry: BufferGeometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
     geometry.applyMatrix4(matrix);
-    geometry.clearGroups();
     const layout = Object.keys(geometry.attributes).sort().join();
     const key = [(child.material as Material).uuid, child.castShadow, child.receiveShadow, layout].join("|");
     const batch = batches.get(key) ?? { source: child as Mesh, parts: [] as BufferGeometry[], meshes: [] as Mesh[] };

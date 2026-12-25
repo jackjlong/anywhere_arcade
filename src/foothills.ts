@@ -210,8 +210,6 @@ function slabs(ground: Ground) {
   const random = () => (seed = Math.imul(seed, 48271) >>> 0) / 4294967296;
   const positions: number[] = [];
   const colors: number[] = [];
-  const a = new Vector3(),
-    b = new Vector3();
   const triangle = (points: Vector3[], tone: Color, shades: number[]) => {
     points.forEach((p, i) => {
       positions.push(p.x, p.y, p.z);
@@ -243,13 +241,13 @@ function slabs(ground: Ground) {
       // The broken edges drop straight back into the hill.
       ring.forEach((p, i) => {
         const q = ring[(i + 1) % ring.length];
-        const root = (v: Vector3, out: Vector3) => {
-          out.copy(v).addScaledVector(normal, -26);
+        const root = (v: Vector3) => {
+          const out = v.clone().addScaledVector(normal, -26);
           out.y = Math.min(out.y, ground(out.x, out.z) - 12);
-          return out.clone();
+          return out;
         };
-        const low = root(p, a),
-          next = root(q, b);
+        const low = root(p),
+          next = root(q);
         triangle([p, low, q], shadowFlank, [1, 0.8, 1]);
         triangle([q, low, next], shadowFlank, [1, 0.8, 0.8]);
       });

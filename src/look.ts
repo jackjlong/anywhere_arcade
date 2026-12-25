@@ -77,11 +77,7 @@ export const hazeAt = (metres: number, density: number = air.density) =>
   air.most * (1 - Math.exp(-metres * density));
 
 /** How far each kind of thing is drawn, in metres. Mountains have no limit. */
-export const reach = (mobile: boolean) => ({
-  massing: mobile ? 1700 : 3000,
-  windows: mobile ? 520 : 900,
-  detail: mobile ? 240 : 420,
-});
+export const massingReach = (mobile: boolean) => (mobile ? 1700 : 3000);
 
 const linear = new Color();
 /** A palette color as a linear GLSL constant. */

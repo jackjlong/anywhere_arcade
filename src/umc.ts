@@ -944,7 +944,7 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   flush();
   return {
     group,
-    // A slice of solid masonry through the core halls and the west range.
+    // A slice of solid masonry through the core halls.
     screen: new Box3(new Vector3(-75, 0, 226), new Vector3(-37, 15, 226.3)),
   };
 }

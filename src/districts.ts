@@ -69,41 +69,6 @@ export function outerGrade(x: number, z: number, inner: number) {
   return inner + (y - inner) * t * t * (3 - 2 * t);
 }
 
-export function paintDistricts(ctx: CanvasRenderingContext2D) {
-  const trace = (line: number[][]) => {
-    ctx.beginPath();
-    for (const [x, z] of line) ctx.lineTo(x, z);
-  };
-  for (const [color, areas] of [
-    ["#ff42ff", surfaces.parking],
-    ["#0030ff", surfaces.fields],
-    ["#ff00aa", surfaces.water],
-  ] as const) {
-    ctx.fillStyle = color;
-    for (const ring of areas) {
-      trace(ring);
-      ctx.fill();
-    }
-  }
-  ctx.lineCap = ctx.lineJoin = "round";
-  for (const kind of ["road", "path", "crossing"]) {
-    ctx.strokeStyle = kind === "road" ? "#ff38ff" : "#ffbaff";
-    ctx.setLineDash(kind === "crossing" ? [0.7, 0.65] : []);
-    for (const s of surfaces.streets)
-      if (s.kind === kind) {
-        ctx.lineWidth = kind === "crossing" ? Math.max(3, s.width) : s.width;
-        trace(s.line);
-        ctx.stroke();
-      }
-  }
-  ctx.setLineDash([]);
-  ctx.fillStyle = "#ff79ff";
-  for (const ring of works) {
-    trace(ring);
-    ctx.fill();
-  }
-}
-
 // Sample lawn pixels after painting walks, building buffers and water.
 // This keeps planting deterministic without testing each tree against
 // thousands of outlines at startup.

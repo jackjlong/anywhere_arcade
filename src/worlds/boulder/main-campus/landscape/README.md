@@ -29,7 +29,7 @@ The source generator includes 458 mapped OpenStreetMap trees plus deterministic 
 
 The broadleaf texture keeps its original 512 × 512 spray on the left and a narrower, more open branch pattern for Norlin on the right. The texture transform marks the split. Both the color and shadow shaders select the same region from the tree's world position, so changing detail levels keeps the same leaf pattern. Conifers use their own map.
 
-The standalone landscape includes its own lawn. The integrated scene uses the continuous terrain in `src/terrain.ts` for both lawn and paths. The starting point on the quad is approximately 101 metres west of the origin.
+The continuous terrain in `src/terrain.ts` draws both lawn and paths. The starting point on the quad is approximately 101 metres west of the origin.
 
 In `src/terrain.ts`, the same world-space mask blends the quad's cut pattern and grass tips into the surrounding lawns. All grass meshes store linear colors as three normalized bytes per vertex at twice their original intensity. The vertex shader restores the scale before applying the local tint. Keep the height and wind displacement within the grass visibility bounds when adjusting blade size.
 

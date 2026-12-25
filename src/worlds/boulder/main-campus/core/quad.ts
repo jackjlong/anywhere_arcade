@@ -12,7 +12,6 @@ import {
   clipZ,
   addOpenings,
   addDoors,
-  square,
 } from "./facade.ts";
 
 export function quad(f: Facade): boolean {
@@ -27,8 +26,8 @@ export function quad(f: Facade): boolean {
       const a = ring[i];
       const b = ring[(i + 1) % ring.length];
       if ((a.x + b.x) / 2 < -16.8) continue;
-      addOpenings([a, b], y0, y0 + 11.6, mains, recesses, glass, 1, y0 + 1.15, frames);
-      if ((a.x + b.x) / 2 > 36) addOpenings([a, b], y0, y0 + 15.2, mains, recesses, glass, 1, y0 + 11.4);
+      addOpenings([a, b], y0, y0 + 11.6, mains, recesses, glass, y0 + 1.15, frames);
+      if ((a.x + b.x) / 2 > 36) addOpenings([a, b], y0, y0 + 15.2, mains, recesses, glass, y0 + 11.4);
     }
     addDoors(
       doors,
