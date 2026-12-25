@@ -1,5 +1,6 @@
 import { campusMap, placeName, stops, type Stop } from "./map.ts";
 import { createGuide } from "./wayfinding/guide.ts";
+import { createBuildingLabel } from "./wayfinding/label.ts";
 import { postcard } from "./postcard.ts";
 import type { CampusWorld } from "./campus.ts";
 import type { Walker } from "./walk.ts";
@@ -177,12 +178,15 @@ export function setupNavigation(
     },
     true,
   );
+  const building = createBuildingLabel(walker);
   const direction = el("direction"),
     nearby = el("nearby");
   function update(dt: number, now: number) {
     if (panel.open) return;
     walker.update(dt);
     if (playing) guide.update();
+    // H clears the walking view, so it hides this name with the map and place.
+    building.update(playing && !el("bearing").hidden, guide.place, now);
     const { x, z } = walker.position;
     if (playing && now - lastMap > 65) {
       if (!el("radarButton").hidden) draw.radar();
