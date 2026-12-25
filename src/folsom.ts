@@ -55,22 +55,34 @@ export const folsomRings = [
  * are measured from that plaza, taken beside the south board.
  */
 const turf = -11.4;
-const plaza = (ground: (x: number, z: number) => number) => ground(336, 35);
+type Elevation = (x: number, z: number) => number;
+const plaza = (ground: Elevation) => ground(336, 35);
 
 /** Every row is parallel to the sidelines, then turns about one centre. The
  * 2002 aerial fits this within 1.5 m from the first row to the street wall. */
 const bend = { x: 336.3, z: -45 };
-const pit = { reach: 62, north: -146, depth: turf - 0.8 };
+const pit = { reach: 62, north: -146, depth: turf - 0.3 };
 
-/** Ground drawn under the stands. Vertices inside the bowl drop below the turf.
- * Walkers keep the surveyed grade, and the ring above keeps them out. */
-export function bowlGrade(ground: (x: number, z: number) => number) {
-  const floor = plaza(ground) + pit.depth;
-  return (x: number, z: number) => {
-    const y = ground(x, z);
-    const dx = Math.abs(x - bend.x);
-    if (dx > pit.reach || z < pit.north || Math.hypot(dx, Math.max(0, z - bend.z)) > pit.reach) return y;
-    return Math.min(y, floor);
+/** The survey smooths the hillside across the bowl, 12 m above the real field.
+ * Lower the ground under the stands to just below the turf. The edge of the pit
+ * lies inside the stands, so no street or neighbour moves. */
+export function gradeFolsom(base: Elevation): Elevation {
+  const floor = plaza(base) + pit.depth;
+  const inside = (x: number, z: number) =>
+    z >= pit.north && Math.hypot(x - bend.x, Math.max(0, z - bend.z)) <= pit.reach;
+  const dug: Elevation = (x, z) => (inside(x, z) ? Math.min(base(x, z), floor) : base(x, z));
+  return (x, z) => {
+    if (Math.abs(x - bend.x) > pit.reach + 5 || z < pit.north - 5 || z > bend.z + pit.reach + 5) return base(x, z);
+    // Follow the same 3 m triangles as campusSurface, so the drawn ground and
+    // the walking height agree on the steep edge as well.
+    const a = Math.floor(x / 3) * 3,
+      b = Math.floor(z / 3) * 3,
+      f = (x - a) / 3,
+      g = (z - b) / 3;
+    if (!inside(a, b) && !inside(a + 3, b) && !inside(a, b + 3) && !inside(a + 3, b + 3)) return base(x, z);
+    return f + g < 1
+      ? dug(a, b) * (1 - f - g) + dug(a + 3, b) * f + dug(a, b + 3) * g
+      : dug(a + 3, b + 3) * (f + g - 1) + dug(a, b + 3) * (1 - f) + dug(a + 3, b) * (1 - g);
   };
 }
 
@@ -399,7 +411,7 @@ function rim(a: number) {
 }
 const curb = (a: number): Point => [bend.x + rim(a) * Math.sin(a), bend.z + rim(a) * Math.cos(a)];
 
-export function createFolsom(ground: (x: number, z: number) => number, buildings: Group) {
+export function createFolsom(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "folsom-field";
   const level = plaza(ground);
