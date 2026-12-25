@@ -62,12 +62,45 @@ export const engineeringRings = parts
 // The surveyed office tower corners land within about 0.3 m in all five.
 // Heights below are world heights on the scale of the Leeds solve.
 //
-// The west and east courts really sit 1.5 to 5 m below the smoothed ground
-// grid. Raising the 1965 group by one metre keeps its lower windows and the
+// The east court really sits 1.5 to 5 m below the smoothed ground grid, and the
+// west one is dug out by gradeEngineering. Raising the 1965 group by one metre keeps its lower windows and the
 // west entrance above that ground. ITLL and the DLC meet the grid as measured.
 const lift = 1;
 const later = (y: number) => y - lift;
 const foot = -21;
+
+/**
+ * The survey smooths over the sunken court on the west side, which buried the
+ * lower windows and the stone base. The west photo puts its floor about 3 m
+ * below the walk. Only corners of the 9 m by 3 m ground triangles move, so the
+ * drawn ground and the walking height stay the same surface.
+ */
+export function gradeEngineering(base: Elevation): Elevation {
+  const drop = (x: number, z: number) => {
+    const y = base(x, z);
+    if ((x === 603 || x === 612) && z >= 180 && z <= 219) return Math.min(0, (z < 195 ? -13 : -13.6) - y);
+    if (x !== 594) return 0;
+    // The bank along the stone base, back level at the west doors and the court walk.
+    const t = Math.max(0, Math.min(1, (z - 171) / 9, (201 - z) / 9));
+    return Math.min(0, -13.3 - y) * t * t * (3 - 2 * t);
+  };
+  return (x, z) => {
+    const y = base(x, z);
+    if (x <= 585 || x >= 621 || z <= 168 || z >= 222) return y;
+    const a = Math.floor(x / 9) * 9,
+      b = Math.floor(z / 3) * 3;
+    const u = (x - a) / 9,
+      v = (z - b) / 3;
+    const far = u + v > 1;
+    const corner = far ? drop(a + 9, b + 3) : drop(a, b);
+    return (
+      y +
+      corner +
+      (drop(a + 9, b) - corner) * (far ? 1 - v : u) +
+      (drop(a, b + 3) - corner) * (far ? 1 - u : v)
+    );
+  };
+}
 
 /** Window tops in the office tower, 3.1 m a storey. */
 const storeys = [6.4, 3.3, 0.2, -2.9, -6, -9.1];
@@ -644,10 +677,10 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
     gravel,
   );
   shed({ x0: 597.9, x1: 610.3, high: [178, 0.05], low: [190, -6.3], from: deck });
-  pane("W", 597.9, 190.5, 196.25, -10.95, -8.4, 5);
-  stonePanel("W", 597.9, 178.2, 196.4, foot, -11.05);
+  pane("W", 597.9, 190.5, 196.25, -11.75, -8.65, 5);
+  stonePanel("W", 597.9, 178.2, 196.4, foot, -12.35);
   shed({ x0: 610.4, x1: 620, high: [217.9, 2.75], low: [205.25, -3.75], from: deck });
-  dress("W", 610.4, 196.7, 217.9, [-8.7], [198.2, 199.72, 201.24, 202.76, 204.28, 206, 207.6, 209.2, 210.8, 212.4, 214, 215.6], {
+  dress("W", 610.4, 196.7, 217.9, [-8.7, -11.8], [198.2, 199.72, 201.24, 202.76, 204.28, 206, 207.6, 209.2, 210.8, 212.4, 214, 215.6], {
     stones: false,
   });
   dress("E", 638.05, 178.2, 208, [-8.75, -11.85], [181, 182.55, 187.4, 188.95, 194, 195.55, 201, 202.55]);
@@ -668,7 +701,7 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
   const cs = parts.find((site) => site.id === 205668775)!.ring;
   flatBlock(cs, -2.6);
   dress("W", 598.15, 218, 245.6, [-4.7, -7.9], [222.4, 223.95, 230.2, 231.75, 233.3, 239.6, 241.15]);
-  dress("N", 217.9, 598.2, 607.4, [-4.7, -7.9], [602, 603.6]);
+  dress("N", 217.9, 598.2, 607.4, [-4.7, -7.9, -11.1], [602, 603.6]);
   box(gutter, 626.1, 626.24, -4.4, -2.65, 218, 237);
 
   // ---- South sheds and the Chemical Wing ------------------------------------
