@@ -366,7 +366,9 @@ function apron() {
     return { a, u, v, inner };
   };
   const push = (r: ReturnType<typeof ring>, s: number) => {
-    point.push(bend.x + r.u * s, turf + 0.02 + (2.5 * (s - 24)) / (outer - 24) - (s === r.inner ? (2.5 * (s - 24)) / (outer - 24) : 0), bend.z + r.v * s);
+    // The inner edge lies on the carpet and the outer edge meets the first row.
+    const rise = s === outer ? 2.5 : 0;
+    point.push(bend.x + r.u * s, turf + 0.02 + rise, bend.z + r.v * s);
     uv.push(0.5 - r.a / 2.9, (s - 24) / (outer - 24));
   };
   for (let i = 0; i < count; i++) {
@@ -729,6 +731,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   // Small landing between the first row and the end of the east stand.
   spot([367.8, -148.1], -5.62), spot([366.4, -139.4], -5.62), spot([379, -139.4], -5.62);
   tinted(3, concrete);
+  quad([366.4, -139.4], [379, -139.4], turf - 1, [379, -139.4], [366.4, -139.4], -5.62, 0xcdc4b4);
   // Pale concrete wall under it, climbing with the rows toward the north.
   const terrace = face([375.2, -171.2], [367.8, -148.1]);
   const climb = new Shape();
@@ -860,7 +863,9 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const bow = (s: number): Point => [336 + s, 36.18 - 0.009 * s * s];
   for (let i = 0; i < 16; i++) {
     const at = face(bow(-19.2 + i * 2.4), bow(-16.8 + i * 2.4));
-    at.bay(0, 19.4, -1.35, at.span + 0.04, 13.5, 2.3, 0x4a4a4d);
+    // Keep the body well behind the lettered face, or the two flicker from afar.
+    at.bay(0, 19.4, -1.65, at.span + 0.04, 13.5, 1.7, 0x4a4a4d);
+    if (i % 15 === 0) at.bay(((i ? 1 : -1) * at.span) / 2, 19.4, -0.55, 0.12, 13.5, 1, 0x4a4a4d);
     at.bay(0, 26.16, -1.2, at.span + 0.05, 0.3, 2.7, 0xcfcbc4);
     at.bay(0, 12.5, -1.15, at.span + 0.05, 0.36, 2.6, 0x1b1b1e);
     if (i > 0 && i < 15) at.bay(0, 19.6, -2.54, at.span + 0.05, 11.2, 0.12, 0x101114);
@@ -875,9 +880,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const run = [...cut(corner59 + 1.4 * rad, Math.PI / 2, 4.4 * rad, turn), straight(1, eastEnd)];
   const back = upperS(eastRows),
     head = upperY(eastRows - 1);
-  const suite = [straight(1, -45), straight(1, -94.5)];
-  suite[0] = straight(1, -45);
-  const suiteRun = [turn(85.8 * rad), ...suite];
+  const suiteRun = [turn(85.8 * rad), straight(1, -45), straight(1, -94.5)];
   // Heights are solved from two photographs taken in the west stand.
   skin(run, [back, head], [back, 15.2], 0x222226);
   skin(run, [back, 15.2], [back, 16], panel);
@@ -927,7 +930,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   // Two banks of lights stand on the club roof.
   for (const bank of [
     [straight(1, -120.4), straight(1, -99)],
-    [turn(102.8 * rad - 25.8 * rad), turn(64.5 * rad)],
+    [turn(77 * rad), turn(64.5 * rad)],
   ]) {
     const [p, q] = bank;
     const at = face([q.x + q.u * 90, q.z + q.v * 90], [p.x + p.u * 90, p.z + p.v * 90]);
@@ -982,7 +985,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     for (const s of [-0.5, 0]) at.bay(s * at.span, 7, -0.3, 0.5, 17, 0.5, frame);
     if (cross)
       for (const side of [-1, 1]) {
-        const brace = new BoxGeometry(at.span / 2 + 0.6, 0.3, 0.3).rotateZ((side * Math.atan2(3.6, at.span / 2)) as number);
+        const brace = new BoxGeometry(at.span / 2 + 0.6, 0.3, 0.3).rotateZ(side * Math.atan2(3.6, at.span / 2));
         solid(at.place(brace, at.span / 4, 13.4, -0.3), frame);
       }
     at.bay(0, (15.5 + eave) / 2, -0.35, at.span + 0.05, eave - 15.5, 0.7, rose);
@@ -1088,7 +1091,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   for (let i = 0; i <= 9; i++) box(272.9, (press.eave + walk) / 2, press.n + (i * deskL) / 9, 0.6, press.eave - walk, 0.4, 0xa79d8c);
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 27; j++)
-      if (j % 3) box(272.36, walk + 2.4 + i * 3.96, press.n + ((j + 0) * deskL) / 27, 0.1, 3.5, 0.09, 0x767a7a);
+      if (j % 3) box(272.36, walk + 2.4 + i * 3.96, press.n + (j * deskL) / 27, 0.1, 3.5, 0.09, 0x767a7a);
   for (const z of [press.n, press.s])
     walls.push(new BoxGeometry(8.6, press.eave + 1.6 - walk + 2, 1.1).translate(269.2, (press.eave + 1.6 + walk - 2) / 2, z).toNonIndexed());
   roofs.push(new BoxGeometry(9.4, 0.4, deskL + 1.6).rotateZ(-0.36).translate(269.6, press.eave + 1.9, deskZ).toNonIndexed());
