@@ -497,8 +497,8 @@ function dalWardHall(group: Group, mats: Mats) {
   // Red panels between the storeys and over the upper lights.
   bays.forEach(([a, b], i) => {
     const tall = i > 2 && i < 6;
-    box(spandrel, a, b, -11.1, tall ? -9.52 : -9.2, midFace, midFace + 0.03);
-    if (!tall) box(spandrel, a, b, -6.9, -6.25, midFace, midFace + 0.03);
+    box(spandrel, a, b, -11.1, tall ? -9.52 : -9.2, midFace, midFace + 0.1);
+    if (!tall) box(spandrel, a, b, -6.9, -6.25, midFace, midFace + 0.1);
   });
   for (const [a, b, top, low, head] of [
     [313.75, 316.1, -8.5, -11.2, -6.5],
@@ -508,8 +508,8 @@ function dalWardHall(group: Group, mats: Mats) {
     [353.5, 355.9, -9.32, -10.7, -6],
     [356.6, 358.9, -8, -10.7, -6],
   ]) {
-    if (top < -9) box(spandrel, a, b, low, top, wingFace, wingFace + 0.03);
-    box(spandrel, a, b, head, head + 0.45, wingFace, wingFace + 0.03);
+    if (top < -9) box(spandrel, a, b, low, top, wingFace, wingFace + 0.1);
+    box(spandrel, a, b, head, head + 0.45, wingFace, wingFace + 0.1);
   }
   const cap = (x0: number, x1: number, z: number) => box(limestone, x0, x1, CORNICE - 0.1, CORNICE + 0.35, z - 0.5, z + 0.12);
   cap(313, m0 + 0.1, wingFace);

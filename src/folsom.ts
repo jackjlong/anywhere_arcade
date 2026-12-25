@@ -15,6 +15,7 @@ import {
   RepeatWrapping,
   Shape,
   SRGBColorSpace,
+  Vector2,
   Vector3,
 } from "three";
 import { settle } from "./look.ts";
@@ -434,7 +435,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     iron = 0x1b1b1e,
     panel = 0xb9b7b3,
     silver = 0xb9b8b4,
-    plank = 0xb09f82,
+    plank = 0xb8b09d,
     chair = 0x34343a,
     gold = 0xb59b55,
     rose = 0xa87b6c;
@@ -682,24 +683,53 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     }
   cheek(turn(westEnd), [...steps(0, southRows, upperS, upperY), [rim(westEnd), deckY]], -1.5, 0xb7a58f);
 
-  // Bleachers in front of Dal Ward rise from the field wall to its terrace.
-  const north = { x0: 313.3, x1: 359.4, z0: -149, z1: -168.4, y0: -9.1, y1: -3.7, rows: 22 };
-  for (let i = 0; i < north.rows; i++) {
-    const t = i / north.rows,
-      deep = (north.z0 - north.z1) / north.rows;
-    const y = north.y0 + (north.y1 - north.y0) * t;
-    box((north.x0 + north.x1) / 2, y - 0.6, north.z0 - deep * (i + 0.5), north.x1 - north.x0, 1.2, deep, i % 2 ? 0xa9aaab : silver);
-  }
-  box((north.x0 + north.x1) / 2, (turf - 1 + north.y0 + 0.5) / 2, north.z0 + 0.2, north.x1 - north.x0, north.y0 + 1.5 - turf, 0.3, black);
-  for (const x of [north.x0, north.x1])
-    for (let i = 0; i < 6; i++) {
-      const y = north.y0 + ((north.y1 - north.y0) * (i + 1)) / 6 + 0.3;
-      const deep = (north.z0 - north.z1) / 6;
-      box(x, (y + turf - 1) / 2, north.z0 - deep * (i + 0.5), 0.3, y - turf + 1, deep, black);
+  // Seats in front of Dal Ward, from the 2016 end-zone photograph: dark chairs in the
+  // middle, a suite of pale tiers with black fronts on each side and stairs between.
+  // The top row meets the foot of Dal Ward's lower windows.
+  const north = { x0: 313.3, x1: 359.4, z0: -149, z1: -168.3, y0: -9.4, y1: -5.98 };
+  const ledge = 0xd2cfc6,
+    fascia = 0x26262a;
+  const block = (x0: number, x1: number, z0: number, z1: number, top: number, tint: number) =>
+    box((x0 + x1) / 2, (top + turf - 1) / 2, (z0 + z1) / 2, x1 - x0, top - turf + 1, z0 - z1, tint);
+  const terraces = 5;
+  for (let i = 0; i < terraces; i++) {
+    const deep = (north.z0 - north.z1) / terraces;
+    const z = north.z0 - i * deep;
+    const y = north.y0 + ((north.y1 - north.y0) * i) / (terraces - 1);
+    for (const [x0, x1] of [
+      [north.x0, 323],
+      [350.7, north.x1],
+    ]) {
+      block(x0, x1, z, z - deep, y, ledge);
+      if (!i) continue;
+      box((x0 + x1) / 2, y, z, x1 - x0, 0.6, 0.12, fascia);
+      box((x0 + x1) / 2, y + 0.33, z, x1 - x0, 0.07, 0.4, ledge);
     }
-  // The terrace below Champions Center faces south-west and rises to its wall.
-  // Its four corners are solved from the 2016 west-stand photograph. The row
-  // count is read from the same picture.
+    for (const x of [north.x0, north.x1]) block(x - 0.15, x + 0.15, z, z - deep, y + 0.3, black);
+  }
+  const chairs = { rows: 18, z1: -166.9 };
+  for (let i = 0; i < chairs.rows; i++) {
+    const deep = (north.z0 - chairs.z1) / chairs.rows;
+    const z = north.z0 - i * deep;
+    const y = north.y0 + ((north.y1 - north.y0) * i) / (chairs.rows - 1);
+    block(324.5, 349.3, z, z - deep, y, i % 2 ? 0x5a5c61 : 0x4c4e53);
+    for (const [x0, x1] of [
+      [323, 324.5],
+      [336.1, 337.3],
+      [349.3, 350.7],
+    ])
+      block(x0, x1, z + 0.02, z - deep, y + 0.03, concrete);
+  }
+  // Walk behind the chairs, up to the recessed middle of the building, and its rail.
+  block(322.9, 350.7, chairs.z1, -170.5, north.y1, concrete);
+  for (const y of [0.5, 0.95]) box(336.9, north.y1 + y, chairs.z1 - 0.1, 24.8, 0.06, 0.06, black);
+  for (let i = 0; i <= 12; i++) box(324.5 + i * 2.066, north.y1 + 0.48, chairs.z1 - 0.1, 0.06, 0.95, 0.06, black);
+  block(north.x0, north.x1, north.z0 + 0.35, north.z0 + 0.05, north.y0 + 0.15, black);
+
+  // The terrace below Champions Center faces south-west and rises to its lowest
+  // openings. The plan is solved from the 2016 west-stand photograph. Heights come from
+  // that picture and the end-zone one solved together, to about 0.7 m. The twelve rows
+  // are counted.
   const spot = ([x, z]: Point, y: number) => point.push(x, y, z);
   const quad = (a: Point, b: Point, ya: number, c: Point, d: Point, yc: number, tint: number) => {
     spot(a, ya), spot(b, ya), spot(c, yc);
@@ -707,42 +737,92 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     tinted(6, tint);
   };
   const between = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const tiers = { low: [[368.2, -148.3], [378.5, -139.4]], high: [[375.6, -169.5], [398.5, -139.4]], y0: -5.6, y1: 1.2, rows: 10 } as {
+  const tiers = { low: [[368.2, -148.3], [378.5, -139.4]], high: [[372.8, -163.5], [398.5, -139.4]], y0: -4.4, deck: 4.93, rows: 12 } as {
     low: Point[];
     high: Point[];
     y0: number;
-    y1: number;
+    deck: number;
     rows: number;
   };
-  const stairs = [0, 0.31, 0.35, 0.65, 0.69, 1];
-  for (let i = 0; i < tiers.rows; i++) {
-    const y = tiers.y0 + ((tiers.y1 - tiers.y0) * i) / (tiers.rows - 1);
-    const edge = (t: number, s: number) => between(between(tiers.low[0], tiers.high[0], t), between(tiers.low[1], tiers.high[1], t), s);
-    for (let k = 0; k < 5; k++) {
+  const edge = (t: number, s: number) => between(between(tiers.low[0], tiers.high[0], t), between(tiers.low[1], tiers.high[1], t), s);
+  const rise = (tiers.deck - tiers.y0) / tiers.rows;
+  // Stairs at both ends, and two inside that stop above the second row.
+  const stairs = [0, 0.035, 0.31, 0.35, 0.65, 0.69, 0.97, 1];
+  for (let i = 0; i <= tiers.rows; i++) {
+    const y = tiers.y0 + rise * i;
+    const [t, u] = [i / tiers.rows, (i + 1) / tiers.rows];
+    for (let k = 0; k < 7; k++) {
       const [a, b] = [stairs[k], stairs[k + 1]];
-      const [t, u] = [i / tiers.rows, (i + 1) / tiers.rows];
-      const tint = k % 2 ? concrete : chair;
-      quad(edge(t, a), edge(t, b), y - (i ? 0.755 : 4), edge(t, b), edge(t, a), y, k % 2 ? 0x9d978c : 0x26262a);
-      quad(edge(t, a), edge(t, b), y, edge(u, b), edge(u, a), y, tint);
+      if (k % 2 === 0 && (k === 0 || k === 6 || i > 1)) {
+        quad(edge(t, a), edge(t, b), y - rise, edge(t, b), edge(t, a), y, 0x9d978c);
+        if (i < tiers.rows) quad(edge(t, a), edge(t, b), y, edge(u, b), edge(u, a), y, concrete);
+        continue;
+      }
+      // A black front with a pale counter runs before every row.
+      const v = t + 0.2 / tiers.rows;
+      quad(edge(t, a), edge(t, b), y - rise, edge(t, b), edge(t, a), y + 0.21, fascia);
+      quad(edge(t, a), edge(t, b), y + 0.21, edge(t, b), edge(t, a), y + 0.3, ledge);
+      quad(edge(t, a), edge(t, b), y + 0.3, edge(v, b), edge(v, a), y + 0.3, ledge);
+      quad(edge(v, b), edge(v, a), y, edge(v, a), edge(v, b), y + 0.3, fascia);
+      if (i < tiers.rows) quad(edge(t, a), edge(t, b), y, edge(u, b), edge(u, a), y, chair);
     }
-    // Low side wall where the terrace meets the east stand.
-    quad(edge(i / tiers.rows, 1), edge((i + 1) / tiers.rows, 1), y - 3, edge((i + 1) / tiers.rows, 1), edge(i / tiers.rows, 1), y, concrete);
   }
+  // Level walk between the last row and the building.
+  const bendAt: Point = [375.25, -171.16];
+  const walkway = new Shape(
+    (
+      [bendAt, tiers.high[0], tiers.high[1], [409.31, -147.94], [406.61, -159.7], [394.98, -171.94], [379.78, -179.61]] as Point[]
+    ).map(([x, z]) => new Vector2(x, -z)),
+  );
+  solid(extrude(walkway, 0.3).rotateX(-Math.PI / 2).translate(0, tiers.deck - 0.3, 0), concrete);
   // Small landing between the first row and the end of the east stand.
-  spot([367.8, -148.1], -5.62), spot([366.4, -139.4], -5.62), spot([379, -139.4], -5.62);
+  const landing = tiers.y0 - 0.02;
+  const bare = 0xcdc4b4;
+  spot([367.8, -148.1], landing), spot([366.4, -139.4], landing), spot([379, -139.4], landing);
   tinted(3, concrete);
-  quad([366.4, -139.4], [379, -139.4], turf - 1, [379, -139.4], [366.4, -139.4], -5.62, 0xcdc4b4);
-  // Pale concrete wall under it, climbing with the rows toward the north.
-  const terrace = face([375.2, -171.2], [367.8, -148.1]);
+  quad([366.4, -139.4], [379, -139.4], turf - 1, [379, -139.4], [366.4, -139.4], landing, bare);
+  // Pale concrete wall along the ramp, climbing with the rows and level to the building.
+  const parapet = tiers.deck + 0.17;
+  const terrace = face(bendAt, [367.8, -148.1]);
+  const crest = 8 - terrace.span / 2;
   const climb = new Shape();
   climb.moveTo(-terrace.span / 2, turf - 1);
   climb.lineTo(terrace.span / 2, turf - 1);
-  climb.lineTo(terrace.span / 2, -5);
-  climb.lineTo(-terrace.span / 2 + 3, 2.1);
-  climb.lineTo(-terrace.span / 2, 2.1);
-  solid(terrace.place(extrude(climb, 0.5), 0, 0, -0.4), 0xcdc4b4);
+  climb.lineTo(terrace.span / 2, tiers.y0 + 0.3);
+  climb.lineTo(crest, parapet);
+  climb.lineTo(-terrace.span / 2, parapet);
+  solid(terrace.place(extrude(climb, 0.5), 0, 0, -0.4), bare);
+  // Slots in it: two tall by the top, then four small ones along the foot.
+  for (const [s, y0, y1] of [
+    [-6, -0.5, 1.8],
+    [-1.7, -0.5, 1.8],
+    [-1.2, -5.1, -4.55],
+    [3.7, -5.1, -4.55],
+    [8.6, -6.15, -4.7],
+    [13.2, -6.15, -4.7],
+  ]) {
+    terrace.bay(crest + s, (y0 + y1) / 2, 0.1, 1.1, y1 - y0 + 0.24, 0.06, ledge);
+    terrace.bay(crest + s, (y0 + y1) / 2, 0.12, 0.86, y1 - y0, 0.06, fascia);
+  }
+  const inner = face([379.78, -179.61], bendAt);
+  solid(inner.place(new BoxGeometry(inner.span + 0.2, parapet - turf + 1, 0.4), 0, (parapet + turf - 1) / 2, -0.2), bare);
   const low = face([367.8, -148.1], [366.4, -139.8]);
-  solid(low.place(new BoxGeometry(low.span + 0.3, 7.4, 0.5), 0, -8.7, -0.1), 0xcdc4b4);
+  solid(low.place(new BoxGeometry(low.span + 0.3, tiers.y0 + 0.3 - turf + 1, 0.5), 0, (tiers.y0 + 0.3 + turf - 1) / 2, -0.1), bare);
+  // Sloping wall between the terrace and the end of the east stand.
+  const divide = face(tiers.low[1], tiers.high[1]);
+  const flank = new Shape();
+  flank.moveTo(-divide.span / 2, turf - 1);
+  flank.lineTo(divide.span / 2, turf - 1);
+  flank.lineTo(divide.span / 2, tiers.deck + 0.6);
+  flank.lineTo(-divide.span / 2, tiers.y0 + 0.6);
+  solid(divide.place(extrude(flank, 0.35)), bare);
+  // The stand's own walkway carries on below it as far as the building.
+  const lane = face(tiers.high[1], [409.31, -147.94]);
+  solid(lane.place(new BoxGeometry(lane.span, tiers.deck - walk + 1, 0.3), 0, (tiers.deck + walk - 1) / 2, 0), bare);
+  for (const y of [0.5, 1]) lane.bay(0, tiers.deck + y, 0, lane.span, 0.06, 0.06, black);
+  for (let i = 0; i <= 7; i++) lane.bay((i / 7 - 0.5) * lane.span, tiers.deck + 0.5, 0, 0.06, 1, 0.06, black);
+  const lanePlan = new Shape(([tiers.high[1], [409.4, -139.4], [409.31, -147.94]] as Point[]).map(([x, z]) => new Vector2(x, -z)));
+  solid(extrude(lanePlan, 0.3).rotateX(-Math.PI / 2).translate(0, walk - 0.3, 0), concrete);
 
   // ---- South street wall ------------------------------------------------
   // Two storeys: sandstone below, brick bays between concrete piers above.
