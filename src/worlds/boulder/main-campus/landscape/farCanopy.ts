@@ -113,7 +113,8 @@ function broadleafCrownGeometry(): BufferGeometry {
  * Every tree beyond the detailed range, as a sculpted low-poly crown.
  * `compact(x, z)` excludes near trees inside `TREE_RADIUS_M` on the CPU so
  * near trees are never submitted twice to the GPU, keeping only the narrow
- * screen-door crossfade ring at the handoff distance.
+ * screen-door crossfade ring at the handoff distance. Crowns fade out again
+ * just inside `limit`, so none is left standing past the drawn ground.
  */
 export function farCanopy(
   trees: TreeInstance[],
@@ -124,6 +125,7 @@ export function farCanopy(
   const group = new Group()
   group.name = "far-canopy"
   const maxRange = Math.min(limit, 1100)
+  const edge = (maxRange - 7).toFixed(1)
   // Neighbors share a Morton-ordered 64 m cell so 16-tree runs stay compact.
   const morton = (x: number, z: number) => {
     let gx = Math.max(0, Math.floor((x + 4096) / 64))
@@ -165,7 +167,9 @@ export function farCanopy(
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-          arrival = 1. - smoothstep(7., 25., ${leaves.toFixed(1)} - distance(instanceMatrix[3].xz, canopyFocus.xz));`,
+          float away = distance(instanceMatrix[3].xz, canopyFocus.xz);
+          arrival = 1. - smoothstep(7., 25., ${leaves.toFixed(1)} - away);
+          arrival *= 1. - smoothstep(${edge} - 60., ${edge}, away);`,
         )
       shader.fragmentShader =
         "varying float arrival;\n" +
@@ -175,7 +179,7 @@ export function farCanopy(
           if (arrival < 1. && 1. - arrival > fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))))) discard;`,
         )
     }
-    material.customProgramCacheKey = () => "far-canopy-" + leaves
+    material.customProgramCacheKey = () => "far-canopy-" + leaves + "-" + edge
     const mesh = new InstancedMesh(crown, material, members.length)
     mesh.name = pine ? "far-conifers" : "far-broadleaf"
     mesh.castShadow = false
@@ -222,7 +226,9 @@ export function farCanopy(
     lastX = x
     lastZ = z
     for (const { mesh, members, leaves, matrices, colors, filter } of batches) {
-      const minR2 = Math.max(0, leaves - 25) ** 2
+      // The crossfade starts 25 m inside the range. Allow seven more, because
+      // the walker covers six between updates.
+      const minR2 = Math.max(0, leaves - 32) ** 2
       const dstMatrix = mesh.instanceMatrix.array as Float32Array
       const dstColor = mesh.instanceColor!.array as Float32Array
       let count = 0
@@ -230,7 +236,8 @@ export function farCanopy(
         const tree = members[i]
         const dx = tree.x - x
         const dz = tree.z - z
-        if (dx * dx + dz * dz < minR2) continue
+        const d2 = dx * dx + dz * dz
+        if (d2 < minR2 || d2 > maxRange * maxRange) continue
         dstMatrix.set(matrices.subarray(i * 16, i * 16 + 16), count * 16)
         dstColor.set(colors.subarray(i * 3, i * 3 + 3), count * 3)
         count++

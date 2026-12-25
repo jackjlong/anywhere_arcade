@@ -1,6 +1,7 @@
 import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
 import { campusDaylight } from "./daylight.ts";
 import { applyLook, installLook } from "./look.ts";
+import { farCanopy } from "./worlds/boulder/main-campus/landscape/farCanopy.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
 import { franklinField, fringeFootprints, perimeterTrees } from "./perimeter.ts";
@@ -89,6 +90,8 @@ import { createUmc, umcThreshold } from "./umc.ts";
 
 /** Full population radius. Selected distant crowns frame the longer sightlines. */
 export const TREE_RADIUS_M = 190;
+/** How far buildings, ground and simple tree crowns are drawn, in metres. */
+const MASSING_RADIUS_M = 720;
 
 /** Norlin Quadrangle, on the open lawn west of the library. */
 export const SPAWN = { x: -100.75, z: -1.12 };
@@ -419,7 +422,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
   function cull(camera: Camera, clear = false) {
-    view.reach = clear ? Infinity : 720;
+    view.reach = clear ? Infinity : MASSING_RADIUS_M;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
@@ -440,7 +443,12 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     const specimen = tree.height > 14 && Math.floor(tree.x * 31 + tree.z * 17) % 4 === 0;
     range.set(tree, west || specimen ? 340 : TREE_RADIUS_M);
   }
+  // Simple crowns take over where the detailed trees fade out.
+  const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, MASSING_RADIUS_M);
+  scene.add(horizonTrees.group);
+  instanceBatches.push(...horizonTrees.filters);
   const compact = (x: number, z: number) => {
+    horizonTrees.compact(x, z);
     const near: TreeInstance[] = [];
     for (const tree of trees) {
       const dx = tree.x - x;
