@@ -183,12 +183,27 @@ const sites: Landmark[] = [
   farrand,
 ];
 
+// Only an outline within 12 m can name a place, so most are ruled out by a box
+// a little wider than that.
+const reaches = sites.map(({ ring }) => {
+  const xs = ring.map((p) => p[0]),
+    zs = ring.map((p) => p[1]);
+  return {
+    x0: Math.min(...xs) - 13,
+    x1: Math.max(...xs) + 13,
+    z0: Math.min(...zs) - 13,
+    z1: Math.max(...zs) + 13,
+  };
+});
+
 export function placeName(x: number, z: number) {
   // Give priority to a facade within a few strides. The title views
   // use broader areas to retain context when walking out across the lawns.
   let distance2 = 12 * 12;
   let closest = "";
-  for (const { ring, name } of sites) {
+  for (const [s, { ring, name }] of sites.entries()) {
+    const { x0, x1, z0, z1 } = reaches[s];
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [ax, az] = ring[j],
         [bx, bz] = ring[i];
