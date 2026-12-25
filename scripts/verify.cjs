@@ -849,7 +849,7 @@ async function verify(browser, url, output) {
   const fit = await phone.locator("#panel").evaluate((e) => [e.scrollHeight, e.clientHeight]);
   console.log("Portrait map content, available", fit);
   assert(fit[0] <= fit[1] + 1);
-  assert.equal(await phone.locator("#stops button").count(), 21);
+  assert.equal(await phone.locator("#stops button").count(), 23);
   await phone.locator("#stops button").nth(1).tap();
   assert.equal((await state(phone)).x, -61);
   assert(await phone.locator("#destinationGuide").evaluate((el) => el.hidden));
