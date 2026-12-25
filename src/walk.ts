@@ -254,7 +254,6 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld) {
     get jumpHeight() {
       return jump.height;
     },
-    showAvatar: true,
     get closeView() {
       return zoom < (CHASE + CLOSE) / 2;
     },
