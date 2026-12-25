@@ -406,6 +406,10 @@ Use these after the priority landmarks. Historic west halls already have dedicat
 - [Aerial6 (23928923848).jpg](https://commons.wikimedia.org/wiki/File:Aerial6_(23928923848).jpg)
 - [Leeds / Engineering aerial](https://www.colorado.edu/business/sites/default/files/2025-10/Rustandy_Aerials8GA.JPG)
 
+**Flatirons, measured from Aerial3.** `src/foothills.ts` holds the rock slabs and meadows as outlines traced in that photograph. The camera was solved from the published summits of Green Mountain, Bear Peak and the First, Second and Third Flatirons: `x 797, y 176, z -1294, yaw 2.687, pitch -0.016`, horizontal field of view 39.8 degrees, with 1 degree of roll that the game camera leaves out. The skyline of the terrain survey, which was not used in the solve, follows the ridges in the picture. As a second check, a render from Chautauqua matches the order, spacing and lean of the slabs in [Boulder Flatirons in Spring](https://commons.wikimedia.org/wiki/File:Boulder_Flatirons_in_Spring.jpg).
+
+**Remaining differences.** The terrain survey is coarse, so Bear Peak is rounder than the real one. Tree cover outside the photograph and the low country north, south and east of campus are guesses. Smaller slabs behind other slabs are missing.
+
 `halls.ts` draws Denison, Carlson, Economics, Curtis, Clare Small, Environmental Design, Armory, Reed, Crosman, Brackett, Aden, Cockerell, Mathematics, Eaton, the Woodruff cottage, Duane D-Wing, Wardenburg, University Club, Information Science, Regent, Continuing Education, CIRES, the Ramirez temporary building, OB1, IBS and University Admin Center / Annex. Only Regent has been laid out from a photograph. The shared `stairs()` helper in that file sets steps into the wall instead of in front of it, so most of those entrances still lack visible steps.
 
 ---
