@@ -12,8 +12,8 @@ import { ids as dalWardIds } from "../../../../dalWard.ts";
 import { renderBatches } from "./batches.ts";
 import { coreBuildings } from "./footprints.ts";
 import {
+  centredBox,
   Bucket,
-  addBox,
   addDoors,
   addOpenings,
   mass,
@@ -155,15 +155,7 @@ function koenigPorch(
   base: number,
   eave: number,
 ) {
-  function part(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: y - h / 2, z: z - d / 2 },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
-  }
+  const part = centredBox;
   part(trim, -418.06, base - 0.26, -139.4, 3.53, 1.36, 15.4);
   part(doors, -419.24, base + 1.73, -139.4, 0.32, 2.65, 1.81);
   for (const z of [-146.7, -143.32, -140.7, -138.1, -135.48, -132.32]) {

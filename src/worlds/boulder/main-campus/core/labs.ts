@@ -1,4 +1,4 @@
-import { addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
+import { cornerBox, addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
 import { frontSteps, fronts, sillAt } from "./halls.ts";
 
 // Use the mapped shell shared by the map and walker. The short service
@@ -37,13 +37,7 @@ export function labs(f: Facade): boolean {
 }
 
 function block(b: Bucket, x: number, z: number, y: number, w: number, d: number, h: number) {
-  addBox(
-    b,
-    { x: x - w / 2, y, z: z - d / 2 },
-    { x: w, y: 0, z: 0 },
-    { x: 0, y: h, z: 0 },
-    { x: 0, y: 0, z: d },
-  );
+  cornerBox(b, x - w / 2, y, z - d / 2, w, h, d);
 }
 
 // Set out each run along its actual OSM slope. The grade can change by

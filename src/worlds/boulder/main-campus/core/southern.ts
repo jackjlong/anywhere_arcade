@@ -1,4 +1,6 @@
 import {
+  centredBox,
+  cornerBox,
   type Bucket,
   type Pt,
   type Bay,
@@ -156,13 +158,7 @@ function addBaker(
   }
   // Z is the southern face, Y the bottom of the course.
   function block(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: y0 + y, z: z - d },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
+    cornerBox(bucket, x - w / 2, y0 + y, z - d, w, h, d);
   }
   function light(x: number, y: number, z: number, w: number, h: number, frame = true) {
     if (frame) block(trim, x, y - 0.12, z + 0.14, w + 0.28, h + 0.26, 0.26);
@@ -280,13 +276,7 @@ function bakerNorth(
   const z = 196.28;
   const face = z - 1.55;
   function block(bucket: Bucket, x: number, y: number, zz: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: y0 + y, z: zz },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
+    cornerBox(bucket, x - w / 2, y0 + y, zz, w, h, d);
   }
   function northLight(x: number, y: number, w: number, h: number) {
     block(trim, x, y - 0.1, face - 0.2, w + 0.26, h + 0.22, 0.22);
@@ -340,31 +330,13 @@ function bakerWings(
     const y = grade(x, z);
     const outward = side;
     northArch(trim, doors, x, y, z, 2.35, 3.85, outward, 0);
-    addBox(
-      doors,
-      { x: x + outward * 0.08, y: y + 0.06, z: z - 0.85 },
-      { x: outward * 0.14, y: 0, z: 0 },
-      { x: 0, y: 2.85, z: 0 },
-      { x: 0, y: 0, z: 1.7 },
-    );
+    cornerBox(doors, x + outward * 0.08, y + 0.06, z - 0.85, outward * 0.14, 2.85, 1.7);
     pushBay(glass, x + outward * 0.16, y + 1.48, z, 0, 1, -outward, 0, 1.35, 2.35, 1);
     for (const h of [4.55, 7.55, 10.35]) {
-      addBox(
-        trim,
-        { x: x + outward * 0.12, y: y + h - 0.12, z: z - 0.72 },
-        { x: outward * 0.2, y: 0, z: 0 },
-        { x: 0, y: 2.05, z: 0 },
-        { x: 0, y: 0, z: 1.44 },
-      );
+      cornerBox(trim, x + outward * 0.12, y + h - 0.12, z - 0.72, outward * 0.2, 2.05, 1.44);
       pushBay(glass, x + outward * 0.18, y + h + 0.85, z, 0, 1, -outward, 0, 1.05, 1.72, 1);
     }
-    addBox(
-      trim,
-      { x: x - 0.15, y: y + 12.15, z: z - 1.55 },
-      { x: 0.3, y: 0, z: 0 },
-      { x: 0, y: 0.22, z: 0 },
-      { x: 0, y: 0, z: 3.1 },
-    );
+    cornerBox(trim, x - 0.15, y + 12.15, z - 1.55, 0.3, 0.22, 3.1);
     const gable = [
       { x: x - 1.7, z: z - 2.4 },
       { x: x + 1.7, z: z - 2.4 },
@@ -432,13 +404,7 @@ function musicWing(
 ) {
   const base = grade(162, 338.84);
   function block(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: base + y - h / 2, z: z - d / 2 },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
+    centredBox(bucket, x, base + y, z, w, h, d);
   }
   function volume(x0: number, x1: number, z0: number, z1: number, h: number, rise: number) {
     const ring = [
@@ -567,13 +533,7 @@ function farrandCourt(
   farrandWest(walls, tile, trim, doors, glass, grade, top);
   farrandEast(walls, tile, trim, doors, glass, grade, top);
   function part(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: base + y - h / 2, z: z - d / 2 },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
+    centredBox(bucket, x, base + y, z, w, h, d);
   }
   for (const y of [3.83, 7.04, 10.5]) {
     part(trim, 426.44, y, 297.83, 0.36, 0.22, 9.27);
@@ -640,42 +600,18 @@ function farrandWest(
   chimney(418.8, 335.4);
   for (const z of [277.4, 317.6]) {
     const y = grade(405.9, z);
-    addBox(
-      walls,
-      { x: 403.4, y: top - 0.35, z: z - 3.85 },
-      { x: 3.7, y: 0, z: 0 },
-      { x: 0, y: 5.35, z: 0 },
-      { x: 0, y: 0, z: 7.7 },
-    );
+    cornerBox(walls, 403.4, top - 0.35, z - 3.85, 3.7, 5.35, 7.7);
     westGable(tile, 403.15, 407.45, z, top + 4.85, 1.85, 4.05);
     for (const dz of [-1.35, 1.35]) {
       northArch(trim, doors, 405.85, top - 0.55, z + dz, 2.05, 3.15, -1, 0);
       pushBay(glass, 405.7, top + 1.05, z + dz, 0, -1, 1, 0, 1.45, 2.15, 1);
     }
-    addBox(
-      trim,
-      { x: 405.55, y: top - 0.7, z: z - 2.55 },
-      { x: 0.28, y: 0, z: 0 },
-      { x: 0, y: 0.16, z: 0 },
-      { x: 0, y: 0, z: 5.1 },
-    );
+    cornerBox(trim, 405.55, top - 0.7, z - 2.55, 0.28, 0.16, 5.1);
     for (let i = -5; i <= 5; i++)
-      addBox(
-        trim,
-        { x: 405.52, y: top - 1.6, z: z + i * 0.42 },
-        { x: 0.12, y: 0, z: 0 },
-        { x: 0, y: 0.9, z: 0 },
-        { x: 0, y: 0, z: 0.1 },
-      );
+      cornerBox(trim, 405.52, top - 1.6, z + i * 0.42, 0.12, 0.9, 0.1);
     for (const h of [1.15, 4.55, 7.95, 11.35]) {
       for (const dz of [-2.15, 0, 2.15]) {
-        addBox(
-          trim,
-          { x: 405.72, y: y + h - 0.1, z: z + dz - 0.7 },
-          { x: 0.18, y: 0, z: 0 },
-          { x: 0, y: 2.15, z: 0 },
-          { x: 0, y: 0, z: 1.4 },
-        );
+        cornerBox(trim, 405.72, y + h - 0.1, z + dz - 0.7, 0.18, 2.15, 1.4);
         pushBay(glass, 405.62, y + h + 0.95, z + dz, 0, -1, 1, 0, 1.12, 1.85, 1);
       }
     }
@@ -684,13 +620,7 @@ function farrandWest(
   // West court returns keep the arched ground lights readable from the field.
   for (const z of [284.75, 310.15]) {
     const y = grade(412, z);
-    addBox(
-      trim,
-      { x: 406.2, y: y + 3.55, z: z - 0.18 },
-      { x: 20.4, y: 0, z: 0 },
-      { x: 0, y: 0.16, z: 0 },
-      { x: 0, y: 0, z: 0.36 },
-    );
+    cornerBox(trim, 406.2, y + 3.55, z - 0.18, 20.4, 0.16, 0.36);
   }
 }
 
@@ -769,13 +699,7 @@ function farrandEast(
   archedChimney(walls, trim, doors, 467.0, 317.8, grade(467.0, 317.8) + 11.85, 2.55, 2.38, 7.45);
   for (const z of [277.6, 317.8]) {
     const y = grade(460.4, z);
-    addBox(
-      walls,
-      { x: 458.4, y: top - 0.35, z: z - 3.85 },
-      { x: 3.7, y: 0, z: 0 },
-      { x: 0, y: 5.35, z: 0 },
-      { x: 0, y: 0, z: 7.7 },
-    );
+    cornerBox(walls, 458.4, top - 0.35, z - 3.85, 3.7, 5.35, 7.7);
     eastGable(tile, 458.15, 462.45, z, top + 4.85, 1.85, 4.05);
     for (const dz of [-1.35, 1.35]) {
       northArch(trim, doors, 460.55, top - 0.55, z + dz, 2.05, 3.15, 1, 0);
@@ -783,13 +707,7 @@ function farrandEast(
     }
     for (const h of [1.15, 4.55, 7.95, 11.35]) {
       for (const dz of [-2.15, 0, 2.15]) {
-        addBox(
-          trim,
-          { x: 460.48, y: y + h - 0.1, z: z + dz - 0.7 },
-          { x: 0.18, y: 0, z: 0 },
-          { x: 0, y: 2.15, z: 0 },
-          { x: 0, y: 0, z: 1.4 },
-        );
+        cornerBox(trim, 460.48, y + h - 0.1, z + dz - 0.7, 0.18, 2.15, 1.4);
         pushBay(glass, 460.58, y + h + 0.95, z + dz, 0, 1, -1, 0, 1.12, 1.85, 1);
       }
     }
@@ -797,13 +715,7 @@ function farrandEast(
   }
   for (const z of [284.85, 310.25]) {
     const y = grade(452, z);
-    addBox(
-      trim,
-      { x: 443.6, y: y + 3.55, z: z - 0.18 },
-      { x: 20.2, y: 0, z: 0 },
-      { x: 0, y: 0.16, z: 0 },
-      { x: 0, y: 0, z: 0.36 },
-    );
+    cornerBox(trim, 443.6, y + 3.55, z - 0.18, 20.2, 0.16, 0.36);
     for (const x of [446.4, 449.9, 453.4, 456.9]) {
       northArch(trim, doors, x, y, z, 2.25, 3.15, 0, z > 297 ? 1 : -1);
       pushBay(glass, x, y + 1.72, z + (z > 297 ? 0.16 : -0.16), z > 297 ? -1 : 1, 0, 0, z > 297 ? -1 : 1, 1.85, 1.95, 1);
@@ -864,31 +776,13 @@ function archedChimney(
   h: number,
 ) {
   addBox(walls, { x: x - w / 2, y, z: z - d / 2 }, { x: w, y: 0, z: 0 }, { x: 0, y: h, z: 0 }, { x: 0, y: 0, z: d });
-  addBox(
-    trim,
-    { x: x - w / 2 - 0.12, y: y + h - 0.08, z: z - d / 2 - 0.12 },
-    { x: w + 0.24, y: 0, z: 0 },
-    { x: 0, y: 0.22, z: 0 },
-    { x: 0, y: 0, z: d + 0.24 },
-  );
+  cornerBox(trim, x - w / 2 - 0.12, y + h - 0.08, z - d / 2 - 0.12, w + 0.24, 0.22, d + 0.24);
   addHip(trim, rect(x, z, w + 0.18, d + 0.18), y + h + 0.12, 0.38, 0.08);
   const ventY = y + h - 1.55;
   const openings = w > 2.1 ? [-0.62, 0, 0.62] : [-0.38, 0.38];
   for (const dx of openings) {
-    addBox(
-      doors,
-      { x: x + dx - 0.22, y: ventY, z: z - d / 2 - 0.04 },
-      { x: 0.44, y: 0, z: 0 },
-      { x: 0, y: 0.92, z: 0 },
-      { x: 0, y: 0, z: 0.12 },
-    );
-    addBox(
-      doors,
-      { x: x + dx - 0.22, y: ventY, z: z + d / 2 - 0.08 },
-      { x: 0.44, y: 0, z: 0 },
-      { x: 0, y: 0.92, z: 0 },
-      { x: 0, y: 0, z: 0.12 },
-    );
+    cornerBox(doors, x + dx - 0.22, ventY, z - d / 2 - 0.04, 0.44, 0.92, 0.12);
+    cornerBox(doors, x + dx - 0.22, ventY, z + d / 2 - 0.08, 0.44, 0.92, 0.12);
     for (let i = 0; i < 8; i++) {
       const a0 = (i * Math.PI) / 8;
       const a1 = ((i + 1) * Math.PI) / 8;

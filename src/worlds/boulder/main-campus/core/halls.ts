@@ -1,4 +1,5 @@
 import {
+  cornerBox,
   addBox,
   addCornice,
   addDoors,
@@ -865,13 +866,7 @@ function armory(f: Facade) {
     [1.4, 1.85],
     [2.6, 2.55],
   ] as const) {
-    addBox(
-      f.walls,
-      { x: (box.minX + box.maxX) / 2 - 2.55, y: eave + 1.15, z: box.maxZ - dz },
-      { x: 5.1, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: 0.42 },
-    );
+    cornerBox(f.walls, (box.minX + box.maxX) / 2 - 2.55, eave + 1.15, box.maxZ - dz, 5.1, h, 0.42);
   }
 }
 
@@ -1109,13 +1104,7 @@ function cottage(f: Facade) {
   }
   stack(f, -339.4, 54.8, eave, false, f.rose);
   stack(f, -335.6, 61.2, eave, false, f.rose);
-  addBox(
-    f.rose,
-    { x: -338.2, y: eave - 0.1, z: 56.8 },
-    { x: 1.1, y: 0, z: 0 },
-    { x: 0, y: 3.85, z: 0 },
-    { x: 0, y: 0, z: 0.8 },
-  );
+  cornerBox(f.rose, -338.2, eave - 0.1, 56.8, 1.1, 3.85, 0.8);
 }
 
 function duaneD(f: Facade) {

@@ -1,4 +1,5 @@
 import {
+  cornerBox,
   type Bucket,
   type Pt,
   type Facade,
@@ -150,13 +151,7 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
   mackyCourt(walls, trim, doors, y0);
 
   function block(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: y0 + y, z: z - d },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
+    cornerBox(bucket, x - w / 2, y0 + y, z - d, w, h, d);
   }
   function rake(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, slope: number) {
     addBox(
