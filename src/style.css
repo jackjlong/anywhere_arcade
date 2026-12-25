@@ -808,10 +808,49 @@ dialog:has(#destinations:not([hidden])) {
 #clearDestination:hover {
   background: #fff2;
 }
+/* The building ahead takes the guide's place, or sits below it. */
+#buildingName {
+  display: none;
+}
+.playing #buildingName {
+  display: block;
+  position: absolute;
+  top: clamp(20px, 4vh, 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 440px;
+  width: max-content;
+  padding: 12px 18px;
+  background: #101b21ee;
+  border-radius: 24px;
+  box-shadow: 0 3px 12px #0002;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.playing #buildingName.shown {
+  opacity: 1;
+}
+.playing #destinationGuide:not([hidden]) + #buildingName {
+  margin-top: 54px;
+}
+.playing:has(dialog[open]) #buildingName {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .playing #buildingName {
+    transition: none;
+  }
+}
 
 /* When the header is full, tuck the guide below the controls beside the radar. */
 @media (max-width: 1180px) {
-  .playing #destinationGuide {
+  .playing #destinationGuide,
+  .playing #buildingName {
     left: auto;
     right: var(--gutter);
     top: calc(clamp(20px, 4vh, 44px) + 54px);
@@ -819,16 +858,24 @@ dialog:has(#destinations:not([hidden])) {
   }
 }
 @media (max-width: 760px) {
-  .playing #destinationGuide {
+  .playing #destinationGuide,
+  .playing #buildingName {
     right: 14px;
     max-width: min(420px, 100vw - 116px);
+  }
+  .playing #destinationGuide {
     font-size: 13px;
     gap: 6px;
     padding-left: 10px;
   }
+  .playing #buildingName {
+    font-size: 14px;
+    padding: 9px 15px;
+  }
 }
 @media (max-width: 520px) {
-  .playing #destinationGuide {
+  .playing #destinationGuide,
+  .playing #buildingName {
     top: calc(clamp(20px, 4vh, 44px) + 90px);
     max-width: calc(100vw - 28px);
     left: 50%;

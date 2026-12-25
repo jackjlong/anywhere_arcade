@@ -16,6 +16,7 @@ export function createGuide(walker: Walker, beginWalk: () => void, world: Campus
   let preview: Destination | undefined;
   let active: (Destination & { course: ReturnType<typeof followRoute> }) | undefined;
   let grid: ReturnType<typeof walkingGrid> | undefined;
+  let shown = "";
   let timer = 0;
   let lastAngle: number | undefined;
 
@@ -34,6 +35,7 @@ export function createGuide(walker: Walker, beginWalk: () => void, world: Campus
   function clear() {
     window.clearTimeout(timer);
     active = undefined;
+    shown = "";
     guide.hidden = true;
     name.textContent = meters.textContent = "";
     delete guide.dataset.state;
@@ -66,6 +68,7 @@ export function createGuide(walker: Walker, beginWalk: () => void, world: Campus
     clear();
     grid ??= walkingGrid(world);
     active = { ...preview, course: followRoute(grid, preview) };
+    shown = active.name;
     guide.dataset.state = "walking";
     guide.hidden = false;
     update();
@@ -126,5 +129,14 @@ export function createGuide(walker: Walker, beginWalk: () => void, world: Campus
     ctx.stroke();
     ctx.restore();
   }
-  return { select, clear, update, mark };
+  return {
+    select,
+    clear,
+    update,
+    mark,
+    // The place on screen, including the short arrival note.
+    get place() {
+      return shown;
+    },
+  };
 }
