@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>CU Boulder Sim</title>
+    <link rel="icon" href="./mark.svg" />
+    <!-- Keep the recovery action usable even if the stylesheet is unavailable. -->
+    <style>
+      :where(#hud[inert], #view[inert]) { visibility: hidden; }
+      :where(#loading) {
+        position: fixed; inset: 0; overflow: auto; padding: 12vh 8vw;
+        background: #192c32; color: white; text-align: center; font: 16px/1.5 system-ui;
+      }
+      :where(#retry) { padding: 12px 24px; background: #ffd36b; color: #18201e; border-radius: 24px; }
+    </style>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view" inert tabindex="0" aria-label="Walk around the University of Colorado Boulder campus"></canvas>
+    <div id="hud" inert>
+      <header>
+        <div class="brand">
+          <img src="./mark.svg" alt="" width="39" height="30" />
+          <div>CU Boulder Sim<small>By Jack Long</small></div>
+        </div>
+        <div id="destinationGuide" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path id="destinationArrow" d="M12 3 4 21l8-4 8 4z" />
+            <path id="arrivalCheck" d="m4 13 5 5L20 6" />
+          </svg>
+          <span id="destinationName" role="status"></span>
+          <strong id="destinationMeters"></strong>
+          <button id="clearDestination" aria-label="Clear destination" title="Clear destination">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          </button>
+        </div>
+        <div id="buildingName" role="status"></div>
+        <nav aria-label="Explore campus">
+          <button id="photo" aria-label="Save postcard" title="Take postcard (P)">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h4l2-3h6l2 3h4v14H3z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+          </button>
+          <button id="map" aria-label="Campus map" title="Campus map (M)">
+            <svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" /></svg>
+            <span>Campus map</span>
+          </button>
+          <button id="help" aria-label="Controls" title="Controls">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17v.1" />
+            </svg>
+          </button>
+          <button id="full" aria-label="Fullscreen" title="Fullscreen">
+            <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
+          </button>
+        </nav>
+      </header>
+      <section id="intro">
+        <div class="kicker">CU Boulder</div>
+        <h1 id="place">Norlin Quad</h1>
+        <div class="actions">
+          <button id="walk">
+            Explore campus <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
+          </button>
+        </div>
+        <div class="tip desktop">WASD to move · Drag to look · Space to jump</div>
+        <div class="tip touch">Move on the left · Look on the right</div>
+      </section>
+      <button id="radarButton" aria-label="Local map"><canvas id="radar" width="240" height="240"></canvas></button>
+      <button id="jump" class="touch" aria-label="Jump">Jump ↑</button>
+      <button id="home" aria-label="Menu">Menu</button>
+      <div id="bearing"><span id="direction"></span><span id="nearby"></span></div>
+      <div id="dragHint" role="status" hidden>Drag to look around · WASD to move</div>
+      <footer>
+        Independent recreation · Unaffiliated with CU Boulder ·
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+          >© OpenStreetMap contributors</a
+        >
+      </footer>
+    </div>
+    <dialog id="panel" inert aria-labelledby="panelTitle">
+      <button class="close" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" /></svg>
+      </button>
+      <div class="kicker">CU Boulder</div>
+      <h2 id="panelTitle"></h2>
+      <div id="destinations">
+        <div class="mapArea">
+          <canvas
+            id="plan"
+            width="1060"
+            height="960"
+            aria-label="Campus paths and buildings. North is up. Select a numbered stop to visit."
+          ></canvas>
+          <button id="mapScale">All campuses</button>
+          <small>© OpenStreetMap contributors · Straight-line previews</small>
+        </div>
+        <div class="listArea">
+          <label for="lookup">Find a place</label>
+          <input type="search" id="lookup" placeholder="Name or abbreviation" autocomplete="off" />
+          <div id="walkChoice">
+            <div id="mapLabel" role="status"></div>
+            <button id="pinDestination" aria-describedby="mapLabel" hidden>Walk here</button>
+          </div>
+          <div id="matches" hidden></div>
+          <div id="quick">Jump to a viewpoint</div>
+          <div id="stops"></div>
+        </div>
+      </div>
+      <div id="result">
+        <img id="preview" alt="Your campus postcard" />
+        <a id="save" download="CU Boulder Sim.png">Save PNG</a>
+        <button id="resume">Explore campus</button>
+      </div>
+      <div id="instructions">
+        <dl>
+          <dt>Walk</dt>
+          <dd>W A S D or arrows</dd>
+          <dt>Run</dt>
+          <dd>Hold Shift</dd>
+          <dt>Look</dt>
+          <dd>Mouse drag or I J K L</dd>
+          <dt>Touch</dt>
+          <dd>Push farther to run, look on right</dd>
+          <dt>Jump</dt>
+          <dd>Space</dd>
+          <dt>Camera distance</dt>
+          <dd>V, wheel or pinch</dd>
+          <dt>Campus map</dt>
+          <dd>M</dd>
+          <dt>Reset to quad</dt>
+          <dd>R</dd>
+          <dt>Postcard</dt>
+          <dd>P</dd>
+          <dt>Menu</dt>
+          <dd>Esc</dd>
+        </dl>
+        <button id="viewMode"></button>
+        <button id="landmarks">Hide minimap and location</button>
+        <button id="reset">Return to Norlin Quad</button>
+      </div>
+    </dialog>
+    <div id="loading">
+      <svg class="flatirons" aria-hidden="true" width="0" height="0" viewBox="0 0 1440 300" preserveAspectRatio="none">
+        <path fill="#456061" d="M0 114 84 86 132 92 209 72 360 123 500 104 682 175 764 143 785 148 914 98 966 105 1052 76 1181 114 1302 51 1440 96V300H0Z" />
+        <path fill="#203d41" d="M0 121 104 99 232 14 216 68 201 93 311 49 290 96 364 76 351 113 407 104 389 133 476 151 559 195 653 205 839 144 903 154 980 126 1053 134 1247 82 1440 147V300H0Z" />
+        <path fill="#57716c" d="M104 99 232 14 166 91 0 143ZM175 126 311 49 244 114 98 159ZM263 139 364 76 312 133 212 163ZM329 158 407 104 366 154 285 178Z" />
+        <path fill="#132c32" d="M0 175 177 144 243 152 390 185 453 177 647 232 861 210 1056 161 1167 174 1340 131 1440 109V300H0Z" />
+      </svg>
+      <div class="loadingContent">
+        <div class="loadingBrand"><img src="./mark.svg" alt="" width="40" height="30" />CU Boulder Sim</div>
+        <div role="status" aria-atomic="true">
+          <h2 id="loadingTitle">Norlin Quad</h2>
+          <p id="loadingMessage">Loading campus…</p>
+          <noscript>Enable JavaScript and reopen this page to explore campus.</noscript>
+        </div>
+        <button id="retry" type="button" aria-describedby="loadingTitle loadingMessage" hidden>Try again</button>
+      </div>
+    </div>
+    <!-- This stays outside the module so a missing bundle can still offer a reload. -->
+    <script>
+      {
+        const loading = document.getElementById("loading");
+        const retry = document.getElementById("retry");
+        const message = document.getElementById("loadingMessage");
+        retry.onclick = () => location.reload();
+        document.addEventListener("DOMContentLoaded", () => {
+          if (loading.dataset.started) return;
+          loading.dataset.failure = "script";
+          document.getElementById("loadingTitle").textContent = "Campus did not start";
+          message.textContent = location.protocol === "file:"
+            ? "Open a fresh copy of the standalone file with JavaScript enabled."
+            : "The simulator did not load. Check your connection and try again.";
+          retry.hidden = false;
+          retry.focus();
+        });
+        // A slow load can still succeed. Leave it running until the player chooses to retry.
+        setTimeout(() => {
+          if (loading.hidden || loading.dataset.failure) return;
+          message.textContent = "Loading is taking longer than usual. You can wait or try again.";
+          retry.hidden = false;
+        }, 15000);
+      }
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

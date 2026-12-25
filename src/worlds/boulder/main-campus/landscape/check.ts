@@ -3,7 +3,7 @@
  * enough to read as a campus canopy. Run with:
  * node --experimental-strip-types src/worlds/boulder/main-campus/landscape/check.ts
  */
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { projectToLocal } from "./coordinates.ts"
 import { placeCampusTrees } from "./placeTrees.ts"
@@ -127,6 +127,7 @@ if (quadsOnLawn.length !== quadNames.length) {
 if (closePairs > 0) throw new Error("procedural trees are closer than the spacing allows")
 if (summary.mapped !== mapped.features.length) throw new Error("mapped trees were dropped")
 
+mkdirSync("/tmp/osm", { recursive: true })
 writeFileSync(
   "/tmp/osm/tree-points.json",
   JSON.stringify(trees.map((tree) => [Math.round(tree.x * 10) / 10, Math.round(tree.z * 10) / 10, tree.form === "conifer" ? 1 : 0, tree.mapped ? 1 : 0])),

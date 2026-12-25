@@ -1,0 +1,22 @@
+{
+  "name": "cu-boulder-sim",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "offline": "npm run build && node scripts/offline.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "check:browser": "node scripts/verify.cjs",
+    "check": "tsc --noEmit && node --experimental-strip-types --test src/districts.test.ts src/motion.test.ts src/visibility.test.ts src/daylight.test.ts src/wayfinding/destination.test.ts src/wayfinding/routes.test.ts src/wayfinding/facing.test.ts && node --experimental-strip-types src/worlds/boulder/main-campus/core/check.ts && node --experimental-strip-types src/worlds/boulder/main-campus/landscape/check.ts && node --experimental-strip-types src/worlds/boulder/main-campus/grounds/validate.ts && node --experimental-strip-types src/worlds/boulder/main-campus/umc-farrand/check.ts"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/three": "^0.170.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6"
+  }
+}
