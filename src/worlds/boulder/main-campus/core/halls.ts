@@ -5,6 +5,7 @@ import {
   addHip,
   addSouthGable,
   addWalls,
+  centroid,
   clipX,
   clipZ,
   elevation,
@@ -621,10 +622,6 @@ function colonnade(f: Facade, face: Edge, count: number, height: number, spacing
   g.course(f.trim, 0, top, 2.05, (count - 1) * spacing + 1.4, 0.28, 2.05);
 }
 
-function skirt(f: Facade, eave: number, rise: number) {
-  addHip(f.tile, f.ring, eave, rise, 1.15);
-}
-
 // Collegiate Gothic beige brick, terra-cotta trim, arched lights, buttresses
 // and a castellated parapet. CU notes the east face kept a temporary red brick.
 function denison(f: Facade) {
@@ -922,79 +919,157 @@ function mathematics(f: Facade) {
   }
 }
 
+// Two photographs, of the south front and from the east. A tile pent runs above
+// two storeys of windows, with a low third storey set back behind it. The south
+// entry is a flat limestone frame. At the east end a sandstone drum stands
+// against a plain gable, and the disc-capped tower rises beside the entry. The
+// north and west sides are not photographed and repeat the window rows.
 function eaton(f: Facade) {
-  academic(f, {
-    stories: 3,
-    eave: 11.85,
-    rise: 2.55,
-    rhythm: { spacing: 3.18, w: 1.12, h: 1.78, sill: 1.02, floor: 3.35 },
-    skip: (x, z) => x < -100 || z > -45 || z < -68,
+  const y = f.datum,
+    pent = 8,
+    eave = 11.3,
+    ridge = 15.4;
+  const main = clipX(f.ring, -67.3, "le"),
+    east = clipX(f.ring, -67.3, "ge");
+  addWalls(f.walls, main, f.y0 - 0.7, y + pent);
+  tileEdge(f, main, y + pent, 0.55);
+  addHip(f.tile, main, y + pent, 1.1, 0.6);
+  punch(
+    f,
+    {
+      stories: 2,
+      eave: pent,
+      rise: 0,
+      rhythm: { spacing: 2.95, w: 1.1, h: 1.8, sill: 1.5, floor: 3.45 },
+      skip: (x, z) => x > -67.5 || (z > -44 && x > -84),
+    },
+    y + pent,
+    main,
+  );
+
+  // Set-back storey and roof. The part over the entry stands forward and higher.
+  const mid = -58,
+    north = -69.6;
+  for (const [x0, x1, south, up] of [
+    [-103.4, -83.9, -46.3, 0],
+    [-83.9, -62.8, -45, 0.35],
+  ]) {
+    const top = y + eave + up,
+      peak = y + ridge + up;
+    const block = rect(x0, north, x1, south);
+    addWalls(f.walls, block, y + pent, top);
+    tileEdge(f, block, top, 0.5);
+    const lip = 0.6,
+      hip = up ? x0 : x0 + 9;
+    const p = (x: number, h: number, z: number) => ({ x, y: h, z });
+    const left = up ? x0 : x0 - lip;
+    f.tile.face([p(left, top, south + lip), p(x1, top, south + lip), p(x1, peak, mid), p(hip, peak, mid)], { x: 0, y: 1, z: 1 });
+    f.tile.face([p(left, top, north - lip), p(x1, top, north - lip), p(x1, peak, mid), p(hip, peak, mid)], { x: 0, y: 1, z: -1 });
+    const side = [p(left, top, south + lip), p(left, top, north - lip), p(hip, peak, mid)];
+    if (up) f.walls.face(side, { x: -1, y: 0, z: 0 });
+    else f.tile.face(side, { x: -1, y: 1, z: 0 });
+    if (up) f.walls.face([p(x1, top, south), p(x1, top, north), p(x1, peak - 0.2, mid)], { x: 1, y: 0, z: 0 });
+    for (const [z, ax] of [
+      [south, -1],
+      [north, 1],
+    ]) {
+      const g = elevation(f, (x0 + x1) / 2, z, y, ax, 0);
+      const count = up ? 5 : 7;
+      // The tower covers the east end of the forward part.
+      const shift = up ? -2 * ax : 0;
+      for (let k = 0; k < count; k++) {
+        const u = (k - (count - 1) / 2) * 2.75 + shift;
+        g.course(f.trim, u, 9.12 + up, 0.09, 1.2, 1.25, 0.12);
+        g.light(u, 9.25 + up, 0.82, 0.98);
+      }
+    }
+  }
+  const gable = elevation(f, -62.8, mid, y, 0, 1);
+  for (const u of [-1.1, 0, 1.1]) gable.course(f.doors, u, 13.1, 0.06, 0.7, 1, 0.1);
+
+  // East drum, with a smaller glazed drum and a tile half cone behind its parapet.
+  addWalls(f.walls, east, f.y0 - 0.7, y + 9.2);
+  for (const h of [1.1, 8.95]) for (const e of edges(east))
+    if (e.x > -62 && e.len > 0.8) elevation(f, e.x, e.z, y + h, e.ax, e.az).course(f.trim, 0, 0, 0.12, e.len + 0.1, 0.26, 0.2);
+  const lid = centroid(east);
+  east.forEach((a, n) => {
+    const b = east[(n + 1) % east.length];
+    f.slate.face([{ ...a, y: y + 9.1 }, { ...b, y: y + 9.1 }, { ...lid, y: y + 9.1 }], { x: 0, y: 1, z: 0 });
   });
-  skirt(f, f.datum + 4.35, 0.72);
-  const camp = square({ x: -102.7, z: -49.14 }, 4.85);
-  addWalls(f.walls, camp, f.datum - 0.4, f.datum + 18.55);
-  addCornice(f.trim, camp, f.datum + 18.55);
-  addWalls(f.trim, camp, f.datum + 18.55, f.datum + 22.85, 0.28);
-  for (const face of edges(camp)) {
-    const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-    g.light(0, 19.15, 1.35, 2.55);
-    arch(f, face.x, face.z, face.ax, face.az, f.datum + 21.7, 0.72, 0.16);
+  for (const e of edges(east))
+    if (e.x > -58 && e.len > 2.2) elevation(f, e.x, e.z, y, e.ax, e.az).light(0, 5.6, 0.7, 1.5);
+  const arc = (r: number, n: number, h: number) => {
+    const a = -Math.PI / 2 + (n * Math.PI) / 12;
+    return { x: -62.8 + Math.cos(a) * r, y: y + h, z: -61.5 + Math.sin(a) * r };
+  };
+  for (let n = 0; n < 12; n++) {
+    const a = arc(6.1, n, 0),
+      b = arc(6.1, n + 1, 0);
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const out = { x: (a.x + b.x) / 2 + 62.8, y: 0, z: (a.z + b.z) / 2 + 61.5 };
+    f.walls.face([arc(6.1, n, 9), arc(6.1, n + 1, 9), arc(6.1, n + 1, 11.2), arc(6.1, n, 11.2)], out);
+    const g = elevation(f, (a.x + b.x) / 2, (a.z + b.z) / 2, y, (a.x - b.x) / -len, (a.z - b.z) / -len);
+    g.light(0, 9.75, 1.05, 0.95);
+    f.tile.face([arc(6.8, n, 11.15), arc(6.8, n + 1, 11.15), arc(0.05, n + 1, 13), arc(0.05, n, 13)], { x: out.x, y: 12, z: out.z });
+    f.tile.face([arc(6.8, n, 11.12), arc(6.8, n + 1, 11.12), arc(6, n + 1, 11.12), arc(6, n, 11.12)], { x: 0, y: -1, z: 0 });
   }
-  addCornice(f.trim, camp, f.datum + 22.85);
-  // Photos show a flat round limestone disc, not a tile pyramid. halls() already
-  // claims Eaton, so eatonTower() never runs; draw the cap on this live shaft.
-  eatonDisc(f.trim, -102.7, -49.14, f.datum + 22.85);
-  for (const door of f.building.entrances.filter((e) => e.kind === "main")) {
-    const face = faceNear(f.ring, door.x, door.z, 10);
-    if (!face) continue;
-    const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-    colonnade(f, face, 5, 4.15, 2.25);
-    g.course(f.trim, 0, 3.55, 0.24, 9.6, 0.34, 0.42);
-    for (const u of [-3.35, -1.12, 1.12, 3.35]) g.light(u, 0.15, 1.45, 3.05);
-    const alongX = Math.abs(face.ax) > Math.abs(face.az);
-    roof(
-      f,
-      face.x + face.az * 1.0,
-      face.z - face.ax * 1.0,
-      alongX ? 12.4 : 2.6,
-      alongX ? 2.6 : 12.4,
-      f.datum + 4.45,
-      0.55,
-    );
+
+  // Limestone entry frame. Two round columns flank the middle door.
+  const g = elevation(f, -75.7, -43.2, y, -1, 0);
+  for (const u of [-4.35, 4.35]) g.course(f.trim, u, -0.5, 0.1, 6, 5.8, 0.2);
+  g.course(f.trim, 0, 3.3, 0.1, 2.72, 2, 0.2);
+  g.course(f.trim, 0, 4.72, 0.34, 15, 0.6, 0.44);
+  for (const u of [-7.1, -4.55, 4.55, 7.1]) g.course(f.trim, u, -0.5, 0.26, 0.5, 5.25, 0.36);
+  for (const u of [-5.82, -3.2, 3.2, 5.82]) {
+    g.course(f.doors, u, 0, 0.14, 1.95, 3.35, 0.1);
+    for (const s of [-0.46, 0.46]) g.light(u + s, 0.35, 0.62, 2.1, 0.06);
   }
-  const box = bounds(f.ring);
-  const east = clipX(f.ring, box.maxX - 16, "ge");
-  if (east.length >= 3) addHip(f.tile, east, f.datum + 8.55, 1.85, 0.5);
+  for (const u of [-1.85, 1.85])
+    for (let n = 0; n < 10; n++) {
+      const p = (m: number, h: number) => g.point(u + Math.cos((m * Math.PI) / 5) * 0.36, h, 0.5 + Math.sin((m * Math.PI) / 5) * 0.36);
+      const c = g.point(u, 0, 0.5),
+        a = p(n + 0.5, 0);
+      f.trim.face([p(n, -0.5), p(n + 1, -0.5), p(n + 1, 4.75), p(n, 4.75)], { x: a.x - c.x, y: 0, z: a.z - c.z });
+    }
+  g.course(f.trim, 0, 4.72, 0.95, 4.7, 0.6, 1);
+  for (const u of [-5.5, -2.8, 2.8, 5.5]) g.light(u, 5.75, 1, 1.6);
+  g.course(f.trim, 0, 5.4, 0.1, 1.9, 2.2, 0.12);
+  g.light(0, 5.6, 1.45, 1.8, 0.02);
+
+  // The map traces the tower's round cap as a small bay beside the entry.
+  const cx = -65.4,
+    cz = -47.7,
+    half = 2.6;
+  const slot = y + 17.6,
+    cap = y + 20.9;
+  const shaft = square({ x: cx, z: cz }, half * 2);
+  addWalls(f.walls, shaft, f.y0 - 0.7, slot);
+  addWalls(f.walls, square({ x: cx, z: cz }, half * 2 - 0.02), slot - 0.02, slot, half);
+  for (const e of edges(shaft)) {
+    const w = elevation(f, e.x, e.z, slot, e.ax, e.az);
+    for (const u of [-1, 1]) w.course(f.walls, u * 1.8, 0, 0, 1.6, cap - slot, 0.9);
+    w.course(f.doors, 0, -1, 0.02, 0.85, 1.02, 0.1);
+    w.course(f.trim, 0, -1.2, 0.12, 1.1, 0.22, 0.2);
+  }
+  const south = elevation(f, cx, cz + half, y, -1, 0);
+  for (const h of [4.2, 7]) south.light(0.4, h, 0.62, 0.62);
+  eatonDisc(f.trim, cx, cz, cap);
+  addBox(f.trim, { x: cx - 3.9, y: cap - 0.28, z: cz - 0.16 }, { x: 7.8, y: 0, z: 0 }, { x: 0, y: 0.95, z: 0 }, { x: 0, y: 0, z: 0.32 });
 }
 
-// square(..., 4.85) is a 4.85 m side, so the half-width is 2.425 m and the
-// half-diagonal is about 3.43 m. Radius 3.55 m covers the corners and overhangs
-// the faces by about 1.13 m without floating off the shaft.
-function eatonDisc(trim: Bucket, cx: number, cz: number, yBot: number) {
-  const discR = 3.55,
-    yTop = yBot + 0.35,
-    sides = 24;
-  const topCenter = { x: cx, y: yTop, z: cz };
-  const botCenter = { x: cx, y: yBot, z: cz };
-  for (let i = 0; i < sides; i++) {
-    const a0 = (i * Math.PI * 2) / sides;
-    const a1 = ((i + 1) * Math.PI * 2) / sides;
-    const x0 = cx + Math.cos(a0) * discR,
-      z0 = cz + Math.sin(a0) * discR;
-    const x1 = cx + Math.cos(a1) * discR,
-      z1 = cz + Math.sin(a1) * discR;
-    const amid = (a0 + a1) / 2;
-    trim.face([{ x: x0, y: yTop, z: z0 }, { x: x1, y: yTop, z: z1 }, topCenter], { x: 0, y: 1, z: 0 });
-    trim.face([{ x: x1, y: yBot, z: z1 }, { x: x0, y: yBot, z: z0 }, botCenter], { x: 0, y: -1, z: 0 });
-    trim.face(
-      [
-        { x: x0, y: yBot, z: z0 },
-        { x: x1, y: yBot, z: z1 },
-        { x: x1, y: yTop, z: z1 },
-        { x: x0, y: yTop, z: z0 },
-      ],
-      { x: Math.cos(amid), y: 0, z: Math.sin(amid) },
-    );
+// Thin round limestone cap. A 3.6 m radius just covers the corners of the shaft.
+function eatonDisc(trim: Bucket, cx: number, cz: number, y: number) {
+  const r = 3.6,
+    sides = 28;
+  const at = (n: number, h: number) => {
+    const a = (n * Math.PI * 2) / sides;
+    return { x: cx + Math.cos(a) * r, y: y + h, z: cz + Math.sin(a) * r };
+  };
+  for (let n = 0; n < sides; n++) {
+    const a = at(n + 0.5, 0);
+    trim.face([at(n, 0.35), at(n + 1, 0.35), { x: cx, y: y + 0.35, z: cz }], { x: 0, y: 1, z: 0 });
+    trim.face([at(n, 0), at(n + 1, 0), { x: cx, y, z: cz }], { x: 0, y: -1, z: 0 });
+    trim.face([at(n, 0), at(n + 1, 0), at(n + 1, 0.35), at(n, 0.35)], { x: a.x - cx, y: 0, z: a.z - cz });
   }
 }
 
