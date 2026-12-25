@@ -19,7 +19,7 @@ import {
 import type { Camera, Frustum } from "three";
 import { publicCourts, fieldThresholds } from "./courts.ts";
 import { createVarsity } from "./varsity.ts";
-import { createFolsom, folsomRings } from "./folsom.ts";
+import { createFolsom, folsomRings, gradeFolsom } from "./folsom.ts";
 import { createKoelbel, gradeLeeds } from "./koelbel.ts";
 import { createEngineering } from "./engineering.ts";
 import { courtRails, courtWalk, gradeEngineering } from "./engineeringCourt.ts";
@@ -160,7 +160,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
 
   const daylight = campusDaylight(scene, renderer, sky, sun);
 
-  const lake = createVarsity(gradeLeeds(gradeEngineering(buildElevation())));
+  const lake = createVarsity(gradeLeeds(gradeEngineering(gradeFolsom(buildElevation()))));
   const elevationAt = lake.terrain;
   scene.add(lake.group);
   const terrace = norlinWalkway(elevationAt);
