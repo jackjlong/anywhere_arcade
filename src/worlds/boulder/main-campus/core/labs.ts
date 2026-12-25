@@ -1,5 +1,5 @@
-import { cornerBox, addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
-import { frontSteps, fronts, sillAt } from "./halls.ts";
+import { cornerBox, addWalls, elevation, roof, addBox, type Bucket, type Facade } from "./facade.ts";
+import { finishDoors } from "./halls.ts";
 
 // Use the mapped shell shared by the map and walker. The short service
 // connection between JILA and Duane sits on an internal party wall.
@@ -23,16 +23,7 @@ export function labs(f: Facade): boolean {
     default:
       return false;
   }
-  for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
-  addDoors(
-    f.doors,
-    f.ring,
-    f.datum,
-    f.building.entrances.filter((e) => e.kind !== "service"),
-    f.trim,
-    f.glass,
-    (x, z) => sillAt(f, x, z),
-  );
+  finishDoors(f);
   return true;
 }
 
