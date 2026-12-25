@@ -572,7 +572,10 @@ const masks = `
     vec2 uv=(p-vec2(${left}.0,${top}.0))/${span}.0;
     vec2 wide=(p-vec2(${extent.left}.0,${extent.top}.0))/vec2(${width}.0,${depth}.0);
     vec2 edge=abs(uv-.5);
-    return mix(texture2D(innerPaths,uv).rgb,texture2D(outerPaths,wide).rgb,smoothstep(.495,.5,max(edge.x,edge.y)));
+    vec3 painted=mix(texture2D(innerPaths,uv).rgb,texture2D(outerPaths,wide).rgb,smoothstep(.495,.5,max(edge.x,edge.y)));
+    // Past the survey the last row of paint would smear into stripes. Plain grass instead.
+    vec2 past=abs(wide-.5);
+    return mix(painted,vec3(0.,0.,1.),smoothstep(.494,.499,max(past.x,past.y)));
   }
 `;
 const cols = span / 3 + (width - span) / 9,
