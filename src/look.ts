@@ -27,7 +27,7 @@ export const palette = {
   concrete: 0xbba18a,
   tile: 0xa46351,
   bark: 0x86684f,
-  path: 0xa7abac,
+  path: 0xc9c0ae,
   asphalt: 0x5e6468,
   grass: 0x68813c,
   dryGrass: 0x8ca46d,
