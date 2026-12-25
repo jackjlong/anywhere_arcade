@@ -28,7 +28,7 @@ function start() {
     startup.fail("webgl");
     return;
   }
-  const renderer = new WebGLRenderer({ canvas, context, antialias: true });
+  const renderer = new WebGLRenderer({ canvas, context });
   const manager = new LoadingManager();
   manager.onError = () => startup.fail("asset");
   manager.onProgress = (_, loaded, total) => startup.progress(loaded, total);
@@ -88,7 +88,7 @@ function start() {
         yaw: walker.yaw,
         pitch: walker.pitch,
         speed: walker.speed,
-        avatar: walker.showAvatar,
+        avatar: student.group.visible,
         distance: walker.distance,
         airborne: walker.airborne,
         jumpHeight: walker.jumpHeight,
@@ -131,14 +131,14 @@ function start() {
       sun.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
     }
-    walker.placeCamera(camera, world);
+    walker.placeCamera(camera);
     if (pinned) {
       camera.position.set(pinned.x, pinned.y, pinned.z);
       camera.rotation.set(pinned.pitch, pinned.yaw, 0, "YXZ");
       camera.updateMatrixWorld();
     }
     canopyFocus.value.copy(feet).y += 0.95;
-    student.group.visible = walker.showAvatar && !pinned;
+    student.group.visible = !pinned;
     student.group.position.copy(feet);
     student.group.rotation.y = walker.yaw;
     student.animate(dt, walker.speed, walker.jumpHeight);

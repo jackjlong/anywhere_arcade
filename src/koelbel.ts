@@ -11,7 +11,6 @@ import {
   Vector3,
 } from "three";
 import { glassMaterial, palette } from "./look.ts";
-import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import {
   campusMaterial,
   finish,
@@ -25,7 +24,6 @@ import {
   type Elevation,
   type P2,
   type P3,
-  type Side,
   type Wall,
 } from "./masonry.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
@@ -34,10 +32,6 @@ export const koelbelId = 136249436;
 export const rustandyId = 1000962570;
 export const leedsIds = new Set([koelbelId, rustandyId]);
 
-const outline = (id: number) => sites.find((site) => site.id === id)!.ring.map(([x, z]) => ({ x, z }));
-export const koelbelRing = outline(koelbelId);
-export const rustandyRing = outline(rustandyId);
-export const leedsRings = [koelbelRing, rustandyRing];
 
 // Dimensions come from a joint camera solve of nine photographs (see
 // docs/MAIN_CAMPUS_REFERENCES.md). The surveyed front width sets the scale and
@@ -879,5 +873,5 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   add(surface(roofs, "tile"), tile, "koelbel-roof");
   add(plain, tile, "koelbel-roof");
   flush();
-  return { group };
+  return group;
 }

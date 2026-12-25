@@ -41,9 +41,6 @@ export const wolfLawIds = new Set([wolfLawId]);
 const site = sites.find((item) => item.id === wolfLawId)!;
 const ring = site.ring as Ring;
 
-export const wolfLawRing = ring.map(([x, z]) => ({ x, z }));
-export const rings = [wolfLawRing];
-
 /** Collision for the low garden wall: west arm, south arm, then the round pier. */
 export const gardenWallRings = [
   [[678.4, 862], [679, 862], [679, 877.2], [678.4, 877.2]],
@@ -161,9 +158,9 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
   }
 
   /** Plain window: dark frame, stone head and a limestone sill. */
-  function sash(side: Side, plane: number, at: number, y0: number, y1: number, width = 1.1, cols = 2) {
+  function sash(side: Side, plane: number, at: number, y0: number, y1: number, width = 1.1) {
     const wall = onWall(side, plane);
-    opening(wall, at, up(y0), up(y1), width, { cols, rows: 2, frame: null });
+    opening(wall, at, up(y0), up(y1), width, { rows: 2, frame: null });
     wall(limestone, at - width / 2 - 0.08, at + width / 2 + 0.08, up(y0 - 0.14), up(y0), 0, 0.14);
   }
 
@@ -195,7 +192,7 @@ export function createWolfLaw(ground: Elevation, buildings: Group) {
     if (trim) add(solid(curvedHead(at, width + trim * 2, up(y0 - trim * 0.6), up(y1 + trim * 1.3)), 0.12), limestone, "wolf-trim");
     add(solid(curvedHead(at, width, up(y0), up(y1)), 0.16), glass, "wolf-glass");
     const wall = onWall(side, plane);
-    for (const a of width > 0.7 ? [at] : []) wall(metal, a - 0.025, a + 0.025, up(y0), up(y1), 0.15, 0.2);
+    wall(metal, at - 0.025, at + 0.025, up(y0), up(y1), 0.15, 0.2);
     for (let y = y0 + 0.9; y < y1 - width * 0.24; y += 0.9) wall(metal, at - width / 2, at + width / 2, up(y) - 0.025, up(y) + 0.025, 0.15, 0.2);
   }
 

@@ -5,7 +5,7 @@ import { residences } from "./residences.ts";
 import { historicNames } from "../../../../historic.ts";
 import { artsNames } from "../../../../arts.ts";
 import { quad } from "./quad.ts";
-import { eastern, championsTower } from "./eastern.ts";
+import { eastern } from "./eastern.ts";
 import { southern } from "./southern.ts";
 import { halls } from "./halls.ts";
 import { ids as dalWardIds } from "../../../../dalWard.ts";
@@ -24,9 +24,6 @@ import {
   type Facade,
   type FacadeBatches,
 } from "./facade.ts";
-
-export { coreBuildings, type CoreBuilding } from "./footprints.ts";
-export { mackyTurrets } from "./quad.ts";
 
 export function createCoreBuildings(elevationAt: Facade["elevationAt"]) {
   return renderBatches(buildFacadeBatches(elevationAt), elevationAt);
@@ -65,12 +62,10 @@ export function buildFacadeBatches(elevationAt: Facade["elevationAt"]): FacadeBa
     const mains = building.entrances
       .filter((entrance) => entrance.kind === "main" || (building.role === "hall" && entrance.kind === "yes"))
       .map((entrance) => ({ x: entrance.x, z: entrance.z }));
-    const levels = building.levels && building.levels > 0 ? building.levels : 3;
-    const champions = building.name === "Champions Center";
-    const hallEave = champions ? 31 : Math.min(levels, 6) * 3.4 + 0.85;
+    const hallEave = Math.min(building.levels || 3, 6) * 3.4 + 0.85;
     const grade = mains.length ? elevationAt(mains[0].x, mains[0].z) : y0;
     const datum = Math.min(grade, y0 + 2.7);
-    const details: Facade = { ...batches, building, ring, mains, y0, datum, levels, hallEave, elevationAt };
+    const details: Facade = { ...batches, building, ring, mains, y0, datum, hallEave, elevationAt };
     if (!districts.some((build) => build(details))) standardHall(details);
     // Close every material once per footprint so culling never splits a building.
     for (const bucket of buckets) bucket.finishBuilding();
@@ -122,12 +117,7 @@ function standardHall(f: Facade) {
     hill ? 1.72 + 0.37 * style : Math.min(4.2, 2.6 + hallEave * 0.08),
   );
   if (koenig) koenigPorch(walls, slate, trim, doors, glass, elevationAt(-419.5, -139.5), datum + hallEave);
-  if (building.name === "Champions Center") championsTower(f);
-  const layout = /Hall$/.test(building.name)
-    ? "paired"
-    : /Center|Museum|Biosciences|Physics|Sciences|Laboratory|ATLAS/.test(building.name)
-      ? "gallery"
-      : "standard";
+  const layout = /Center$/.test(building.name) ? "gallery" : "standard";
   addOpenings(
     ring,
     datum,
@@ -135,7 +125,6 @@ function standardHall(f: Facade) {
     mains,
     recesses,
     glass,
-    1,
     datum + 0.99,
     frames,
     hill && style % 2 === 0 ? "paired" : layout,

@@ -22,14 +22,11 @@ type Ring = number[][];
 // a shallow silver dome sitting down inside its parapet, a battered stone cheek
 // beside a diagonal poster wall, and a low wing with a frosted ribbon window.
 // No photograph shows the uphill side, so the walls there are left plain.
-export const fiskeId = 46938901;
+const fiskeId = 46938901;
 export const fiskeIds = new Set([fiskeId]);
 
 const site = sites.find((item) => item.id === fiskeId)!;
 const ring = site.ring as Ring;
-
-export const fiskeRing = ring.map(([x, z]) => ({ x, z }));
-export const rings = [fiskeRing];
 
 const DRUM = { x: 633.67, z: 564.83, r: 13.72 };
 // The building is modelled square to its entrance front: x runs along the front,
@@ -83,7 +80,8 @@ export function boardFormed() {
   return new MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.045, roughness: 0.88, metalness: 0.02 });
 }
 
-export function projectConcrete(geometry: BufferGeometry, scale = 3.6) {
+export function projectConcrete(geometry: BufferGeometry) {
+  const scale = 3.6;
   const p = geometry.getAttribute("position");
   const n = geometry.getAttribute("normal");
   const uv: number[] = [];

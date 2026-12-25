@@ -26,11 +26,8 @@ import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import {
   bridgeAngle,
   bridgePoint,
-  bridgeWalk,
   deck,
-  excludesTree,
   lakeOutline,
-  lakeRings,
   lakeTerrain,
   waterLevel,
 } from "./varsitySite.ts";
@@ -316,8 +313,5 @@ export function createVarsity(base: (x: number, z: number) => number) {
     group,
     finish: crossing.finish,
     terrain: lakeTerrain(base),
-    walk: bridgeWalk,
-    rings: lakeRings,
-    excludesTree,
   };
 }

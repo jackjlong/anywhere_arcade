@@ -12,7 +12,7 @@ import {
   ShapeUtils,
   Vector2,
 } from "three";
-import type { CoreBuilding } from "./worlds/boulder/main-campus/core/buildings.ts";
+import type { CoreBuilding } from "./worlds/boulder/main-campus/core/footprints.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import { tintedBatch } from "./landmarkMesh.ts";
 import { breezeTime } from "./breeze.ts";

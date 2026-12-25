@@ -149,7 +149,6 @@ function shell(f: Facade, material: Bucket, eave: number, custom: number[], skip
         f.building.entrances,
         f.recesses,
         f.glass,
-        1,
         f.datum + 1.06,
         f.frames,
         "standard",

@@ -9,7 +9,7 @@ import { folsomOutline, folsomNorth, folsomPitch } from "./folsom.ts";
 import { lakeOutline, bridgeEnds, paintBridgeAprons } from "./varsitySite.ts";
 import { sewallHall, sewallField, sewallCourt } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
-import { coreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
+import { coreBuildings } from "./worlds/boulder/main-campus/core/footprints.ts";
 import plazasRaw from "../data/processed/boulder/main-campus/grounds/plazas.geojson?raw";
 import greensRaw from "../data/processed/boulder/main-campus/grounds/greens.geojson?raw";
 import type { GeoCollection, GreenProps, PlazaProps } from "./worlds/boulder/main-campus/grounds/types.ts";
@@ -186,7 +186,6 @@ export function placeName(x: number, z: number) {
     return "Ketchum Arts and Sciences Building";
   if (x > 140 && x < 181 && z > 30 && z < 58) return "Muenzinger Psychology";
   if (x > 429 && x < 454 && z > 37 && z < 116) return "Benson Earth Sciences";
-  if (x > 159 && x < 185 && z > 214 && z < 228) return "JILA";
   if (x > 131 && x < 171 && z > -70 && z < -37) return "Porter Biosciences";
   if (x > -306 && x < -272 && z > 62 && z < 101) return "Guggenheim Geography";
   if (x > -141 && x < -109 && z < -23 && z > -56) return "Woodbury Arts and Sciences";
@@ -470,7 +469,6 @@ export function campusMap(
     ctx.drawImage(atlas, ox + extent.left * s, oy + extent.top * s, width * s, depth * s);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "bold 22px system-ui";
     if (!small) {
       ctx.strokeStyle = "#e9efdd9e";
       ctx.setLineDash([9, 8]);
@@ -582,8 +580,7 @@ export function campusMap(
   }
   function focus(x: number, z: number, all = false) {
     const main = x > -380 && x < 535 && z > -300 && z < 510;
-    // Zoomed-out view frames the OSM Main Campus ring so the surveyed
-    // walks read at a larger scale than the old multi-campus overview.
+    // Zoomed-out view frames the OSM Main Campus ring.
     centerX = all ? 268.7 : main ? 73 : x;
     centerZ = all ? 191.5 : main ? 105 : z;
     scale = all ? 0.61 : 1.06;

@@ -33,7 +33,7 @@ export function project(lat: number, lon: number): { x: number; z: number } {
 export function fromCoordinate(position: number[]): LocalPoint {
   return {
     x: position[0],
-    y: position.length > 2 ? position[2] : 0,
+    y: position[2],
     z: position[1],
   };
 }

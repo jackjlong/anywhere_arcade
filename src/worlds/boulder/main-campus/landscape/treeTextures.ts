@@ -16,7 +16,6 @@ export function sequence(seed: number) {
 }
 
 function paint(draw: (ctx: CanvasRenderingContext2D) => void, cutout = false, width = 512) {
-  if (typeof document === "undefined") return null
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = 512
@@ -78,10 +77,8 @@ export function barkTexture() {
       }
     }
   })
-  if (texture) {
-    texture.wrapS = texture.wrapT = RepeatWrapping
-    texture.anisotropy = 4
-  }
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.anisotropy = 4
   return texture
 }
 

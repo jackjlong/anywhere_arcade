@@ -17,15 +17,10 @@ type Ring = number[][];
 // lower outer wall on the survey outline, dark panels at the corners and rows of solar
 // panels on a flat roof. The mapped east porch sets the scale, good to about half a metre.
 // The other three sides repeat the east one as a guess.
-export const eventsCenterId = 46938886;
+const eventsCenterId = 46938886;
 export const eventsCenterIds = new Set([eventsCenterId]);
 
 const site = sites.find((item) => item.id === eventsCenterId)!;
-const ring = site.ring as Ring;
-
-export const eventsCenterRing = ring.map(([x, z]) => ({ x, z }));
-export const rings = [eventsCenterRing];
-
 // World heights. The survey ground falls from about -6 in the south to -13 in the north.
 const FOOT = -16;
 const EAVE = -2.9; // outer wall
@@ -81,11 +76,11 @@ export function createEventsCenter(ground: Elevation, buildings: Group) {
   const solar = finish(0x252d36, 0.8);
   const { add, box, bar, flush } = masonryKit(group, { glass, metal, trim: pale, name: "events-parts" });
 
-  const prism = (plan: Ring, y0: number, y1: number, material = concrete, name = "events-walls") => {
+  const prism = (plan: Ring, y0: number, y1: number) => {
     const geometry = extruded(plan.map(([x, z]): P2 => [x, -z]), y1 - y0).rotateX(-Math.PI / 2).translate(0, y0, 0);
     geometry.computeVertexNormals();
     projectConcrete(geometry);
-    return add(geometry, material, name);
+    return add(geometry, concrete, "events-walls");
   };
   /** Pale line along the top of a wall. */
   const coping = (plan: Ring, y: number) =>

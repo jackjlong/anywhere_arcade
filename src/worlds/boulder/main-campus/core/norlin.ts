@@ -686,27 +686,24 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     group.add(mesh);
   }
 
-  // Wording and line breaks from the University Libraries George Norlin archive.
-  function inscription(lines: string[], x: number, y: number, width: number, height: number) {
-    const ctx = raster(lines.length === 1 ? 2048 : 1024, lines.length === 1 ? 64 : 384);
-    const row = ctx.canvas.height / lines.length;
-    ctx.font = row * 0.69 + "px Georgia, serif";
+  // Wording from the University Libraries George Norlin archive.
+  function inscription(line: string, x: number, y: number, width: number, height: number) {
+    const ctx = raster(2048, 64);
+    ctx.font = 64 * 0.69 + "px Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const spacing = (ctx.canvas.width - 20) / Math.max(...lines.map((line) => line.length));
-    lines.forEach((line, i) => {
-      for (let j = 0; j < line.length; j++) {
-        const u = ctx.canvas.width / 2 + (j - (line.length - 1) / 2) * spacing;
-        ctx.save();
-        ctx.translate(u, 0);
-        ctx.scale(Math.min(1, spacing / Math.max(1, ctx.measureText(line[j]).width)), 1);
-        ctx.fillStyle = "#fce7c8";
-        ctx.fillText(line[j], 0, row * (i + 0.53));
-        ctx.fillStyle = "#493d36";
-        ctx.fillText(line[j], 0, row * (i + 0.5));
-        ctx.restore();
-      }
-    });
+    const spacing = (2048 - 20) / line.length;
+    for (let j = 0; j < line.length; j++) {
+      const u = 1024 + (j - (line.length - 1) / 2) * spacing;
+      ctx.save();
+      ctx.translate(u, 0);
+      ctx.scale(Math.min(1, spacing / Math.max(1, ctx.measureText(line[j]).width)), 1);
+      ctx.fillStyle = "#fce7c8";
+      ctx.fillText(line[j], 0, 64 * 0.53);
+      ctx.fillStyle = "#493d36";
+      ctx.fillText(line[j], 0, 64 * 0.5);
+      ctx.restore();
+    }
     const mesh = new Mesh(
       new PlaneGeometry(width, height),
       new MeshStandardMaterial({ map: texture(ctx), transparent: true, depthWrite: false }),
@@ -717,7 +714,7 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     mesh.name = "norlin-inscription";
     group.add(mesh);
   }
-  inscription(["WHO KNOWS ONLY HIS OWN GENERATION REMAINS ALWAYS A CHILD"], -31.831, 12.78, 16.66, 0.57);
+  inscription("WHO KNOWS ONLY HIS OWN GENERATION REMAINS ALWAYS A CHILD", -31.831, 12.78, 16.66, 0.57);
 
   return group;
 }

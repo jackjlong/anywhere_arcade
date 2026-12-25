@@ -13,7 +13,7 @@ import {
   Vector2,
 } from "three";
 import { tintedBatch } from "./landmarkMesh.ts";
-import { coreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
+import { coreBuildings } from "./worlds/boulder/main-campus/core/footprints.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 type P = [number, number, number];

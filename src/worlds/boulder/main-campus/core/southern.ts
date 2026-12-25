@@ -52,7 +52,7 @@ export function southern(f: Facade): boolean {
       if (Math.abs(z - 196.28) < 0.45 && x > 244.8 && x < 272.1) continue;
       if (Math.abs(x - 232.92) < 0.4 && z > 196 && z < 210) continue;
       if (Math.abs(x - 283.91) < 0.4 && z > 196 && z < 210) continue;
-      addOpenings([a, b], base, base + 14.05, mains, recesses, glass, 1, base + 0.95, frames);
+      addOpenings([a, b], base, base + 14.05, mains, recesses, glass, base + 0.95, frames);
     }
     addDoors(doors, ring, base, mains, trim, glass, elevationAt);
     return true;
@@ -102,7 +102,6 @@ export function southern(f: Facade): boolean {
         [],
         recesses,
         glass,
-        1,
         datum + 1.11,
         frames,
         "standard",
@@ -117,7 +116,6 @@ export function southern(f: Facade): boolean {
       mains,
       recesses,
       glass,
-      1,
       datum + (arcade ? 4.39 : 0.99),
       frames,
       music ? "standard" : "paired",
@@ -192,12 +190,13 @@ function addBaker(
     const gable = rect(stack, 202.8, 11.65, 28.12);
     addWalls(walls, gable, y0 + eave - 0.15, y0 + 17.54);
     addSouthGable(walls, gable, y0 + 17.54, 2.17, 0);
-    const ridge = rect(stack, 202.8, 11.73, 28.44);
+    const z0 = 202.8 - 14.22,
+      z1 = 202.8 + 14.22;
     for (const slope of [-1, 1]) {
       const outer = stack + slope * 5.97;
-      const a = { x: outer, y: y0 + 17.56, z: ridge[0].z };
-      const b = { x: stack, y: y0 + 19.77, z: ridge[0].z };
-      tile.face([a, b, { ...b, z: ridge[2].z }, { ...a, z: ridge[2].z }], { x: slope, y: 1, z: 0 });
+      const a = { x: outer, y: y0 + 17.56, z: z0 };
+      const b = { x: stack, y: y0 + 19.77, z: z0 };
+      tile.face([a, b, { ...b, z: z1 }, { ...a, z: z1 }], { x: slope, y: 1, z: 0 });
     }
     const vent = stack + side * 0.37;
     archedChimney(walls, trim, doors, vent, 216.91, y0 + 16.9, 3.7, 2.26, 4.85);
