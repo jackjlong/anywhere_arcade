@@ -16,6 +16,7 @@ import type { GeoCollection, GreenProps, PlazaProps } from "./worlds/boulder/mai
 import type { Place } from "./wayfinding/destination.ts";
 import type { createGuide } from "./wayfinding/guide.ts";
 import type { Walker } from "./walk.ts";
+import { continuationTails, osmNumber, pathLength } from "./terrain.ts";
 import { WALK_LIMITS } from "./motion.ts";
 
 export const stops = [
@@ -47,51 +48,6 @@ export type Stop = (typeof stops)[number];
 
 const plazas = JSON.parse(plazasRaw) as GeoCollection<PlazaProps>;
 const lawns = JSON.parse(greensRaw) as GeoCollection<GreenProps>;
-
-function wayNumber(osmId: string) {
-  return Number(osmId.slice(osmId.indexOf("/") + 1));
-}
-function lineLength(line: number[][]) {
-  let length = 0;
-  for (let i = 1; i < line.length; i++)
-    length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-  return length;
-}
-function distToPolyline(x: number, z: number, line: number[][]) {
-  let best = Infinity;
-  for (let i = 1; i < line.length; i++) {
-    const ax = line[i - 1][0],
-      az = line[i - 1][1],
-      bx = line[i][0],
-      bz = line[i][1];
-    const dx = bx - ax,
-      dz = bz - az,
-      span2 = dx * dx + dz * dz;
-    const t = span2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / span2)) : 0;
-    best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz)));
-  }
-  return best;
-}
-// Keep only the off-campus tail of a district continuation. The surveyed
-// clip already owns the Main Campus vertices.
-function continuationTails(line: number[][], surveys: number[][][]) {
-  const tails: number[][][] = [];
-  let current: number[][] = [];
-  const far = (x: number, z: number) => surveys.every((survey) => distToPolyline(x, z, survey) > 1.25);
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1],
-      b = line[i];
-    if (far(a[0], a[1]) || far(b[0], b[1]) || far((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) {
-      if (!current.length) current.push(a);
-      current.push(b);
-    } else if (current.length) {
-      tails.push(current);
-      current = [];
-    }
-  }
-  if (current.length) tails.push(current);
-  return tails;
-}
 
 type Landmark = Place & {
   extra?: number[][][];
@@ -311,20 +267,20 @@ export function campusMap(
   const groundsWidth = new Map<number, number>();
   const surveyLines = new Map<number, number[][][]>();
   for (const { geometry, properties } of roads.features) {
-    const id = wayNumber(properties.osm_id);
+    const id = osmNumber(properties.osm_id);
     const line = (geometry.coordinates as number[][]).map(([x, z]) => [x, z]);
-    groundsLength.set(id, (groundsLength.get(id) ?? 0) + lineLength(line));
+    groundsLength.set(id, (groundsLength.get(id) ?? 0) + pathLength(line));
     groundsWidth.set(id, properties.width_m);
     const parts = surveyLines.get(id) ?? [];
     parts.push(line);
     surveyLines.set(id, parts);
   }
   const plazaIds = new Set<number>();
-  for (const { properties } of plazas.features) plazaIds.add(wayNumber(properties.osm_id));
+  for (const { properties } of plazas.features) plazaIds.add(osmNumber(properties.osm_id));
   const continuations = new Set<number>();
   for (const street of surfaces.streets) {
     const grounds = groundsLength.get(street.id);
-    if (grounds != null && lineLength(street.line) > grounds + 2) continuations.add(street.id);
+    if (grounds != null && pathLength(street.line) > grounds + 2) continuations.add(street.id);
   }
   const owned = new Set<number>();
   for (const { id } of perimeterRoads) if (id > 0) owned.add(id);

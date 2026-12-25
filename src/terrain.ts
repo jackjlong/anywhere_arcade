@@ -189,14 +189,14 @@ export function interpolateCells(samples: Map<string, number>, cell: number): El
   return (x, z) => heights[index(x, x0) + size * index(z, z0)];
 }
 
-function pathLength(line: number[][]) {
+export function pathLength(line: number[][]) {
   let length = 0;
   for (let i = 1; i < line.length; i++)
     length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
   return length;
 }
 
-function osmNumber(id: string) {
+export function osmNumber(id: string) {
   return Number(id.slice(4));
 }
 
@@ -219,7 +219,7 @@ function distToPolyline(x: number, z: number, line: number[][]) {
 // Keep only the off-campus tail of a district continuation. The surveyed
 // clip already owns the Main Campus vertices, and several district copies
 // drift several metres off that clip.
-function continuationTails(line: number[][], surveys: number[][][]) {
+export function continuationTails(line: number[][], surveys: number[][][]) {
   const tails: number[][][] = [];
   let current: number[][] = [];
   const far = (x: number, z: number) => surveys.every((survey) => distToPolyline(x, z, survey) > 1.25);
