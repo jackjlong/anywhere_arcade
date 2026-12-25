@@ -52,13 +52,39 @@ export function quad(f: Facade): boolean {
   return true;
 }
 
-export function eatonTower({ walls, trim, tile, doors, datum }: Facade) {
-  // Tiled stack and top-floor openings visible from the quad. CU ALC
-  // exterior photo, dimensions estimated within the OSM west return.
-  const tower = square({ x: -102.7, z: -49.14 }, 4.5);
+export function eatonTower({ walls, trim, doors, datum }: Facade) {
+  // Flat round limestone disc cap and belfry openings visible from the quad.
+  // Dimensions estimated from CU Eaton Humanities exterior views within the OSM return.
+  const cx = -102.7,
+    cz = -49.14;
+  const tower = square({ x: cx, z: cz }, 4.5);
   addWalls(walls, tower, datum + 10, datum + 18.2);
-  addCornice(trim, tower, datum + 18.57);
-  addHip(tile, tower, datum + 18.59, 0.28, 0.3);
+  const discR = 3.55,
+    yBot = datum + 18.2,
+    yTop = datum + 18.55,
+    sides = 24;
+  const topCenter = { x: cx, y: yTop, z: cz };
+  const botCenter = { x: cx, y: yBot, z: cz };
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i * Math.PI * 2) / sides;
+    const a1 = ((i + 1) * Math.PI * 2) / sides;
+    const x0 = cx + Math.cos(a0) * discR,
+      z0 = cz + Math.sin(a0) * discR;
+    const x1 = cx + Math.cos(a1) * discR,
+      z1 = cz + Math.sin(a1) * discR;
+    const amid = (a0 + a1) / 2;
+    trim.face([{ x: x0, y: yTop, z: z0 }, { x: x1, y: yTop, z: z1 }, topCenter], { x: 0, y: 1, z: 0 });
+    trim.face([{ x: x1, y: yBot, z: z1 }, { x: x0, y: yBot, z: z0 }, botCenter], { x: 0, y: -1, z: 0 });
+    trim.face(
+      [
+        { x: x0, y: yBot, z: z0 },
+        { x: x1, y: yBot, z: z1 },
+        { x: x1, y: yTop, z: z1 },
+        { x: x0, y: yTop, z: z0 },
+      ],
+      { x: Math.cos(amid), y: 0, z: Math.sin(amid) },
+    );
+  }
   for (const sign of [-1, 1]) {
     addBox(
       doors,

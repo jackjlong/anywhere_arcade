@@ -17,6 +17,7 @@ import {
   Vector3,
 } from "three";
 import { carvedEntrance } from "./entrance.ts";
+import { glassMaterial, palette, settle } from "../../../../look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // World coordinates from the west door and recess of OSM way 28828232.
@@ -94,17 +95,17 @@ function mineralField(width: number, height: number, random: () => number) {
 type Finish = "sandstone" | "panels" | "tile";
 
 // Lyons sandstone is split along its bedding and laid in thin, broken courses.
-// Shares and tones follow the UMC west front: mostly red-brown, with scattered
-// buff and grey pieces standing out and a dark shadow under each ledge.
+// Buff, tan, and rose strips in 3:1+ aspect ratios match the UMC west front and
+// Recreation Center, with scattered cream and brown accents and dark ledge shadows.
 const ledgeStones: [number, string][] = [
-  [0.24, "#a67d6e"],
-  [0.18, "#946c60"],
-  [0.16, "#b8907a"],
-  [0.1, "#845e54"],
-  [0.14, "#c09a80"],
-  [0.1, "#d0b494"],
-  [0.06, "#cdc6ba"],
-  [0.02, "#b88a62"],
+  [0.2, "#b98f6c"],
+  [0.17, "#a87a63"],
+  [0.18, "#c5a07a"],
+  [0.1, "#8f6450"],
+  [0.13, "#b48471"],
+  [0.12, "#dcc09b"],
+  [0.05, "#d5cbb9"],
+  [0.05, "#a27a4c"],
 ];
 
 function ledgestone(ctx: CanvasRenderingContext2D, size: number, random: () => number) {
@@ -143,13 +144,13 @@ function ledgestone(ctx: CanvasRenderingContext2D, size: number, random: () => n
     const first = Math.floor(random() * size);
     for (let done = 0; done < size;) {
       const rest = size - done;
-      const w = rest < 170 ? rest : Math.min(rest - 60, 58 + Math.floor(random() ** 1.7 * 270));
+      const w = rest < 170 ? rest : Math.min(rest - 60, 68 + Math.floor(random() ** 1.7 * 260));
       const x = (first + done) % size;
       // Many positions hold two thin slabs instead of one full-height block.
       if (h > 16 && random() < 0.5) {
         const split = Math.round(h * (0.36 + random() * 0.3));
         stone(x, y, w, split);
-        const cut = w > 130 && random() < 0.5 ? Math.round(w * (0.3 + random() * 0.4)) : 0;
+        const cut = w > 160 && random() < 0.5 ? Math.round(w * (0.34 + random() * 0.32)) : 0;
         if (cut) stone(x, y + split, cut, h - split);
         stone((x + cut) % size, y + split, w - cut, h - split);
       } else stone(x, y, w, h);
@@ -165,7 +166,7 @@ function finishMap(finish: Finish) {
   const ctx = raster(size, size);
   const tile = finish === "tile";
   const panels = finish === "panels";
-  const palette = tile
+  const tones = tile
     ? ["#ba5132", "#a1442e", "#cd623c", "#b95338", "#c05b3e", "#a7482e", "#df8a58"]
     : ["#d7a686", "#e0b48d", "#e0af89", "#e3b992", "#ccaa94", "#dda57d"];
   ctx.fillStyle = tile ? "#67372b" : "#e6c6ab";
@@ -183,7 +184,7 @@ function finishMap(finish: Finish) {
       const end = size + first;
       for (let x = first; x < end;) {
         const w = tile ? 32 : panelWidth(end - x);
-        const color = palette[Math.floor(random() * palette.length)];
+        const color = tones[Math.floor(random() * tones.length)];
         const gap = tile ? 0 : 1.4;
         // Wrap cut blocks across the seam.
         for (const start of x < 0 ? [x, x + size] : [x]) {
@@ -234,6 +235,9 @@ function finishMap(finish: Finish) {
     for (let c = 0; c < 3; c++) data.data[i + c] = original[j + c] + grain;
   }
   ctx.putImageData(data, 0, 0);
+  if (finish === "sandstone") settle(ctx, palette.sandstone, 1.05);
+  else if (tile) settle(ctx, palette.tile, 0.85);
+  else settle(ctx, 0xcfb79a, 0.9);
   return texture(ctx);
 }
 
@@ -258,7 +262,6 @@ export function norlinFinishes() {
   const make = (finish: Finish) => {
     const map = finishMap(finish);
     return new MeshStandardMaterial({
-      color: finish === "sandstone" ? 0xd4cbc2 : finish === "tile" ? 0xf7d0c6 : 0xf9ece3,
       map,
       bumpMap: map,
       bumpScale: finish === "panels" ? 0.04 : 0.095,
@@ -656,11 +659,7 @@ export function westTerrace(ground: Elevation, finishes: ReturnType<typeof norli
     // Opaque backing and projecting frames hide the sides. Preserve the
     // west face of the unit box, including its per-pane reflection angle.
     new PlaneGeometry().rotateY(-Math.PI / 2).translate(-0.5, 0, 0),
-    new MeshStandardMaterial({
-      metalness: 0.31,
-      roughness: 0.18,
-      envMapIntensity: 0.74,
-    }),
+    glassMaterial(),
     false,
   );
   batch("norlin-ornaments", ornaments, new CylinderGeometry(1, 0.63, 1, 12), solid);

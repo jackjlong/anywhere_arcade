@@ -1,4 +1,5 @@
 import { breezeTime } from "./breeze.ts";
+import { palette } from "./look.ts";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -26,8 +27,8 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
   const core = coreBuildings.find((b) => b.role === "old-main")!;
   const ring = core.ring;
   group.position.y = Math.min(...ring.map(([x, z]) => elevationAt(x, z)));
-  const brick = 0x9e4431,
-    darkBrick = 0x84372a,
+  const brick = palette.brick,
+    darkBrick = 0x763226,
     stone = 0xd2b794,
     iron = 0x263238;
   const slate = 0x48535f,

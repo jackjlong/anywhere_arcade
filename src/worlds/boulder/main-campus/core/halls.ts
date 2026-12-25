@@ -3,9 +3,9 @@ import {
   addCornice,
   addDoors,
   addHip,
-  addPyramid,
   addSouthGable,
   addWalls,
+  centroid,
   clipX,
   clipZ,
   elevation,
@@ -40,12 +40,75 @@ type Spec = {
 
 type Edge = { x: number; z: number; ax: number; az: number; len: number };
 
+// One flight of front steps. The point is on the wall under the door, and `out`
+// points away from the building. `rise` lifts the sill above the ground at the wall.
+interface Front {
+  hall: string;
+  x: number;
+  z: number;
+  out: [number, number];
+  width: number;
+  rise: number;
+  landing?: number;
+  tread?: number;
+  cheeks?: boolean;
+  look?: "arch" | "portal" | "glass" | "porch" | "pent";
+  /** The map has no door here, so this one is drawn as well as the steps. */
+  door?: boolean;
+}
+
+// Rows without `door` stand on mapped entrances. Clare Small, Crosman, Brackett,
+// Aden, Cockerell, Economics, JILA and Carlson follow photographs. A door on CIRES,
+// Information Science, University Club, Ramírez and the Admin Center is a guess
+// where a mapped walk ends. The other `door` rows are guesses at the middle of
+// the longest wall.
+export const fronts: Front[] = [
+  { hall: "Carlson Gymnasium", x: 178.08, z: -84.97, out: [-1, 0], width: 10.6, rise: 2.15, landing: 1.3, tread: 0.4, cheeks: false },
+  { hall: "Department of Economics", x: -305.3, z: 107.8, out: [1, 0], width: 4.4, rise: 0.45, landing: 1.7, look: "portal" },
+  { hall: "Department of Economics", x: -305.5, z: 80.7, out: [1, 0], width: 4.4, rise: 1.1, landing: 1.7, look: "portal" },
+  { hall: "Museum Collections - Bruce Curtis Building", x: -263, z: 131.9, out: [1, 0], width: 4.2, rise: 0.48, look: "arch" },
+  { hall: "Claire Small Arts and Sciences", x: 52.7, z: -191.94, out: [0, 1], width: 4.6, rise: 0.95, landing: 1.6, look: "portal", door: true },
+  { hall: "Environmental Design", x: 124.8, z: 163.7, out: [-1, 0], width: 3.6, rise: 0.45 },
+  { hall: "Environmental Design", x: 124.9, z: 190.2, out: [-1, 0], width: 3.6, rise: 0.45 },
+  { hall: "Environmental Design", x: 125, z: 216, out: [-1, 0], width: 3.6, rise: 0.45 },
+  { hall: "Armory Building", x: -260, z: -230.05, out: [0, 1], width: 4.4, rise: 0.48, look: "arch", door: true },
+  { hall: "Reed Hall", x: 512.3, z: 312.9, out: [-1, 0], width: 3.2, rise: 0.45 },
+  { hall: "Crosman Hall", x: 512.5, z: 279.9, out: [-1, 0], width: 3, rise: 0.62, look: "pent", door: true },
+  { hall: "Brackett Hall", x: 487.8, z: 179.2, out: [0, 1], width: 3.4, rise: 0.62, look: "pent" },
+  { hall: "Aden Hall", x: 474.2, z: 225.4, out: [1, 0], width: 3.4, rise: 0.75, look: "pent" },
+  { hall: "Cockerell Hall", x: 549.1, z: 228.3, out: [1, 0], width: 2.4, rise: 0.3 },
+  { hall: "Joint Institute for Lab Astrophysics", x: 184.95, z: 221.73, out: [-1, 0], width: 7, rise: 0.75, landing: 2.2, tread: 0.36 },
+  { hall: "Gates Woodruff Women’s Studies Cottage", x: -343.2, z: 62.39, out: [-0.892, 0.452], width: 2.9, rise: 0.48, landing: 1.86, cheeks: false, door: true },
+  { hall: "Wardenburg Health Center", x: 179.4, z: 364.78, out: [0, -1], width: 4.6, rise: 0.45, landing: 1.6, look: "glass" },
+  { hall: "University Club", x: 38.68, z: 371.81, out: [0.81, 0.587], width: 4, rise: 0.48, look: "arch", door: true },
+  { hall: "Department of Information Science", x: 88, z: 201.7, out: [0, 1], width: 4.6, rise: 0.45, look: "glass", door: true },
+  { hall: "Continuing Education Building", x: -313.6, z: -243.2, out: [-1, 0], width: 3.6, rise: 0.45, landing: 1.95, look: "porch", door: true },
+  { hall: "Cooperative Institute for Research in Environmental Sciences Building", x: -44.4, z: 97.1, out: [1, 0], width: 3.4, rise: 0.45, door: true },
+  { hall: "Albert and Vera Ramírez Temporary Building 1", x: 20.05, z: -191, out: [-1, 0], width: 3.6, rise: 0.92, landing: 1.95, look: "porch", door: true },
+  { hall: "A&S Office Building 1 (OB1)", x: -233.3, z: -242.3, out: [-1, 0.01], width: 3.6, rise: 0.45, landing: 1.95, look: "porch", door: true },
+  { hall: "Institute of Behavioral Science", x: -318.15, z: -296.5, out: [-1, 0], width: 4.6, rise: 0.48, look: "glass", door: true },
+  { hall: "University Admin Center", x: 235.7, z: 517.45, out: [-0.6, 0.8], width: 3.6, rise: 0.45, landing: 1.95, look: "porch", door: true },
+  { hall: "University Admin Center Annex", x: 196.15, z: 496.5, out: [0.636, -0.772], width: 3.6, rise: 0.3, landing: 1.95, look: "porch", door: true },
+];
+
 type WingCut = { axis: "x" | "z"; side: "le" | "ge"; cut: number; drop: number };
 
 // Remaining Main Campus halls that still fall through to the generic shell.
 // Footprints stay on the OSM rings. Heights, bay counts and trim are photo estimates.
 // Photographs are references, never textures.
-export function halls(f: Facade): boolean {
+export function halls(facade: Facade): boolean {
+  const added = fronts.filter((s) => s.door && s.hall === facade.building.name);
+  const f: Facade = added.length
+    ? {
+        ...facade,
+        // Same floor rule the mapped doors get, now that there is a door to stand on.
+        datum: Math.min(facade.elevationAt(added[0].x, added[0].z), facade.y0 + 2.7),
+        building: {
+          ...facade.building,
+          entrances: [...facade.building.entrances, ...added.map(({ x, z }) => ({ x, z, kind: "main" }))],
+        },
+      }
+    : facade;
   switch (f.building.name) {
     case "Denison Arts and Sciences":
       denison(f);
@@ -69,70 +132,19 @@ export function halls(f: Facade): boolean {
       armory(f);
       break;
     case "Reed Hall":
-      residence(f, {
-        stories: 3,
-        eave: 10.85,
-        rise: 2.35,
-        spacing: 3.05,
-        chimneys: [{ x: 519.6, z: 328.4 }],
-        porch: true,
-        clerestory: true,
-        lower: { axis: "z", side: "ge", cut: 346.5, drop: 3.15 },
-      });
+      residence(f, { stories: 3, eave: 10.85, spacing: 3.05, wing: { axis: "z", side: "le", cut: 312.9, drop: 3.6 } });
       break;
     case "Crosman Hall":
-      residence(f, {
-        stories: 2,
-        eave: 8.15,
-        rise: 2.2,
-        spacing: 3.12,
-        chimneys: [{ x: 519.8, z: 268.4 }],
-        arched: true,
-        porch: true,
-        pavilion: true,
-        clerestory: true,
-        lower: { axis: "z", side: "le", cut: 248.5, drop: 2.55 },
-      });
+      residence(f, { stories: 2, eave: 8.15, spacing: 3.12, wing: { axis: "z", side: "ge", cut: 281.8, drop: 3 } });
       break;
     case "Brackett Hall":
-      residence(f, {
-        stories: 2,
-        eave: 8.2,
-        rise: 2.25,
-        spacing: 3.18,
-        chimneys: [{ x: 508.4, z: 171.1 }],
-        clerestory: true,
-        porch: true,
-        lower: { axis: "x", side: "le", cut: 486.5, drop: 2.45 },
-      });
+      residence(f, { stories: 2, eave: 8.2, spacing: 3.18, wing: { axis: "x", side: "le", cut: 486, drop: 3 } });
       break;
     case "Aden Hall":
-      residence(f, {
-        stories: 2,
-        eave: 8.1,
-        rise: 2.22,
-        spacing: 3.16,
-        chimneys: [{ x: 466.2, z: 208.6 }],
-        clerestory: true,
-        porch: true,
-        lower: { axis: "z", side: "ge", cut: 226.4, drop: 2.5 },
-      });
+      residence(f, { stories: 2, eave: 8.1, spacing: 3.16, wing: { axis: "z", side: "ge", cut: 227.8, drop: 3 } });
       break;
     case "Cockerell Hall":
-      residence(f, {
-        stories: 3,
-        eave: 10.95,
-        rise: 2.3,
-        spacing: 3.02,
-        chimneys: [
-          { x: 542.2, z: 198.4 },
-          { x: 542.2, z: 214.8 },
-        ],
-        arched: true,
-        porch: true,
-        clerestory: true,
-        lower: { axis: "z", side: "ge", cut: 223.6, drop: 3.35 },
-      });
+      residence(f, { stories: 3, eave: 10.95, spacing: 3.02, wing: { axis: "z", side: "ge", cut: 229.8, drop: 3.6 } });
       break;
     case "Mathematics Building":
       mathematics(f);
@@ -182,6 +194,7 @@ export function halls(f: Facade): boolean {
     default:
       return false;
   }
+  for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
   addDoors(
     f.doors,
     f.ring,
@@ -189,7 +202,7 @@ export function halls(f: Facade): boolean {
     f.building.entrances.filter((e) => e.kind !== "service"),
     f.trim,
     f.glass,
-    f.elevationAt,
+    (x, z) => sillAt(f, x, z),
   );
   return true;
 }
@@ -242,15 +255,6 @@ function faceNear(ring: Pt[], x: number, z: number, minLen = 6): Edge | undefine
   return edges(ring)
     .filter((e) => e.len >= minLen)
     .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-}
-
-function mainFace(f: Facade, minLen = 8): Edge {
-  const door = f.building.entrances.find((e) => e.kind === "main") ?? f.building.entrances[0];
-  if (door) {
-    const face = faceNear(f.ring, door.x, door.z, minLen);
-    if (face) return face;
-  }
-  return longestEdge(f.ring);
 }
 
 function clipWing(ring: Pt[], cut: WingCut, wing: boolean): Pt[] {
@@ -307,11 +311,11 @@ function punch(f: Facade, spec: Spec, top: number, ring = f.ring) {
       const u = margin + step * (k + 0.5) - len / 2;
       const p = g.point(u, 0, 0);
       const ground = f.elevationAt(p.x, p.z) - f.datum;
-      const near = f.building.entrances.some((d) => Math.hypot(p.x - d.x, p.z - d.z) < 2.2);
+      const over = lintelAt(f, p.x, p.z) - f.datum;
       for (let floor = 0; floor < spec.stories; floor++) {
         const sill = rhythm.sill + floor * rhythm.floor;
         if (sill + rhythm.h > top - f.datum - 0.35) continue;
-        if (sill < ground + 0.2 || (near && sill < ground + 3.45)) continue;
+        if (sill < ground + 0.2 || sill < over) continue;
         if (rhythm.paired) {
           g.light(u - 0.62, sill, rhythm.w, rhythm.h);
           g.light(u + 0.62, sill, rhythm.w, rhythm.h);
@@ -353,98 +357,73 @@ function quoins(f: Facade, eave: number, wall: Bucket = f.trim) {
       addBox(wall, { x: x - 0.24, y: f.datum - 0.1, z: z - 0.24 }, { x: 0.48, y: 0, z: 0 }, { x: 0, y: eave - 0.2, z: 0 }, { x: 0, y: 0, z: 0.48 });
 }
 
-function residence(
-  f: Facade,
-  spec: {
-    stories: number;
-    eave: number;
-    rise: number;
-    spacing: number;
-    chimneys: { x: number; z: number }[];
-    arched?: boolean;
-    clerestory?: boolean;
-    porch?: boolean;
-    pavilion?: boolean;
-    lower?: WingCut;
-  },
-) {
-  const wall = f.walls;
-  const wingEave = spec.lower ? spec.eave - spec.lower.drop : spec.eave;
-  const main = spec.lower ? clipWing(f.ring, spec.lower, false) : f.ring;
-  const wing = spec.lower ? clipWing(f.ring, spec.lower, true) : [];
-  if (spec.lower && wing.length >= 3 && area(wing) > 16) {
-    addWalls(wall, wing, f.y0 - 0.7, f.datum + wingEave);
-    addCornice(f.trim, wing, f.datum + wingEave);
-    addHip(f.tile, wing, f.datum + wingEave, spec.rise * 0.82, 0.55);
-    punch(
-      f,
-      {
-        stories: Math.max(1, spec.stories - 1),
-        eave: wingEave,
-        rise: spec.rise,
-        rhythm: { spacing: spec.spacing, w: 1.08, h: 1.62, sill: 0.92, floor: 3.08 },
-      },
-      f.datum + wingEave,
-      wing,
-    );
-  } else {
-    addWalls(wall, f.ring, f.y0 - 0.7, f.datum + spec.eave);
+// The dormitories east of the Rec Center share one plan in the photographs: a
+// long block, one low wing with tall windows over basement lights, and where
+// they meet a tall chimney and a short attic storey with a second chimney. The
+// doors sit beside the wing with no porch. Eave heights are counted in storeys.
+function residence(f: Facade, spec: { stories: number; eave: number; spacing: number; wing: WingCut }) {
+  const { stories, spacing, wing: cut } = spec;
+  const main = clipWing(f.ring, cut, false),
+    wing = clipWing(f.ring, cut, true);
+  const top = f.datum + spec.eave,
+    low = top - cut.drop;
+  const blocks: [Pt[], number, number][] = [
+    [main, top, 2.2],
+    [wing, low, 2],
+  ];
+  for (const [ring, eave, rise] of blocks) {
+    addWalls(f.walls, ring, f.y0 - 0.7, eave);
+    tileEdge(f, ring, eave);
+    addHip(f.tile, ring, eave, rise, 0.72);
   }
-  if (main.length >= 3) {
-    addWalls(wall, main, f.y0 - 0.7, f.datum + spec.eave);
-    addCornice(f.trim, main, f.datum + spec.eave);
-    addHip(f.tile, main, f.datum + spec.eave, spec.rise, 0.72);
-    punch(
-      f,
-      {
-        stories: spec.stories,
-        eave: spec.eave,
-        rise: spec.rise,
-        rhythm: { spacing: spec.spacing, w: 1.08, h: spec.stories > 2 ? 1.62 : 1.78, sill: 0.92, floor: 3.08 },
-      },
-      f.datum + spec.eave,
-      main,
-    );
+  punch(
+    f,
+    { stories, eave: spec.eave, rise: 0, rhythm: { spacing, w: 1.08, h: stories > 2 ? 1.62 : 1.78, sill: 0.92, floor: 3.08 } },
+    top,
+    main,
+  );
+  const tall = low - f.datum - 3.25;
+  punch(f, { stories: 1, eave: low - f.datum, rise: 0, rhythm: { spacing: 4.4, w: 1.9, h: 2.3, sill: tall, floor: 3 } }, low, wing);
+  punch(f, { stories: 1, eave: low - f.datum, rise: 0, rhythm: { spacing: 4.4, w: 1.5, h: 0.5, sill: 0.3, floor: 3 } }, low, wing);
+
+  // The attic storey starts at the wing and runs back over the main block.
+  const box = bounds(main);
+  const back = cut.side === "ge" ? -1 : 1;
+  const mid = cut.axis === "x" ? (box.minZ + box.maxZ) / 2 : (box.minX + box.maxX) / 2;
+  const block = (from: number, to: number, half: number) => {
+    const a = cut.cut + back * Math.min(from, to),
+      b = cut.cut + back * Math.max(from, to);
+    const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
+    return cut.axis === "x" ? rect(lo, mid - half, hi, mid + half) : rect(mid - half, lo, mid + half, hi);
+  };
+  const attic = block(0.3, 9, 2.7),
+    atticTop = top + 3.9;
+  addWalls(f.walls, attic, top - 0.2, atticTop);
+  tileEdge(f, attic, atticTop, 0.4);
+  addHip(f.tile, attic, atticTop, 0.9, 0.42);
+  for (const e of edges(attic).filter((e) => e.len > 7)) {
+    const g = elevation(f, e.x, e.z, atticTop, e.ax, e.az);
+    for (const u of [-1.2, 1.2]) g.light(u, -1.25, 0.62, 0.7);
   }
-  let roofTop = f.datum + spec.eave;
-  if (spec.clerestory && main.length >= 3) {
-    addWalls(wall, main, roofTop, roofTop + 1.62);
-    addCornice(f.trim, main, roofTop + 1.62);
-    addHip(f.tile, main, roofTop + 1.62, spec.rise * 0.7, 0.58);
-    punch(
-      f,
-      {
-        stories: 1,
-        eave: spec.eave + 1.62,
-        rise: spec.rise,
-        rhythm: { spacing: spec.spacing, w: 0.7, h: 0.58, sill: spec.eave + 0.46, floor: 3 },
-      },
-      roofTop + 1.62,
-      main,
-    );
-    roofTop += 1.62;
-  }
-  for (const chimney of spec.chimneys) stack(f, chimney.x, chimney.z, roofTop, true);
-  if (spec.porch) {
-    const front = mainFace(f, 6);
-    const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-    stairs(f, front, spec.pavilion ? 5.4 : 4.6, 0.72, 2.15);
-    if (spec.pavilion) {
-      g.course(wall, 0, 0, -1.55, 7.4, 6.35, 1.7);
-      g.course(f.trim, 0, 6.35, -1.62, 7.7, 0.18, 1.85);
-      roof(f, front.x - front.az * 1.55, front.z + front.ax * 1.55, 7.8, 2.4, f.datum + 6.4, 0.85);
-      for (const u of [-2.15, 2.15]) {
-        g.light(u, 1.15, 1.55, 2.55);
-        g.light(u, 4.05, 1.55, 1.85);
-      }
-      g.course(f.trim, 0, 0.08, -0.12, 2.35, 3.25, 0.22);
-    } else {
-      g.course(f.trim, 0, 3.22, -0.92, 3.55, 0.18, 1.85);
-      for (const u of [-1.42, 1.42]) g.course(f.trim, u, 0, -0.92, 0.24, 3.22, 0.24);
-      g.course(f.trim, 0, 0.08, 0.16, 2.55, 3.35, 0.22);
+  for (const [from, to, height] of [
+    [0.2, 2.1, atticTop + 2.6],
+    [8, 9.4, atticTop + 1.5],
+  ]) {
+    const shaft = block(from, to, 0.85);
+    addWalls(f.walls, shaft, top - 0.2, height, 0.9);
+    addWalls(f.tile, block(from - 0.12, to + 0.12, 0.97), height, height + 0.14, 1.1);
+    for (const e of edges(shaft)) {
+      const g = elevation(f, e.x, e.z, height, e.ax, e.az);
+      const slots = e.len > 1.6 ? 3 : 2;
+      for (let i = 0; i < slots; i++) g.course(f.doors, (i - (slots - 1) / 2) * 0.46, -1.05, 0.03, 0.24, 0.72, 0.05);
     }
-    if (spec.arched) arch(f, front.x, front.z, front.ax, front.az, f.datum + 3.42, 1.18, 0.24);
   }
+}
+
+/** Shallow tile edge and soffit. These roofs have no stone cornice. */
+function tileEdge(f: Facade, ring: Pt[], y: number, depth = 0.7) {
+  for (const e of edges(ring))
+    if (e.len > 0.8) elevation(f, e.x, e.z, y, e.ax, e.az).course(f.tile, 0, -0.14, depth, e.len + depth * 1.4, 0.15, depth + 0.1);
 }
 
 function arch(f: Facade, x: number, z: number, ax: number, az: number, y: number, r: number, band: number) {
@@ -462,27 +441,185 @@ function arch(f: Facade, x: number, z: number, ax: number, az: number, y: number
   }
 }
 
-function stairs(f: Facade, face: Edge, width: number, rise: number, run: number) {
-  const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-  const steps = Math.max(6, Math.round(rise / 0.16));
-  for (let i = 0; i < steps; i++) {
-    const t = (i + 1) / steps;
-    g.course(f.trim, 0, rise * (1 - t), -run * t, width, 0.16, run / steps + 0.04);
+function frontAt(f: Facade, x: number, z: number, reach = 1.4) {
+  return fronts.find((s) => s.hall === f.building.name && Math.hypot(s.x - x, s.z - z) < reach);
+}
+
+/** Door sill height: the landing where there are steps, otherwise the ground. */
+export function sillAt(f: Facade, x: number, z: number) {
+  const s = frontAt(f, x, z);
+  return s ? flight(s, f.elevationAt).sill : f.elevationAt(x, z);
+}
+
+/** Height that windows must clear above a door, or -Infinity away from doors. */
+function lintelAt(f: Facade, x: number, z: number) {
+  let top = -Infinity;
+  for (const d of f.building.entrances) {
+    const look = frontAt(f, d.x, d.z)?.look;
+    const wide = look === "portal" || look === "glass" ? 3.7 : 2.2;
+    const tall = look === "portal" ? 6 : look === "arch" ? 5 : look === "pent" ? 4.3 : 3.45;
+    if (Math.hypot(x - d.x, z - d.z) < wide) top = Math.max(top, sillAt(f, d.x, d.z) + tall);
+  }
+  return top;
+}
+
+/** Risers of about 15 cm from the sill down to the ground at the foot. */
+function flight(s: Front, ground: Facade["elevationAt"]) {
+  const at = (d: number) => ground(s.x + s.out[0] * d, s.z + s.out[1] * d);
+  const landing = s.landing ?? 1.2,
+    tread = s.tread ?? 0.34;
+  const sill = at(0.3) + s.rise;
+  let count = Math.max(2, Math.round(s.rise / 0.155));
+  for (let i = 0; i < 3; i++)
+    count = Math.max(2, Math.min(24, Math.round((sill - at(landing + (count - 1) * tread)) / 0.155)));
+  const run = landing + (count - 1) * tread;
+  return { sill, foot: at(run), landing, tread, count, run };
+}
+
+export function frontSteps(f: Facade, s: Front) {
+  const { sill, foot, landing, tread, count, run } = flight(s, f.elevationAt);
+  const g = elevation(f, s.x, s.z, sill, -s.out[1], s.out[0]);
+  // The lowest ground under the flight keeps every block buried on a slope.
+  const half = s.width / 2 + 0.34;
+  let low = Infinity;
+  for (const u of [-half, half])
+    for (const d of [0, run]) {
+      const p = g.point(u, 0, d);
+      low = Math.min(low, f.elevationAt(p.x, p.z) - sill);
+    }
+  low -= 0.35;
+  const riser = (sill - foot) / count;
+  for (let k = 0; k < count; k++) {
+    const depth = landing + k * tread;
+    g.course(f.trim, 0, low, depth, s.width, -k * riser - low, k ? tread + 0.03 : landing);
+  }
+  if (s.cheeks !== false && count > 2)
+    for (const side of [-1, 1]) {
+      const u = side * (s.width / 2 + 0.16);
+      g.course(f.walls, u, low, run - 0.05, 0.32, -low, run - 0.05);
+      g.course(f.trim, u, 0, run, 0.4, 0.09, run);
+    }
+  if (count > 2) {
+    const u = s.width > 8 ? s.width / 6 : s.width / 2 - 0.1;
+    const end = run + 0.12,
+      drop = foot - sill;
+    for (const side of [-1, 1]) {
+      g.course(f.doors, side * u, 0, landing - 0.1, 0.05, 0.92, 0.05);
+      g.course(f.doors, side * u, drop - 0.1, end, 0.05, 1.02, 0.05);
+      const a = g.point(side * u - 0.025, 0.88, landing - 0.15),
+        b = g.point(side * u - 0.025, drop + 0.88, end),
+        w = g.point(side * u + 0.025, 0.88, landing - 0.15);
+      addBox(f.doors, a, { x: w.x - a.x, y: 0, z: w.z - a.z }, { x: 0, y: 0.05, z: 0 }, { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z });
+    }
+  }
+  if (s.look === "arch") arch(f, s.x, s.z, -s.out[1], s.out[0], sill + 3.38, 1.3, 0.32);
+  if (s.look === "portal") portal(f, g, s.hall === "Department of Economics" ? 0.65 : 0);
+  if (s.look === "glass") {
+    for (const u of [-2.05, 2.05]) {
+      g.light(u, 0.12, 0.98, 2.68);
+      g.course(f.trim, u + Math.sign(u) * 0.68, -0.05, 0.2, 0.24, 2.92, 0.22);
+    }
+    g.course(f.trim, 0, 2.87, 0.24, 5.7, 0.38, 0.26);
+  }
+  if (s.look === "porch") {
+    // Guessed gabled hood on two plain posts, standing on the landing.
+    for (const u of [-1.55, 1.55]) g.course(f.trim, u, 0, 1.8, 0.18, 3.5, 0.18);
+    g.course(f.trim, 0, 3.5, 1.9, 3.7, 0.2, 1.9);
+    const p = (u: number, h: number, d: number) => g.point(u, h, d);
+    const front = { x: s.out[0], y: 0, z: s.out[1] };
+    f.trim.face([p(-1.85, 3.7, 1.88), p(1.85, 3.7, 1.88), p(0, 4.55, 1.88)], front);
+    for (const side of [-1, 1]) {
+      const over = side * 2.05;
+      const up = { x: -s.out[1] * side, y: 1.6, z: s.out[0] * side };
+      f.tile.face([p(over, 3.66, 0), p(over, 3.66, 2.1), p(0, 4.68, 2.1), p(0, 4.68, 0)], up);
+      f.trim.face([p(over, 3.6, 0), p(over, 3.6, 2.1), p(0, 4.62, 2.1), p(0, 4.62, 0)], { x: -up.x, y: -up.y, z: -up.z });
+    }
+  }
+  if (s.look === "pent") {
+    // The low wing's tile roof carries on as a small pent over the door.
+    const p = (u: number, h: number, d: number) => g.point(u, h, d);
+    const w = s.width / 2 + 0.2;
+    const up = { x: s.out[0], y: 1.6, z: s.out[1] };
+    f.tile.face([p(-w, 3.62, 1.35), p(w, 3.62, 1.35), p(w, 4.2, 0), p(-w, 4.2, 0)], up);
+    f.trim.face([p(-w, 3.5, 1.35), p(w, 3.5, 1.35), p(w, 3.5, 0), p(-w, 3.5, 0)], { x: 0, y: -1, z: 0 });
+    g.course(f.trim, 0, 3.5, 1.35, w * 2, 0.12, 0.08);
+    for (const side of [-1, 1])
+      f.walls.face([p(side * w, 3.5, 0), p(side * w, 3.5, 1.35), p(side * w, 3.62, 1.35), p(side * w, 4.2, 0)], {
+        x: -s.out[1] * side,
+        y: 0,
+        z: s.out[0] * side,
+      });
+  }
+}
+
+/** Rusticated limestone arch with a fan light, from the Clare Small and Economics photographs. */
+function portal(f: Facade, g: ReturnType<typeof elevation>, d: number) {
+  const r = 1.48,
+    spring = 3.4;
+  for (const side of [-1, 1])
+    for (let k = 0; k < 8; k++) {
+      const wide = k % 2 ? 0.86 : 0.62;
+      g.course(f.trim, side * (r + wide / 2), (k * spring) / 8 + 0.02, d + 0.3, wide, spring / 8 - 0.04, 0.32);
+    }
+  const o = g.point(0, 0, 0),
+    n = g.point(0, 0, 1),
+    t = g.point(1, 0, 0);
+  const dir = (u: number, h: number, out: number) => ({
+    x: (t.x - o.x) * u + (n.x - o.x) * out,
+    y: h,
+    z: (t.z - o.z) * u + (n.z - o.z) * out,
+  });
+  const at = (a: number, rad: number, depth: number) => g.point(Math.cos(a) * rad, spring + Math.sin(a) * rad, d + depth);
+  const stones = 11,
+    front = dir(0, 0, 1);
+  for (let k = 0; k < stones; k++) {
+    const a = (k * Math.PI) / stones + 0.012,
+      b = ((k + 1) * Math.PI) / stones - 0.012,
+      mid = (a + b) / 2;
+    const far = k % 2 ? r + 0.72 : r + 0.95;
+    const deep = k === 5 ? 0.4 : 0.3;
+    f.trim.face([at(a, r, deep), at(b, r, deep), at(b, far, deep), at(a, far, deep)], front);
+    f.trim.face([at(a, far, deep), at(b, far, deep), at(b, far, 0), at(a, far, 0)], dir(Math.cos(mid), Math.sin(mid), 0));
+    f.trim.face([at(a, r, deep), at(b, r, deep), at(b, r, -d), at(a, r, -d)], dir(-Math.cos(mid), -Math.sin(mid), 0));
+    f.trim.face([at(a, r, deep), at(a, far, deep), at(a, far, 0), at(a, r, 0)], dir(Math.sin(mid), -Math.cos(mid), 0));
+    f.trim.face([at(b, r, deep), at(b, far, deep), at(b, far, 0), at(b, r, 0)], dir(-Math.sin(mid), Math.cos(mid), 0));
+    f.doors.face([at(a - 0.012, r, 0.13), at(b + 0.012, r, 0.13), g.point(0, spring, d + 0.13)], front);
+    if (k) {
+      const e = (k * Math.PI) / stones;
+      const s = 0.02 / r;
+      f.trim.face([at(e - s, r, 0.15), at(e + s, r, 0.15), g.point(0.02, spring + 0.1, d + 0.15), g.point(-0.02, spring + 0.1, d + 0.15)], front);
+    }
+  }
+}
+
+/** Thin stone string course, broken at the doors. addCornice is an eave and stands 87 cm proud. */
+function belt(f: Facade, y: number, height = 0.24, depth = 0.13) {
+  for (const e of edges(f.ring)) {
+    if (e.len < 0.8) continue;
+    const g = elevation(f, e.x, e.z, y, e.ax, e.az);
+    const gaps = f.building.entrances
+      .map((d) => ({ d, u: (d.x - e.x) * e.ax + (d.z - e.z) * e.az, off: Math.abs((d.x - e.x) * e.az - (d.z - e.z) * e.ax) }))
+      .filter(({ d, u, off }) => off < 1 && Math.abs(u) < e.len / 2 && y < lintelAt(f, d.x, d.z) - 0.05)
+      .sort((a, b) => a.u - b.u);
+    let from = -e.len / 2;
+    for (const u of [...gaps.map((gap) => gap.u), Infinity]) {
+      const to = Math.min(u - 1.4, e.len / 2 + depth);
+      if (to > from) g.course(f.trim, (from + to) / 2, 0, depth, to - from, height, depth + 0.05);
+      from = u + 1.4;
+    }
   }
 }
 
 function colonnade(f: Facade, face: Edge, count: number, height: number, spacing: number) {
-  const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
+  const base = f.elevationAt(face.x, face.z);
+  const top = f.datum + height - base;
+  const g = elevation(f, face.x, face.z, base, face.ax, face.az);
   for (let i = 0; i < count; i++) {
     const u = (i - (count - 1) / 2) * spacing;
-    g.course(f.trim, u, -0.12, -0.55, 0.62, height, 0.62);
-    g.course(f.trim, u, height - 0.18, -0.62, 0.82, 0.22, 0.72);
+    g.course(f.trim, u, -0.35, 1.85, 0.62, top + 0.35, 0.62);
+    g.course(f.trim, u, top - 0.18, 1.9, 0.82, 0.22, 0.72);
   }
-  g.course(f.trim, 0, height, -0.7, (count - 1) * spacing + 1.4, 0.28, 1.15);
-}
-
-function skirt(f: Facade, eave: number, rise: number) {
-  addHip(f.tile, f.ring, eave, rise, 1.15);
+  g.course(f.trim, 0, top, 2.05, (count - 1) * spacing + 1.4, 0.28, 2.05);
 }
 
 // Collegiate Gothic beige brick, terra-cotta trim, arched lights, buttresses
@@ -531,21 +668,19 @@ function carlson(f: Facade) {
     rhythm: { spacing: 3.85, w: 1.42, h: 2.55, sill: 1.22, floor: 3.55 },
     skip: (x, z) => x < 179.2 && z > -98 && z < -72,
   });
-  const west = edges(f.ring)
-    .filter((e) => e.x < 176.5 && e.len > 8)
-    .sort((a, b) => b.len - a.len)[0];
-  if (west) {
+  const west: Edge = { x: 178.08, z: -84.97, ax: 0, az: -1, len: 10.8 };
+  {
     const g = elevation(f, west.x, west.z, f.datum, west.ax, west.az);
-    stairs(f, west, 18.8, 2.45, 7.8);
-    for (const u of [-4.85, 0, 4.85]) {
-      g.course(f.trim, u, 0.12, 0.2, 2.72, 4.55, 0.32);
-      g.light(u, 0.55, 1.55, 3.25);
-      g.light(u, 5.35, 1.88, 3.55);
-      arch(f, west.x + west.ax * u, west.z + west.az * u, west.ax, west.az, f.datum + 8.9, 1.22, 0.3);
+    const rise = sillAt(f, west.x, west.z) - f.datum;
+    for (const u of [-3.3, 0, 3.3]) {
+      for (const s of [-1, 1]) g.course(f.trim, u + s * 1.24, rise, 0.24, 0.28, 6.75, 0.32);
+      if (u !== 0) g.course(f.doors, u, rise, 0.12, 2.1, 3.05, 0.14);
+      g.light(u, rise + 3.55, 1.55, 3.1);
+      arch(f, west.x + west.ax * u, west.z + west.az * u, west.ax, west.az, f.datum + rise + 6.75, 1.22, 0.3);
       g.course(f.trim, u, 10.85, 0.16, 0.82, 0.95, 0.18);
     }
-    g.course(f.trim, 0, 13.15, 0.22, 17.2, 0.3, 0.36);
-    for (const u of [-8.6, 8.6]) g.course(f.trim, u, 0, 0.18, 0.55, 13.6, 0.42);
+    g.course(f.trim, 0, 13.15, 0.22, 10.6, 0.3, 0.36);
+    for (const u of [-5.1, 5.1]) g.course(f.trim, u, 0, 0.18, 0.45, 13.6, 0.42);
   }
   for (const side of [-1, 1]) {
     const wing = edges(f.ring)
@@ -582,17 +717,17 @@ function economics(f: Facade) {
     skip: (x) => x > -307.2,
   });
   quoins(f, 11.55);
-  for (const h of [3.62, 7.05, 10.62]) addCornice(f.trim, f.ring, f.datum + h);
+  for (const h of [3.62, 7.05, 10.62]) belt(f, f.datum + h);
   for (const door of f.building.entrances.filter((e) => e.kind === "main")) {
     const face = faceNear(f.ring, door.x, door.z, 8);
     if (!face) continue;
-    const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-    const u = (door.z - face.z) * Math.sign(face.az || 1);
-    g.course(f.walls, u, 0, -0.85, 6.4, 11.35, 1.15);
-    g.course(f.trim, u, 3.62, 0.22, 3.65, 0.3, 0.34);
-    g.course(f.trim, u, 0.08, 0.24, 3.15, 3.55, 0.32);
-    arch(f, door.x, door.z, face.ax, face.az, f.datum + 3.95, 1.42, 0.28);
-    stairs(f, { ...face, x: door.x, z: door.z }, 5.6, 0.92, 2.55);
+    // The projecting bay opens over the door; the limestone arch sits on its face.
+    const sill = sillAt(f, door.x, door.z);
+    const g = elevation(f, door.x, door.z, sill, face.ax, face.az);
+    const top = f.datum + 11.35 - sill;
+    for (const s of [-1, 1]) g.course(f.walls, s * 2.35, -1.4, 0.65, 1.7, 6.4, 0.85);
+    g.course(f.walls, 0, 4.9, 0.65, 6.4, top - 4.9, 0.85);
+    for (const s of [-1, 1]) g.course(f.walls, s * 1.2, 4.3, 0.65, 0.62, 0.62, 0.85);
     addSouthGable(f.tile, square({ x: door.x + 0.4, z: door.z }, 6.6), f.datum + 11.55, 2.15, 0.32);
   }
   stack(f, -314.1, 82.4, f.datum + 11.55, true);
@@ -609,11 +744,6 @@ function curtis(f: Facade) {
     rise: 2.75,
     rhythm: { spacing: 3.05, w: 1.08, h: 2.15, sill: 1.06, floor: 3.4 },
   });
-  const front = mainFace(f, 8);
-  const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-  g.course(f.trim, 0, 0.08, 0.2, 3.75, 4.35, 0.3);
-  arch(f, front.x, front.z, front.ax, front.az, f.datum + 3.62, 1.28, 0.26);
-  stairs(f, front, 5.1, 0.78, 2.2);
   stack(f, -286.1, 132.2, f.datum + 11.75, true);
   stack(f, -274.4, 132.2, f.datum + 11.75, true);
   quoins(f, 11.75);
@@ -627,64 +757,83 @@ function curtis(f: Facade) {
   }
 }
 
-// Tall stacked classroom lights, limestone spandrels, rusticated arched entry,
-// chimney and a west corner tower with a flat cap.
+// South front from two photographs: seven window bays west and east of a
+// rusticated arch, each a limestone strip with a stone panel between floors,
+// over a stone plinth with basement lights. The stair tower fills the
+// south-west bump of the footprint. The other sides repeat the window rows.
 function clareSmall(f: Facade) {
-  academic(f, {
-    stories: 3,
-    eave: 12.35,
-    rise: 2.65,
-    rhythm: { spacing: 3.45, w: 1.16, h: 2.42, sill: 1.18, floor: 3.48 },
-    skip: (_, z) => z > -190.2,
-  });
-  const south = edges(f.ring)
-    .filter((e) => e.z > -190.2 && e.len > 20)
-    .sort((a, b) => b.len - a.len)[0];
-  if (south) {
-    const g = elevation(f, south.x, south.z, f.datum, south.ax, south.az);
-    for (let i = -5; i <= 5; i++) {
-      if (i === 0) continue;
-      const u = i * 3.42;
-      for (const [sill, h] of [
-        [1.18, 2.28],
-        [4.88, 2.48],
-        [8.58, 2.38],
-      ] as const) {
-        g.light(u, sill, 1.14, h);
-        g.course(f.trim, u, sill + h + 0.14, 0.12, 1.55, 0.55, 0.16);
-      }
-      g.light(u, 0.22, 0.92, 0.72);
+  const door = { x: 52.7, z: -191.94 };
+  const base = f.elevationAt(door.x, door.z);
+  const eave = 12.35;
+  addWalls(f.walls, f.ring, f.y0 - 0.7, base + eave);
+  tileEdge(f, f.ring, base + eave);
+  addHip(f.tile, rect(34.4, -209, 100, -191.94), base + eave, 2.65, 0.7);
+  addHip(f.tile, rect(69.3, -212.2, 100, -196), base + eave, 2.4, 0.7);
+  punch(
+    { ...f, datum: base - 4.9 },
+    {
+      stories: 3,
+      eave: eave + 4.9,
+      rise: 0,
+      rhythm: { spacing: 3.45, w: 1.3, h: 2.4, sill: 3.2, floor: 4.9 },
+      skip: (x, z) => (z > -193 && x > 39) || (x < 40 && z > -195),
+    },
+    base + eave,
+  );
+  const g = elevation(f, door.x, door.z, base, -1, 0);
+  // Local u runs west, so the bays east of the door are negative.
+  const bays = [5, 8.4, 11.8, ...Array.from({ length: 13 }, (_, i) => -5 - i * 3.4)];
+  for (const u of bays) {
+    if (door.x - u > 98.6) continue;
+    const grade = f.elevationAt(door.x - u, -191.4) - base;
+    g.course(f.trim, u, 2.75, 0.1, 1.78, 8.75, 0.12);
+    g.light(u, 3.2, 1.35, 2.3);
+    g.light(u, 8.1, 1.35, 3.05);
+    if (grade > -1.2) {
+      g.course(f.trim, u, 0.2, 0.1, 1.72, 1.4, 0.12);
+      g.light(u, 0.4, 1.25, 1);
+    } else {
+      g.course(f.trim, u, -1.9, 0.1, 1.78, 3.2, 0.12);
+      g.light(u, -1.7, 1.35, 2.6);
     }
-    g.course(f.trim, 0, 0.1, 0.22, 4.7, 4.85, 0.34);
-    arch(f, south.x, south.z, south.ax, south.az, f.datum + 4.72, 1.62, 0.34);
-    stairs(f, south, 5.4, 1.05, 2.75);
-    for (const u of [-2.55, 2.55]) g.course(f.trim, u, 8.95, 0.16, 0.72, 0.95, 0.12);
   }
-  const tower = square({ x: 37.6, z: -200.4 }, 6.6);
-  addWalls(f.walls, tower, f.datum - 0.3, f.datum + 20.45);
-  addCornice(f.trim, tower, f.datum + 20.45);
-  addWalls(f.trim, tower, f.datum + 20.45, f.datum + 21.15, 0.28);
-  addHip(f.tile, tower, f.datum + 21.15, 0.42, 0.28);
-  for (const side of [-1, 1]) {
-    for (const [y, h] of [
-      [4.15, 2.35],
-      [7.85, 2.45],
-      [11.55, 2.35],
-      [16.85, 1.15],
-      [18.55, 1.05],
-    ] as const) {
-      pushBay(f.glass, 37.6 + side * 3.35, f.datum + y, -200.4, 0, side, -side, 0, 1.02, h, 1);
-      pushBay(f.glass, 37.6, f.datum + y, -200.4 + side * 3.35, side, 0, 0, -side, 1.02, h, 1);
+  g.course(f.trim, 7.7, 2.02, 0.12, 10.9, 0.2, 0.14);
+  g.course(f.trim, -24.7, 2.02, 0.12, 45, 0.2, 0.14);
+  // Square window between two carved shields above the arch.
+  g.course(f.trim, 0, 9.05, 0.12, 2.1, 2.2, 0.14);
+  g.light(0, 9.4, 1.45, 1.5, 0.02);
+  for (const u of [-1.95, 1.95])
+    for (const [w, h] of [
+      [0.78, 0.8],
+      [0.52, 1.2],
+    ])
+      g.course(f.trim, u, 10.2 - h / 2, 0.2, w, h, 0.22);
+
+  const tower = rect(34, -194.3, 39.5, -188.62),
+    top = base + 18.2;
+  addWalls(f.walls, tower, f.y0 - 0.7, top);
+  tileEdge(f, tower, top, 0.45);
+  addHip(f.tile, tower, top, 0.9, 0.45);
+  for (const e of edges(tower)) {
+    const w = elevation(f, e.x, e.z, base, e.ax, e.az);
+    const front = e.az === 0 && e.z > -190;
+    w.course(f.trim, 0, 16.05, 0.12, e.len, 0.24, 0.14);
+    for (const u of [-1.15, 1.15]) {
+      w.course(f.trim, u, 16.4, 0.1, 1.05, 1.3, 0.12);
+      w.light(u, 16.6, 0.66, 0.9);
+      if (!front && e.x > 35) continue;
+      w.course(f.trim, u, 3.1, 0.1, 1.02, 12.3, 0.12);
+      for (const [y, h] of [
+        [3.4, 2.4],
+        [7.5, 1.7],
+        [10.6, 1.7],
+        [13.4, 1.6],
+      ])
+        w.light(u, y, 0.68, h);
     }
-    addBox(
-      f.trim,
-      { x: 37.6 + side * 3.28, y: f.datum + 1.85, z: -200.54 },
-      { x: 0.22, y: 0, z: 0 },
-      { x: 0, y: 16.4, z: 0 },
-      { x: 0, y: 0, z: 0.28 },
-    );
   }
-  stack(f, 92.4, -200.2, f.datum + 12.35, true);
+  stack(f, 38.6, -193, top, false);
+  stack(f, 92.4, -200.2, base + eave, true);
 }
 
 function envd(f: Facade) {
@@ -693,28 +842,9 @@ function envd(f: Facade) {
     eave: 11.05,
     rise: 1.55,
     rhythm: { spacing: 2.88, w: 1.48, h: 1.78, sill: 1.02, floor: 3.22 },
-    skip: (x) => x < 126.2,
   });
-  const west = edges(f.ring)
-    .filter((e) => e.x < 126.2 && e.len > 12)
-    .sort((a, b) => b.len - a.len)[0];
-  if (!west) return;
-  const g = elevation(f, west.x, west.z, f.datum, west.ax, west.az);
-  for (const door of f.building.entrances.filter((e) => e.kind === "main")) {
-    const u = (door.z - west.z) * Math.sign(west.az || 1);
-    g.course(f.trim, u, 0.05, 0.18, 2.55, 3.45, 0.24);
-    g.light(u, 4.55, 1.55, 1.85);
-    g.light(u, 7.85, 1.55, 1.75);
-    stairs(f, { ...west, x: door.x, z: door.z }, 3.6, 0.55, 1.7);
-  }
-  for (let i = -8; i <= 8; i++) {
-    if (Math.abs(i) % 3 === 0) continue;
-    g.light(i * 2.85, 1.05, 1.42, 1.72);
-    g.light(i * 2.85, 4.35, 1.42, 1.72);
-    g.light(i * 2.85, 7.65, 1.42, 1.62);
-  }
-  addCornice(f.trim, f.ring, f.datum + 3.55);
-  addCornice(f.trim, f.ring, f.datum + 7.15);
+  belt(f, f.datum + 3.55);
+  belt(f, f.datum + 7.15);
 }
 
 // Fieldstone drill hall: flat roof, stepped parapet and a segmental south arch.
@@ -728,9 +858,6 @@ function armory(f: Facade) {
     .filter((e) => e.z > -232 && e.len > 8)
     .sort((a, b) => b.len - a.len)[0] ?? longestEdge(f.ring);
   const g = elevation(f, south.x, south.z, f.datum, south.ax, south.az);
-  g.course(f.trim, 0, 3.62, 0.18, south.len - 1.2, 0.24, 0.2);
-  arch(f, south.x, south.z, south.ax, south.az, f.datum + 3.55, 1.62, 0.34);
-  stairs(f, south, 4.8, 0.7, 2.1);
   for (const u of [-south.len / 2 + 0.75, south.len / 2 - 0.75]) g.course(f.trim, u, 0, 0.16, 0.74, 12.55, 0.44);
   const box = bounds(f.ring);
   for (const [dz, h] of [
@@ -792,38 +919,158 @@ function mathematics(f: Facade) {
   }
 }
 
+// Two photographs, of the south front and from the east. A tile pent runs above
+// two storeys of windows, with a low third storey set back behind it. The south
+// entry is a flat limestone frame. At the east end a sandstone drum stands
+// against a plain gable, and the disc-capped tower rises beside the entry. The
+// north and west sides are not photographed and repeat the window rows.
 function eaton(f: Facade) {
-  academic(f, {
-    stories: 3,
-    eave: 11.85,
-    rise: 2.55,
-    rhythm: { spacing: 3.18, w: 1.12, h: 1.78, sill: 1.02, floor: 3.35 },
-    skip: (x, z) => x < -100 || z > -45 || z < -68,
+  const y = f.datum,
+    pent = 8,
+    eave = 11.3,
+    ridge = 15.4;
+  const main = clipX(f.ring, -67.3, "le"),
+    east = clipX(f.ring, -67.3, "ge");
+  addWalls(f.walls, main, f.y0 - 0.7, y + pent);
+  tileEdge(f, main, y + pent, 0.55);
+  addHip(f.tile, main, y + pent, 1.1, 0.6);
+  punch(
+    f,
+    {
+      stories: 2,
+      eave: pent,
+      rise: 0,
+      rhythm: { spacing: 2.95, w: 1.1, h: 1.8, sill: 1.5, floor: 3.45 },
+      skip: (x, z) => x > -67.5 || (z > -44 && x > -84),
+    },
+    y + pent,
+    main,
+  );
+
+  // Set-back storey and roof. The part over the entry stands forward and higher.
+  const mid = -58,
+    north = -69.6;
+  for (const [x0, x1, south, up] of [
+    [-103.4, -83.9, -46.3, 0],
+    [-83.9, -62.8, -45, 0.35],
+  ]) {
+    const top = y + eave + up,
+      peak = y + ridge + up;
+    const block = rect(x0, north, x1, south);
+    addWalls(f.walls, block, y + pent, top);
+    tileEdge(f, block, top, 0.5);
+    const lip = 0.6,
+      hip = up ? x0 : x0 + 9;
+    const p = (x: number, h: number, z: number) => ({ x, y: h, z });
+    const left = up ? x0 : x0 - lip;
+    f.tile.face([p(left, top, south + lip), p(x1, top, south + lip), p(x1, peak, mid), p(hip, peak, mid)], { x: 0, y: 1, z: 1 });
+    f.tile.face([p(left, top, north - lip), p(x1, top, north - lip), p(x1, peak, mid), p(hip, peak, mid)], { x: 0, y: 1, z: -1 });
+    const side = [p(left, top, south + lip), p(left, top, north - lip), p(hip, peak, mid)];
+    if (up) f.walls.face(side, { x: -1, y: 0, z: 0 });
+    else f.tile.face(side, { x: -1, y: 1, z: 0 });
+    if (up) f.walls.face([p(x1, top, south), p(x1, top, north), p(x1, peak - 0.2, mid)], { x: 1, y: 0, z: 0 });
+    for (const [z, ax] of [
+      [south, -1],
+      [north, 1],
+    ]) {
+      const g = elevation(f, (x0 + x1) / 2, z, y, ax, 0);
+      const count = up ? 5 : 7;
+      // The tower covers the east end of the forward part.
+      const shift = up ? -2 * ax : 0;
+      for (let k = 0; k < count; k++) {
+        const u = (k - (count - 1) / 2) * 2.75 + shift;
+        g.course(f.trim, u, 9.12 + up, 0.09, 1.2, 1.25, 0.12);
+        g.light(u, 9.25 + up, 0.82, 0.98);
+      }
+    }
+  }
+  const gable = elevation(f, -62.8, mid, y, 0, 1);
+  for (const u of [-1.1, 0, 1.1]) gable.course(f.doors, u, 13.1, 0.06, 0.7, 1, 0.1);
+
+  // East drum, with a smaller glazed drum and a tile half cone behind its parapet.
+  addWalls(f.walls, east, f.y0 - 0.7, y + 9.2);
+  for (const h of [1.1, 8.95]) for (const e of edges(east))
+    if (e.x > -62 && e.len > 0.8) elevation(f, e.x, e.z, y + h, e.ax, e.az).course(f.trim, 0, 0, 0.12, e.len + 0.1, 0.26, 0.2);
+  const lid = centroid(east);
+  east.forEach((a, n) => {
+    const b = east[(n + 1) % east.length];
+    f.slate.face([{ ...a, y: y + 9.1 }, { ...b, y: y + 9.1 }, { ...lid, y: y + 9.1 }], { x: 0, y: 1, z: 0 });
   });
-  skirt(f, f.datum + 4.35, 0.72);
-  const camp = square({ x: -102.7, z: -49.14 }, 4.85);
-  addWalls(f.walls, camp, f.datum - 0.4, f.datum + 18.55);
-  addCornice(f.trim, camp, f.datum + 18.55);
-  addWalls(f.trim, camp, f.datum + 18.55, f.datum + 22.85, 0.28);
-  for (const face of edges(camp)) {
-    const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-    g.light(0, 19.15, 1.35, 2.55);
-    arch(f, face.x, face.z, face.ax, face.az, f.datum + 21.7, 0.72, 0.16);
+  for (const e of edges(east))
+    if (e.x > -58 && e.len > 2.2) elevation(f, e.x, e.z, y, e.ax, e.az).light(0, 5.6, 0.7, 1.5);
+  const arc = (r: number, n: number, h: number) => {
+    const a = -Math.PI / 2 + (n * Math.PI) / 12;
+    return { x: -62.8 + Math.cos(a) * r, y: y + h, z: -61.5 + Math.sin(a) * r };
+  };
+  for (let n = 0; n < 12; n++) {
+    const a = arc(6.1, n, 0),
+      b = arc(6.1, n + 1, 0);
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const out = { x: (a.x + b.x) / 2 + 62.8, y: 0, z: (a.z + b.z) / 2 + 61.5 };
+    f.walls.face([arc(6.1, n, 9), arc(6.1, n + 1, 9), arc(6.1, n + 1, 11.2), arc(6.1, n, 11.2)], out);
+    const g = elevation(f, (a.x + b.x) / 2, (a.z + b.z) / 2, y, (a.x - b.x) / -len, (a.z - b.z) / -len);
+    g.light(0, 9.75, 1.05, 0.95);
+    f.tile.face([arc(6.8, n, 11.15), arc(6.8, n + 1, 11.15), arc(0.05, n + 1, 13), arc(0.05, n, 13)], { x: out.x, y: 12, z: out.z });
+    f.tile.face([arc(6.8, n, 11.12), arc(6.8, n + 1, 11.12), arc(6, n + 1, 11.12), arc(6, n, 11.12)], { x: 0, y: -1, z: 0 });
   }
-  addCornice(f.trim, camp, f.datum + 22.85);
-  addPyramid(f.tile, camp, f.datum + 22.9, 2.15, 0.32);
-  for (const door of f.building.entrances.filter((e) => e.kind === "main")) {
-    const face = faceNear(f.ring, door.x, door.z, 10);
-    if (!face) continue;
-    const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
-    colonnade(f, face, 5, 4.15, 2.25);
-    g.course(f.trim, 0, 3.55, 0.24, 9.6, 0.34, 0.42);
-    for (const u of [-3.35, -1.12, 1.12, 3.35]) g.light(u, 0.15, 1.45, 3.05);
-    roof(f, face.x, face.z, 12.4, 3.6, f.datum + 4.45, 0.55);
+
+  // Limestone entry frame. Two round columns flank the middle door.
+  const g = elevation(f, -75.7, -43.2, y, -1, 0);
+  for (const u of [-4.35, 4.35]) g.course(f.trim, u, -0.5, 0.1, 6, 5.8, 0.2);
+  g.course(f.trim, 0, 3.3, 0.1, 2.72, 2, 0.2);
+  g.course(f.trim, 0, 4.72, 0.34, 15, 0.6, 0.44);
+  for (const u of [-7.1, -4.55, 4.55, 7.1]) g.course(f.trim, u, -0.5, 0.26, 0.5, 5.25, 0.36);
+  for (const u of [-5.82, -3.2, 3.2, 5.82]) {
+    g.course(f.doors, u, 0, 0.14, 1.95, 3.35, 0.1);
+    for (const s of [-0.46, 0.46]) g.light(u + s, 0.35, 0.62, 2.1, 0.06);
   }
-  const box = bounds(f.ring);
-  const east = clipX(f.ring, box.maxX - 16, "ge");
-  if (east.length >= 3) addHip(f.tile, east, f.datum + 8.55, 1.85, 0.5);
+  for (const u of [-1.85, 1.85])
+    for (let n = 0; n < 10; n++) {
+      const p = (m: number, h: number) => g.point(u + Math.cos((m * Math.PI) / 5) * 0.36, h, 0.5 + Math.sin((m * Math.PI) / 5) * 0.36);
+      const c = g.point(u, 0, 0.5),
+        a = p(n + 0.5, 0);
+      f.trim.face([p(n, -0.5), p(n + 1, -0.5), p(n + 1, 4.75), p(n, 4.75)], { x: a.x - c.x, y: 0, z: a.z - c.z });
+    }
+  g.course(f.trim, 0, 4.72, 0.95, 4.7, 0.6, 1);
+  for (const u of [-5.5, -2.8, 2.8, 5.5]) g.light(u, 5.75, 1, 1.6);
+  g.course(f.trim, 0, 5.4, 0.1, 1.9, 2.2, 0.12);
+  g.light(0, 5.6, 1.45, 1.8, 0.02);
+
+  // The map traces the tower's round cap as a small bay beside the entry.
+  const cx = -65.4,
+    cz = -47.7,
+    half = 2.6;
+  const slot = y + 17.6,
+    cap = y + 20.9;
+  const shaft = square({ x: cx, z: cz }, half * 2);
+  addWalls(f.walls, shaft, f.y0 - 0.7, slot);
+  addWalls(f.walls, square({ x: cx, z: cz }, half * 2 - 0.02), slot - 0.02, slot, half);
+  for (const e of edges(shaft)) {
+    const w = elevation(f, e.x, e.z, slot, e.ax, e.az);
+    for (const u of [-1, 1]) w.course(f.walls, u * 1.8, 0, 0, 1.6, cap - slot, 0.9);
+    w.course(f.doors, 0, -1, 0.02, 0.85, 1.02, 0.1);
+    w.course(f.trim, 0, -1.2, 0.12, 1.1, 0.22, 0.2);
+  }
+  const south = elevation(f, cx, cz + half, y, -1, 0);
+  for (const h of [4.2, 7]) south.light(0.4, h, 0.62, 0.62);
+  eatonDisc(f.trim, cx, cz, cap);
+  addBox(f.trim, { x: cx - 3.9, y: cap - 0.28, z: cz - 0.16 }, { x: 7.8, y: 0, z: 0 }, { x: 0, y: 0.95, z: 0 }, { x: 0, y: 0, z: 0.32 });
+}
+
+// Thin round limestone cap. A 3.6 m radius just covers the corners of the shaft.
+function eatonDisc(trim: Bucket, cx: number, cz: number, y: number) {
+  const r = 3.6,
+    sides = 28;
+  const at = (n: number, h: number) => {
+    const a = (n * Math.PI * 2) / sides;
+    return { x: cx + Math.cos(a) * r, y: y + h, z: cz + Math.sin(a) * r };
+  };
+  for (let n = 0; n < sides; n++) {
+    const a = at(n + 0.5, 0);
+    trim.face([at(n, 0.35), at(n + 1, 0.35), { x: cx, y: y + 0.35, z: cz }], { x: 0, y: 1, z: 0 });
+    trim.face([at(n, 0), at(n + 1, 0), { x: cx, y, z: cz }], { x: 0, y: -1, z: 0 });
+    trim.face([at(n, 0), at(n + 1, 0), at(n + 1, 0.35), at(n, 0.35)], { x: a.x - cx, y: 0, z: a.z - cz });
+  }
 }
 
 function cottage(f: Facade) {
@@ -841,17 +1088,25 @@ function cottage(f: Facade) {
   for (const face of edges(f.ring).filter((e) => e.len > 5.4)) {
     const g = elevation(f, face.x, face.z, f.datum, face.ax, face.az);
     const posts = Math.max(2, Math.round(face.len / 2.45));
-    g.course(f.trim, 0, 3.12, -1.35, face.len - 0.4, 0.16, 2.7);
-    g.course(f.slate, 0, 3.22, -1.42, face.len - 0.2, 0.12, 2.85);
+    g.course(f.trim, 0, 3.12, 1.8, face.len - 0.4, 0.16, 1.8);
+    g.course(f.slate, 0, 3.22, 1.9, face.len - 0.2, 0.12, 1.95);
     for (let i = 0; i < posts; i++) {
       const u = (i - (posts - 1) / 2) * ((face.len - 1.1) / Math.max(1, posts - 1));
-      g.course(f.trim, u, 0.42, -1.35, 0.18, 2.7, 0.18);
+      g.course(f.trim, u, 0.42, 1.72, 0.18, 2.7, 0.18);
     }
-    g.course(f.trim, 0, 0, -1.45, face.len - 0.2, 0.48, 0.18);
-    g.course(f.trim, 0, 0.48, -1.42, face.len - 0.3, 0.55, 0.08);
+    // The floor and rail stop where the front steps come up.
+    const step = fronts.find((s) => s.hall === f.building.name)!;
+    const at = (step.x - face.x) * face.ax + (step.z - face.z) * face.az;
+    const off = Math.abs((step.x - face.x) * face.az - (step.z - face.z) * face.ax);
+    const end = face.len / 2 - 0.1;
+    const runs = off < 0.6 && Math.abs(at) < end ? [[-end, at - 1.5], [at + 1.5, end]] : [[-end, end]];
+    for (const [a, b] of runs) {
+      g.course(f.trim, (a + b) / 2, -0.35, 1.8, b - a, 0.83, 1.8);
+      g.course(f.trim, (a + b) / 2, 1.02, 1.77, b - a, 0.08, 0.08);
+      const pales = Math.floor((b - a) / 0.32);
+      for (let i = 0; i <= pales; i++) g.course(f.trim, a + 0.1 + (i * (b - a - 0.2)) / pales, 0.48, 1.76, 0.05, 0.56, 0.05);
+    }
   }
-  const front = longestEdge(f.ring);
-  stairs(f, front, 3.4, 0.55, 1.6);
   stack(f, -339.4, 54.8, eave, false, f.rose);
   stack(f, -335.6, 61.2, eave, false, f.rose);
   addBox(
@@ -882,7 +1137,16 @@ function duaneD(f: Facade) {
     g.light(i * 3.05, 4.65, 1.28, 1.95);
     g.light(i * 3.05, 8.05, 1.28, 1.85);
   }
-  roof(f, north.x, north.z - 1.55, north.len + 1.1, 5.4, f.datum + 4.15, 1.35);
+  const alongX = Math.abs(north.ax) > Math.abs(north.az);
+  roof(
+    f,
+    north.x + north.az * 1.1,
+    north.z - north.ax * 1.1,
+    alongX ? north.len + 1.1 : 3.2,
+    alongX ? 3.2 : north.len + 1.1,
+    f.datum + 4.15,
+    1.35,
+  );
 }
 
 function wardenburg(f: Facade) {
@@ -891,18 +1155,7 @@ function wardenburg(f: Facade) {
     eave: 11.15,
     rise: 2.25,
     rhythm: { spacing: 3.18, w: 1.28, h: 1.92, sill: 0.98, floor: 3.32 },
-    skip: (_, z) => z < 367.2,
   });
-  const south = mainFace(f, 10);
-  const g = elevation(f, south.x, south.z, f.datum, south.ax, south.az);
-  g.course(f.trim, 0, 0.05, 0.18, 5.2, 3.45, 0.24);
-  g.light(0, 0.22, 3.85, 2.95);
-  stairs(f, south, 6.4, 0.85, 2.6);
-  roof(f, south.x, south.z - 0.8, 8.4, 3.2, f.datum + 3.65, 0.55);
-  for (let i = -6; i <= 6; i++) {
-    g.light(i * 3.15, 4.45, 1.22, 1.85);
-    g.light(i * 3.15, 7.85, 1.22, 1.75);
-  }
   quoins(f, 11.15);
   stack(f, 162.4, 390.8, f.datum + 11.15, true);
 }
@@ -915,11 +1168,6 @@ function universityClub(f: Facade) {
     wall: "rose",
     rhythm: { spacing: 3.08, w: 1.16, h: 2.08, sill: 1.04, floor: 3.3 },
   });
-  const front = longestEdge(f.ring);
-  const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-  g.course(f.trim, 0, 0.08, 0.18, 3.35, 3.65, 0.26);
-  arch(f, front.x, front.z, front.ax, front.az, f.datum + 3.52, 1.22, 0.24);
-  stairs(f, front, 4.6, 0.7, 2.05);
   stack(f, 12.4, 362.2, f.datum + 11.05, true, f.rose);
   stack(f, 24.8, 370.6, f.datum + 11.05, true, f.rose);
   quoins(f, 11.05);
@@ -932,11 +1180,6 @@ function infoScience(f: Facade) {
     rise: 2.05,
     rhythm: { spacing: 3.12, w: 1.22, h: 1.88, sill: 0.96, floor: 3.28 },
   });
-  const front = longestEdge(f.ring);
-  const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-  g.course(f.trim, 0, 0.05, 0.16, 4.4, 3.35, 0.22);
-  g.light(0, 0.18, 3.2, 2.75);
-  stairs(f, front, 4.2, 0.55, 1.7);
   quoins(f, 10.75);
 }
 
@@ -953,12 +1196,22 @@ function rect(x0: number, z0: number, x1: number, z1: number): Pt[] {
 // plaza walk. The rise follows the survey grid, which is about half the real one.
 const regentSteps = { x: 326.5, half: 7.2, foot: 426, tread: 0.38, count: 6, back: 437.4, planter: 5.2 };
 
+// Raises the walker on Regent's steps and on every flight in `fronts`. The name
+// stays because the campus scene and the checks import it.
 export function regentWalk(base: Facade["elevationAt"]) {
   const { x: mid, half, foot, tread, count, back } = regentSteps;
   const low = base(mid, foot),
     high = base(mid, back);
+  const flights = fronts.map((s) => ({ s, ...flight(s, base) }));
   return (x: number, z: number) => {
     const y = base(x, z);
+    for (const { s, sill, foot: end, landing, tread: step, run } of flights) {
+      const dx = x - s.x,
+        dz = z - s.z;
+      const d = dx * s.out[0] + dz * s.out[1];
+      if (d < -0.5 || d > run + step || Math.abs(dz * s.out[0] - dx * s.out[1]) > s.width / 2) continue;
+      return Math.max(y, sill - (sill - end) * Math.max(0, (d - landing) / (run + step - landing)));
+    }
     if (Math.abs(x - mid) > half || z < foot || z > back) return y;
     return Math.max(y, low + (high - low) * Math.min(1, (z - foot) / (tread * count)));
   };
@@ -1112,9 +1365,6 @@ function continuingEd(f: Facade) {
     wall: "buff",
     rhythm: { spacing: 3.08, w: 1.18, h: 1.82, sill: 0.98, floor: 3.22 },
   });
-  const front = longestEdge(f.ring);
-  gablePorch(f, front);
-  stairs(f, front, 3.8, 0.62, 1.85);
   stack(f, -298.4, -243.2, f.datum + 8.45, false, f.buff);
 }
 
@@ -1132,7 +1382,6 @@ function cires(f: Facade) {
     g.light(u, 7.65, 1.12, 1.82);
     arch(f, front.x + front.ax * u, front.z + front.az * u, front.ax, front.az, f.datum + 9.47, 0.6, 0.16);
   }
-  stairs(f, front, 4.4, 0.62, 1.85);
 }
 
 function ramirez(f: Facade) {
@@ -1144,9 +1393,6 @@ function ramirez(f: Facade) {
     roof: "slate",
     rhythm: { spacing: 2.85, w: 1.05, h: 1.72, sill: 1.15, floor: 3.15 },
   });
-  const front = longestEdge(f.ring);
-  stairs(f, front, 4.2, 1.15, 2.8);
-  gablePorch(f, front);
   stack(f, 24.2, -204.6, f.datum + 7.85, false, f.rose);
   stack(f, 29.8, -192.4, f.datum + 7.85, false, f.rose);
 }
@@ -1158,9 +1404,6 @@ function ob1(f: Facade) {
     rise: 1.9,
     rhythm: { spacing: 3.05, w: 1.16, h: 1.76, sill: 0.94, floor: 3.18 },
   });
-  const front = longestEdge(f.ring);
-  gablePorch(f, front);
-  stairs(f, front, 3.4, 0.5, 1.55);
 }
 
 function ibs(f: Facade) {
@@ -1171,11 +1414,6 @@ function ibs(f: Facade) {
     wall: "buff",
     rhythm: { spacing: 3.18, w: 1.38, h: 1.9, sill: 0.98, floor: 3.28 },
   });
-  const front = longestEdge(f.ring);
-  const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-  g.course(f.trim, 0, 0.05, 0.16, 5.6, 3.45, 0.22);
-  g.light(0, 0.18, 3.8, 2.85);
-  stairs(f, front, 5.2, 0.55, 1.8);
 }
 
 function adminCenter(f: Facade) {
@@ -1185,9 +1423,6 @@ function adminCenter(f: Facade) {
     rise: 2.4,
     rhythm: { spacing: 3.15, w: 1.2, h: 1.9, sill: 0.98, floor: 3.28 },
   });
-  const front = longestEdge(f.ring);
-  gablePorch(f, front);
-  stairs(f, front, 4.2, 0.62, 1.85);
   stack(f, 233.1, 504.2, f.datum + 10.95, false);
 }
 
@@ -1198,11 +1433,4 @@ function adminAnnex(f: Facade) {
     rise: 1.8,
     rhythm: { spacing: 2.98, w: 1.12, h: 1.7, sill: 0.92, floor: 3.14 },
   });
-  gablePorch(f, longestEdge(f.ring));
-}
-
-function gablePorch(f: Facade, front: Edge) {
-  const g = elevation(f, front.x, front.z, f.datum, front.ax, front.az);
-  g.course(f.trim, 0, 3.05, -0.95, 3.6, 0.16, 1.9);
-  for (const u of [-1.45, 1.45]) g.course(f.trim, u, 0, -0.95, 0.2, 3.05, 0.2);
 }

@@ -1,4 +1,5 @@
 import { addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
+import { frontSteps, fronts, sillAt } from "./halls.ts";
 
 // Use the mapped shell shared by the map and walker. The short service
 // connection between JILA and Duane sits on an internal party wall.
@@ -22,6 +23,7 @@ export function labs(f: Facade): boolean {
     default:
       return false;
   }
+  for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
   addDoors(
     f.doors,
     f.ring,
@@ -29,7 +31,7 @@ export function labs(f: Facade): boolean {
     f.building.entrances.filter((e) => e.kind !== "service"),
     f.trim,
     f.glass,
-    f.elevationAt,
+    (x, z) => sillAt(f, x, z),
   );
   return true;
 }
@@ -335,27 +337,14 @@ function jila(f: Facade) {
   // Sink the upper balcony into the west wall so its railing and piers
   // still stay on the original solid perimeter of the ground floor.
   const inset = f.ring.map((p) => (p.x < 172 ? { x: p.x + 1.35, z: p.z } : p));
-  addWalls(f.walls, inset, f.y0 - 0.72, top);
+  // The OSM ring includes the tower. Keep the low-wing walls, and let the
+  // photographed east, north and south colonnade sit under a free shaft.
+  const wing = inset.filter((p) => !(p.x > 197.4 && p.z < 148));
+  addWalls(f.walls, wing, f.y0 - 0.72, top);
   roof(f, 187, 123.9, 15.98, 74.32, top, 2.38);
   roof(f, 187.64, 162.72, 14.19, 4.51, top + 0.01, 0.69);
   block(f.trim, 196.42, 138.24, top - 0.22, 3.18, 9.16, 0.29);
-  const tower = top + 11.69;
-  block(f.walls, 206.1, 138.79, top - 0.12, 17.26, 17.3, tower - top + 0.12);
-  block(f.trim, 206.1, 138.79, tower, 17.76, 17.78, 0.34);
-  block(f.slate, 206.1, 138.79, tower + 0.34, 17.89, 17.91, 0.17);
-  block(f.trim, 206.1, 138.79, tower + 0.51, 10.14, 9.43, 1.67);
-  for (const s of [-1, 1]) {
-    for (const g of [
-      elevation(f, 206.1, 138.79 - s * 8.65, y, s, 0),
-      elevation(f, 206.1 + s * 8.63, 138.79, y, 0, s),
-    ]) {
-      for (const h of [3.64, 14.2, 24.77]) g.course(f.trim, 0, h, 0.153, 17.27, 0.42, 0.29);
-      const west = g.point(0, 0, 0).x < 198;
-      for (let i = -2; i <= 2; i++) {
-        for (let j = west ? 5 : 0; j < 7; j++) g.light(i * 3.11, 0.91 + j * 3.52, 1.83, 2.19);
-      }
-    }
-  }
+  jilaTower(f, top);
   // The broadest part of the south wing steps back in two stages.
   roof(f, 185.73, 202.64, 28.94, 29.22, top, 2.51);
   roof(f, 187.73, 176.47, 24.76, 23.61, top + 0.03, 2.61);
@@ -374,18 +363,7 @@ function jila(f: Facade) {
       for (let k = -2; k <= 2; k++) g.light(k * 3.19, 0.68, 1.49, 2.02);
     }
   }
-  const stair = elevation(f, 184.95, 222.13, y, 0, -1);
-  block(f.walls, 191.42, 222.13, top - 0.14, 12.91, 10.34, 6.64);
-  roof(f, 191.42, 222.13, 12.94, 10.39, top + 6.5, 1.64);
-  stair.course(f.trim, 0, -0.44, 0.051, 10.31, 4.43, 0.17);
-  stair.course(f.trim, 0, 17.58, 0.058, 10.31, 3.29, 0.17);
-  for (const s of [-1, 1]) {
-    stair.light(s * 2.38, 0.23, 1.68, 3.31);
-    for (let k = 0; k < 4; k++) stair.light(s * 2.22, 4.25 + k * 3.37, 2.32, 3.11);
-    stair.course(f.trim, s * 1.2, 3.97, 0.164, 0.19, 13.89, 0.21);
-  }
-  for (let i = -1; i <= 1; i++) stair.light(i * 3.07, 17.91, 2.8, 1.98);
-  for (const h of [3.77, 7.42, 10.79, 14.16, 17.53]) stair.course(f.trim, 0, h, 0.142, 7.43, 0.19, 0.23);
+  jilaStair(f, y, top);
   const gallery = elevation(f, 171.31, 202.58, y, 0, -1);
   gallery.course(f.walls, 0, -2.58, 0, 28.81, 6.73, 1.65);
   gallery.course(f.walls, 0, 9.41, 0, 28.81, 5.01, 1.65);
@@ -412,6 +390,178 @@ function jila(f: Facade) {
     y,
     4,
     (x, z) =>
-      (x > 197.39 && z < 148) || (x < 172 && z > 188) || (x < 185 && x > 184.9 && z > 217) || z < 90.78,
+      (x > 197.39 && z < 148) || z > 216.9 || (x < 172 && z > 188) || (x < 185 && x > 184.9 && z > 217) || z < 90.78,
   );
+}
+
+// JILA's tower, measured on the photograph of its east and north faces. A
+// recessed ground floor carries eight equal storeys of 3.07 m and a glazed top
+// storey. Concrete bands and piers frame sandstone panels, with narrow lights
+// in the piers. No photograph shows the west or south face. They repeat these two.
+function jilaTower(f: Facade, wingTop: number) {
+  const x = 206.1,
+    z = 138.79,
+    half = 8.62;
+  const base = f.elevationAt(x, z),
+    first = 3.7,
+    storey = 3.07;
+  const attic = first + storey * 8,
+    eave = attic + 3.04;
+  block(f.walls, x, z, base + first, half * 2, half * 2, eave - first);
+  block(f.trim, x, z, base + first - 0.22, half * 2 + 0.1, half * 2 + 0.1, 0.3);
+  // The low wing meets the west side, so that ground floor is closed.
+  block(f.walls, x - half + 0.28, z, base - 0.72, 0.55, half * 2, first + 0.6);
+  block(f.doors, x, z, base - 0.6, 12.1, 12.1, first + 0.5);
+
+  const lights: [number, number][] = [-5.95, -3.15, -0.33, 0.33, 3.15, 5.95].map((u) => [u, Math.abs(u) > 5 ? 0.78 : 0.48]);
+  // Centre and width of each concrete pier. The stone shows between them.
+  const piers: [number, number][] = [
+    [0, 1.54],
+    [-3.25, 1.1],
+    [3.25, 1.1],
+    [-6, 1.2],
+    [6, 1.2],
+    [-8.41, 0.44],
+    [8.41, 0.44],
+  ];
+  for (const [ax, az] of [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ]) {
+    const g = elevation(f, x + az * half, z - ax * half, base, ax, az);
+    const west = az < 0;
+    const from = west ? wingTop - base : first;
+    for (const [u, w] of piers) g.course(f.trim, u, from, 0.09, w, attic + 0.3 - from, 0.12);
+    for (let k = 0; k < 8; k++) {
+      const h = first + k * storey;
+      if (h < from) continue;
+      g.course(f.trim, 0, h, 0.1, half * 2 + 0.2, 0.55, 0.14);
+      g.course(f.trim, 0, h + 2.4, 0.1, half * 2 + 0.2, 0.25, 0.14);
+      for (const [u, w] of lights) {
+        g.light(u, h + 0.72, w, 1.56);
+        g.light(u, h + 2.74, w, 0.26);
+      }
+    }
+    g.course(f.trim, 0, attic, 0.1, half * 2 + 0.2, 0.3, 0.14);
+    g.course(f.trim, 0, attic + 0.65, 0.1, half * 2 + 0.2, eave - attic - 0.65, 0.14);
+    for (const [u, w] of piers) g.course(f.trim, u, attic + 0.3, 0.09, w, 0.4, 0.12);
+    for (const [u, w] of lights) g.light(u, attic + 0.42, w, 1.6);
+    for (const [u, w] of [
+      [1.74, 1.7],
+      [4.6, 1.4],
+      [7.4, 1.35],
+    ])
+      for (const side of [-1, 1]) g.light(side * u, attic + 0.9, w, 1.15);
+    if (west) continue;
+    // Columns stand back under the floor, with brackets tapering to its edge.
+    const outward = { x: az, y: 0, z: -ax };
+    for (const u of [-6, -2, 2, 6]) {
+      g.course(f.trim, u, -0.6, -2.2, 0.5, first + 0.5, 0.45);
+      const p = (side: number, h: number, d: number) => g.point(u + side * 0.25, h, d);
+      for (const side of [-1, 1])
+        f.trim.face([p(side, 2.35, -2.25), p(side, 3.1, 0), p(side, first, 0), p(side, first, -2.25)], {
+          x: ax * side,
+          y: 0,
+          z: az * side,
+        });
+      f.trim.face([p(-1, 2.35, -2.25), p(1, 2.35, -2.25), p(1, 3.1, 0), p(-1, 3.1, 0)], { x: outward.x, y: -2, z: outward.z });
+      f.trim.face([p(-1, 3.1, 0), p(1, 3.1, 0), p(1, first, 0), p(-1, first, 0)], outward);
+    }
+  }
+
+  // Low tile hip up to four concrete screens that stop short of the corners.
+  const top = base + eave,
+    ridge = top + 2.6,
+    out = 9.15,
+    inner = 3.3;
+  block(f.tile, x, z, top - 0.05, out * 2, out * 2, 0.1);
+  for (const [nx, nz] of [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ]) {
+    const p = (along: number, d: number, h: number) => ({ x: x + nx * d - nz * along, y: h, z: z + nz * d + nx * along });
+    f.tile.face([p(-out, out, top + 0.04), p(out, out, top + 0.04), p(inner, inner, ridge), p(-inner, inner, ridge)], {
+      x: nx,
+      y: 2,
+      z: nz,
+    });
+    const g = elevation(f, x + nx * inner, z + nz * inner, ridge, -nz, nx);
+    g.course(f.trim, 0, -0.35, 0.1, 5.7, 2.25, 0.24);
+  }
+  block(f.slate, x, z, ridge - 0.1, inner * 2, inner * 2, 0.12);
+}
+
+// JILA's stair tower beside the entrance, from three photographs of its west and
+// south faces: a glazed concrete base, columns of paired lights beside stone
+// panels, and a concrete head whose top lights step down like the shallow arch.
+function jilaStair(f: Facade, y: number, top: number) {
+  const x = 191.42,
+    z = 222.13,
+    w = 12.91,
+    d = 10.34,
+    head = top - y + 6.5;
+  block(f.walls, x, z, top - 0.14, w, d, 6.64);
+  roof(f, x, z, w, d, y + head, 1.5);
+  const rows: [number, number][] = [
+    [5.5, 1.55],
+    [7.5, 0.72],
+    [9.05, 1.65],
+    [11.05, 0.98],
+    [12.75, 2],
+  ];
+  const bands: [number, number][] = [
+    [4.9, 0.4],
+    [7.16, 0.22],
+    [8.38, 0.5],
+    [10.82, 0.13],
+    [12.2, 0.4],
+    [14.92, 0.55],
+  ];
+  const faces = [
+    { g: elevation(f, x - w / 2, z, y, 0, -1), wide: d, cols: [-2.45, 2.45], light: 1.9, door: true },
+    { g: elevation(f, x, z + d / 2, y, -1, 0), wide: w, cols: [-3.9, 0, 3.9], light: 2.05, door: false },
+  ];
+  for (const { g, wide, cols, light, door } of faces) {
+    g.course(f.trim, 0, -2.4, 0.07, wide + 0.1, 7.35, 0.17);
+    g.course(f.trim, 0, 15.4, 0.07, wide + 0.1, head - 15.4, 0.17);
+    const reach = Math.max(...cols) + light / 2 + 0.3;
+    for (const u of cols) for (const s of [-1, 1]) g.course(f.trim, u + s * (light / 2 + 0.2), 4.9, 0.075, 0.28, 10.5, 0.16);
+    if (door) g.course(f.trim, 0, 4.9, 0.075, 0.24, 10.5, 0.16);
+    for (const [h, tall] of bands) g.course(f.trim, 0, h, 0.08, reach * 2, tall, 0.16);
+    for (const u of cols)
+      for (const [h, tall] of rows)
+        if (u) g.light(u, h, light, tall);
+        else for (const s of [-0.62, 0.62]) g.light(s, h, 1.02, tall);
+    const span = wide / 10.34;
+    for (const s of [-1, 1]) {
+      g.light(s * 0.62, 16, 1.02, 1.9);
+      g.light(s * 0.62, 18.25, 1.02, 1.75);
+      g.light(s * 2.75 * span, 16, 1.95, 1.9);
+      g.light(s * 2.75 * span, 18.25, 1.95, 1.4);
+      g.light(s * 4.3 * span, 18.25, 0.62, 0.85);
+      g.light(s * (door ? 2.95 : 3.9), door ? 0.95 : 0.5, 1.75, door ? 3.4 : 3.8);
+    }
+    if (!door) for (const s of [-0.62, 0.62]) g.light(s, 0.5, 1.02, 3.8);
+  }
+
+  // South end of the west wing: stone panels in a concrete grid over a covered
+  // terrace. The real terrace is open; here it is drawn on the mapped wall.
+  const g = elevation(f, 178.1, 217, y, -1, 0);
+  const wide = 13.5;
+  g.course(f.trim, 0, -2.6, 0.09, wide, 3.7, 0.2);
+  for (const u of [-6.55, -3.3, 0, 3.3, 6.55]) g.course(f.trim, u, 1.1, 0.3, 0.5, 4, 0.4);
+  g.course(f.doors, 0, 1.1, 0.05, wide - 0.4, 3.9, 0.12);
+  g.course(f.trim, 0, 4.7, 0.32, wide, 0.6, 0.42);
+  for (const h of [1.42, 2.1]) g.course(f.doors, 0, h, 0.26, wide - 0.6, 0.06, 0.06);
+  for (let u = -6.2; u < 6.3; u += 0.31) g.course(f.doors, u, 1.42, 0.25, 0.035, 0.7, 0.04);
+  for (const u of [-6.55, -3.3, 0, 3.3, 6.55]) g.course(f.trim, u, 5.3, 0.09, 0.42, top - y - 5.3, 0.16);
+  for (const h of [8.3, 11.3, top - y - 0.6]) g.course(f.trim, 0, h, 0.1, wide, 0.42, 0.16);
+  // Tile pent over the terrace.
+  const p = (u: number, h: number, out: number) => g.point(u, h, out);
+  f.tile.face([p(-6.9, 5.35, 0.9), p(6.9, 5.35, 0.9), p(6.9, 5.95, 0), p(-6.9, 5.95, 0)], { x: 0, y: 1.6, z: 1 });
+  g.course(f.trim, 0, 5.2, 0.9, 13.8, 0.14, 0.9);
 }
