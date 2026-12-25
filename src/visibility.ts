@@ -141,10 +141,18 @@ export function landmarkVisibility(landmarks: Object3D[], limit?: number) {
   };
 }
 
-function uploadPrefix(attribute: BufferAttribute | null | undefined, count: number) {
-  if (!attribute || !count) return;
+/** Send items `from` up to `to`. A hidden mesh uploads nothing, so also keep
+ * whatever is still waiting from an earlier frame. */
+function uploadSpan(attribute: BufferAttribute | null | undefined, from: number, to: number) {
+  if (!attribute || to <= from) return;
+  let start = from * attribute.itemSize,
+    end = to * attribute.itemSize;
+  for (const waiting of attribute.updateRanges) {
+    start = Math.min(start, waiting.start);
+    end = Math.max(end, waiting.start + waiting.count);
+  }
   attribute.clearUpdateRanges();
-  attribute.addUpdateRange(0, count * attribute.itemSize);
+  attribute.addUpdateRange(start, end - start);
   attribute.needsUpdate = true;
 }
 
@@ -161,8 +169,10 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0, limit?: numb
   mesh.geometry.computeBoundingSphere();
   let total = 0,
     visible = 0,
-    casters = 0,
-    dirty = false;
+    casters = 0;
+  // The instances changed since the last upload.
+  let from = Infinity,
+    to = 0;
   mesh.onBeforeShadow = () => {
     mesh.count = casters;
   };
@@ -194,16 +204,18 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0, limit?: numb
       swap(matrix, first, last);
       if (range) swap(range, first, last);
       if (mesh.instanceColor) swap(mesh.instanceColor, first, last);
+      from = Math.min(from, first);
+      to = Math.max(to, last + 1);
       first++;
       last--;
-      dirty = true;
     }
     return first;
   }
   return {
     refresh() {
       total = visible = casters = mesh.count;
-      dirty = true;
+      from = 0;
+      to = total;
       for (let i = 0; i < total; i++) {
         mesh.getMatrixAt(i, transform);
         const shape = (bounds[i] ??= new Sphere());
@@ -214,14 +226,13 @@ export function dynamicVisibility(mesh: InstancedMesh, padding = 0, limit?: numb
     cull(view: Volumes) {
       mesh.count = visible = partition(0, (s) => view.sphere(s, limit));
       casters = mesh.castShadow ? partition(visible, view.castsIntoView) : total;
-      if (dirty) {
-        // Upload the full local population so a turn can expose an already
-        // sorted suffix without a swap. Capacity includes the entire campus.
-        uploadPrefix(matrix, total);
-        uploadPrefix(mesh.instanceColor, total);
-        uploadPrefix(range, total);
-        dirty = false;
-      }
+      // Include culled instances so a turn can expose an already sorted
+      // suffix without a swap. Capacity includes the entire campus.
+      uploadSpan(matrix, from, to);
+      uploadSpan(mesh.instanceColor, from, to);
+      uploadSpan(range, from, to);
+      from = Infinity;
+      to = 0;
     },
   };
 }
@@ -308,6 +319,8 @@ function indexVisibility(
 ) {
   const indices = geometry.getIndex()!;
   indices.setUsage(DynamicDrawUsage);
+  // Where each tile sits in the packed index, or -1 when it is not there.
+  const offsets = tiles.map(() => -1);
   return (view: Volumes, shadow?: Frustum) => {
     let changed = false;
     for (const tile of tiles) {
@@ -316,16 +329,21 @@ function indexVisibility(
       tile.active = active;
     }
     if (!changed) return;
-    let count = 0;
-    for (const tile of tiles) {
-      if (!tile.active) continue;
-      indices.array.set(tile.data, count);
-      count += tile.data.length;
+    let count = 0,
+      from = Infinity,
+      to = 0;
+    for (const [i, { active, data }] of tiles.entries()) {
+      const offset = active ? count : -1;
+      if (active) count += data.length;
+      if (active && offsets[i] !== offset) {
+        indices.array.set(data, offset);
+        from = Math.min(from, offset);
+        to = count;
+      }
+      offsets[i] = offset;
     }
     geometry.setDrawRange(0, count);
-    indices.clearUpdateRanges();
-    if (count) indices.addUpdateRange(0, count);
-    indices.needsUpdate = true;
+    uploadSpan(indices, from, to);
   };
 }
 
@@ -344,36 +362,68 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24, limit?: numbe
   mesh.onAfterShadow = () => {
     mesh.count = visible;
   };
-  let source = mesh.instanceMatrix.array.slice();
-  let colors = mesh.instanceColor?.array.slice();
+  const allMatrices = mesh.instanceMatrix.array.slice();
+  const allColors = mesh.instanceColor?.array.slice();
+  let source = allMatrices;
+  let colors = allColors;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.instanceColor?.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
-  const runs: { box: Box3; start: number; end: number; active: number }[] = [];
+  // `offset` is where a run sits in the packed buffer, or -1 when it is not there.
+  const runs: { box: Box3; start: number; end: number; active: number; offset: number }[] = [];
   const matrix = new Matrix4(),
     current = new Box3();
   mesh.geometry.computeBoundingBox();
-  function buildRuns(initialActive: number) {
+  function bound(i: number) {
+    matrix.fromArray(allMatrices, i * 16).premultiply(mesh.matrixWorld);
+    return current.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix);
+  }
+  function buildRuns(initialActive: number, boxOf: (i: number) => Box3) {
     runs.length = 0;
     for (let start = 0; start < mesh.count; start += span) {
       const box = new Box3();
       const end = Math.min(start + span, mesh.count);
       for (let i = start; i < end; i++) {
-        mesh.getMatrixAt(i, matrix);
-        matrix.premultiply(mesh.matrixWorld);
-        box.union(current.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix));
+        box.union(boxOf(i));
       }
-      runs.push({ box, start, end, active: initialActive });
+      runs.push({ box, start, end, active: initialActive, offset: -1 });
     }
   }
-  buildRuns(1);
-  function refresh() {
-    mesh.updateWorldMatrix(true, false);
-    source = mesh.instanceMatrix.array.slice(0, mesh.count * 16);
-    colors = mesh.instanceColor?.array.slice(0, mesh.count * 3);
-    visible = total = mesh.count;
-    mesh.visible = total > 0;
-    buildRuns(-1);
+  buildRuns(1, bound);
+  let bounds: Float64Array | undefined;
+  /** Keep only these of the instances the mesh was built with, in rising order.
+   * Their transforms are fixed, so each one's bounds are worked out once. */
+  function select(picks: number[]) {
+    const count = picks.length;
+    if (!bounds) {
+      bounds = new Float64Array((allMatrices.length / 16) * 6);
+      for (let i = 0; i < bounds.length; i += 6) {
+        const { min, max } = bound(i / 6);
+        min.toArray(bounds, i);
+        max.toArray(bounds, i + 3);
+      }
+      source = allMatrices.slice();
+      colors = allColors?.slice();
+    }
+    for (let i = 0; i < count; ) {
+      const start = i;
+      do i++;
+      while (picks[i] === picks[i - 1] + 1);
+      const from = picks[start],
+        to = picks[i - 1] + 1;
+      source.set(allMatrices.subarray(from * 16, to * 16), start * 16);
+      colors?.set(allColors!.subarray(from * 3, to * 3), start * 3);
+    }
+    mesh.instanceMatrix.array.set(source.subarray(0, count * 16));
+    if (colors) mesh.instanceColor!.array.set(colors.subarray(0, count * 3));
+    mesh.count = visible = total = count;
+    mesh.visible = count > 0;
+    const known = bounds;
+    buildRuns(-1, (i) => {
+      current.min.fromArray(known, picks[i] * 6);
+      current.max.fromArray(known, picks[i] * 6 + 3);
+      return current;
+    });
   }
   const filter = (view: Volumes, shadow: Frustum) => {
     let changed = false;
@@ -381,14 +431,23 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24, limit?: numbe
       const active = view.box(run.box, limit) ? 1 : mesh.castShadow && shadow.intersectsBox(run.box) ? 2 : 0;
       if (active !== run.active) changed = true;
       run.active = active;
+      if (!active) run.offset = -1;
     }
     if (!changed) return;
-    let count = 0;
+    let count = 0,
+      from = Infinity,
+      to = 0;
     for (let pass = 1; pass <= 2; pass++) {
-      for (const { active, start, end } of runs) {
-        if (active !== pass) continue;
-        mesh.instanceMatrix.array.set(source.subarray(start * 16, end * 16), count * 16);
-        if (colors) mesh.instanceColor!.array.set(colors.subarray(start * 3, end * 3), count * 3);
+      for (const run of runs) {
+        if (run.active !== pass) continue;
+        const { start, end } = run;
+        if (run.offset !== count) {
+          mesh.instanceMatrix.array.set(source.subarray(start * 16, end * 16), count * 16);
+          if (colors) mesh.instanceColor!.array.set(colors.subarray(start * 3, end * 3), count * 3);
+          run.offset = count;
+          from = Math.min(from, count);
+          to = count + end - start;
+        }
         count += end - start;
       }
       if (pass === 1) visible = count;
@@ -396,8 +455,8 @@ export function instanceVisibility(mesh: InstancedMesh, span = 24, limit?: numbe
     mesh.count = visible;
     total = count;
     mesh.visible = total > 0;
-    uploadPrefix(mesh.instanceMatrix, count);
-    uploadPrefix(mesh.instanceColor, count);
+    uploadSpan(mesh.instanceMatrix, from, to);
+    uploadSpan(mesh.instanceColor, from, to);
   };
-  return Object.assign(filter, { refresh });
+  return Object.assign(filter, { select });
 }

@@ -145,11 +145,8 @@ export function farCanopy(
   ])
 
   const batches: Array<{
-    mesh: InstancedMesh
-    members: TreeInstance[]
+    spots: Float64Array
     leaves: number
-    matrices: Float32Array
-    colors: Float32Array
     filter: ReturnType<typeof instanceVisibility>
   }> = []
 
@@ -186,8 +183,6 @@ export function farCanopy(
     mesh.receiveShadow = false
     mesh.frustumCulled = false
 
-    const matrices = new Float32Array(members.length * 16)
-    const colors = new Float32Array(members.length * 3)
     const matrix = new Matrix4(),
       turn = new Quaternion(),
       up = new Vector3(0, 1, 0),
@@ -202,21 +197,19 @@ export function farCanopy(
       scale.set(tree.crown * (pine ? 1.45 : 0.96), half, tree.crown * (pine ? 1.45 : 0.96))
       turn.setFromAxisAngle(up, hash(tree.x, tree.z, 17) * Math.PI * 2)
       matrix.compose(at, turn, scale)
-      matrix.toArray(matrices, i * 16)
       mesh.setMatrixAt(i, matrix)
 
       const hex = swatches[Math.floor(hash(tree.x, tree.z, 53) * swatches.length)]
       const value = 0.88 + 0.22 * hash(tree.x, tree.z, 91)
       color.set(hex).multiplyScalar(value)
-      colors[i * 3] = color.r
-      colors[i * 3 + 1] = color.g
-      colors[i * 3 + 2] = color.b
       mesh.setColorAt(i, color)
     })
 
     group.add(mesh)
     const filter = instanceVisibility(mesh, 16, maxRange)
-    batches.push({ mesh, members, leaves, matrices, colors, filter })
+    // x and z for each crown, flat so the scan every six metres is quick.
+    const spots = new Float64Array(members.flatMap((tree) => [tree.x, tree.z]))
+    batches.push({ spots, leaves, filter })
   }
 
   let lastX = NaN,
@@ -225,25 +218,19 @@ export function farCanopy(
     if ((x - lastX) ** 2 + (z - lastZ) ** 2 < 1) return
     lastX = x
     lastZ = z
-    for (const { mesh, members, leaves, matrices, colors, filter } of batches) {
+    for (const { spots, leaves, filter } of batches) {
       // The crossfade starts 25 m inside the range. Allow seven more, because
       // the walker covers six between updates.
       const minR2 = Math.max(0, leaves - 32) ** 2
-      const dstMatrix = mesh.instanceMatrix.array as Float32Array
-      const dstColor = mesh.instanceColor!.array as Float32Array
-      let count = 0
-      for (let i = 0; i < members.length; i++) {
-        const tree = members[i]
-        const dx = tree.x - x
-        const dz = tree.z - z
+      const picks: number[] = []
+      for (let i = 0; i < spots.length / 2; i++) {
+        const dx = spots[i * 2] - x
+        const dz = spots[i * 2 + 1] - z
         const d2 = dx * dx + dz * dz
         if (d2 < minR2 || d2 > maxRange * maxRange) continue
-        dstMatrix.set(matrices.subarray(i * 16, i * 16 + 16), count * 16)
-        dstColor.set(colors.subarray(i * 3, i * 3 + 3), count * 3)
-        count++
+        picks.push(i)
       }
-      mesh.count = count
-      filter.refresh()
+      filter.select(picks)
     }
   }
 

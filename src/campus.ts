@@ -53,6 +53,7 @@ import {
   SphereGeometry,
   WebGLRenderer,
   BackSide,
+  BufferGeometry,
   Box3,
   Vector3,
   CustomToneMapping,
@@ -374,8 +375,6 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
   ]);
 
   const nearTrunks: NearTrunk[] = [];
-  const color = new Color();
-  const matrix = new Matrix4();
 
   const tiers = landscape.userData.tiers as CanopyTier[];
   const treesInView = tiers.flatMap(({ mesh }) => [
@@ -418,12 +417,21 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
   ]);
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
+  // True while the camera, trees and light stay where the last pass saw them.
+  let settled = false;
   function cull(camera: Camera, clear = false) {
-    view.reach = clear ? Infinity : massing;
+    const limit = clear ? Infinity : massing;
+    if (limit !== view.reach) settled = false;
+    view.reach = limit;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
-    if (view.update(camera, sunlight)) sun.shadow.needsUpdate = true;
+    if (view.update(camera, sunlight)) {
+      sun.shadow.needsUpdate = true;
+      settled = false;
+    }
+    if (settled) return view;
+    settled = true;
     cullLandmarks(view, sun.shadow.getFrustum());
     for (const batch of treesInView) batch.cull(view);
     grass.update(view, camera.position);
@@ -444,34 +452,48 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
   const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, massing);
   scene.add(horizonTrees.group);
   instanceBatches.push(...horizonTrees.filters);
+  // Trees never move, so keep the place and tint of each one near the walker.
+  // x, z and range for each tree, flat so the scan of all of them is quick.
+  const spots = new Float64Array(trees.flatMap((tree) => [tree.x, tree.z, range.get(tree)!]));
+  type Pose = { matrix: Matrix4; tint: Color } | null;
+  const poses: (Pose[] | undefined)[] = trees.map(() => undefined);
+  const poseOf = (tree: TreeInstance): Pose[] =>
+    tiers.map(({ accepts, place, tint }) => {
+      if (!accepts(tree)) return null;
+      const matrix = new Matrix4();
+      place(tree, matrix, elevationAt(tree.x, tree.z) + 0.03);
+      return { matrix, tint: new Color(tint(tree)) };
+    });
   const compact = (x: number, z: number) => {
+    settled = false;
     horizonTrees.compact(x, z);
-    const near: TreeInstance[] = [];
-    for (const tree of trees) {
-      const dx = tree.x - x;
-      const dz = tree.z - z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 <= range.get(tree)! ** 2) near.push(tree);
+    const near: number[] = [];
+    for (let i = 0; i < trees.length; i++) {
+      const dx = spots[i * 3] - x;
+      const dz = spots[i * 3 + 1] - z;
+      if (dx * dx + dz * dz <= spots[i * 3 + 2] ** 2) {
+        near.push(i);
+        poses[i] ??= poseOf(trees[i]);
+      } else poses[i] = undefined;
     }
     nearTrunks.length = 0;
     const shadow2 = 72 * 72;
-    for (const tier of tiers) {
+    for (const [t, tier] of tiers.entries()) {
       const far = tier.mesh.userData.far as InstancedMesh;
       let nearCount = 0;
       let farCount = 0;
-      for (const tree of near) {
-        if (!tier.accepts(tree)) continue;
-        const groundY = elevationAt(tree.x, tree.z) + 0.03;
-        tier.place(tree, matrix, groundY);
+      for (const i of near) {
+        const pose = poses[i]![t];
+        if (!pose) continue;
+        const tree = trees[i];
         const dx = tree.x - x;
         const dz = tree.z - z;
         const casting = dx * dx + dz * dz <= shadow2 || entranceTrees.has(tree);
         const mesh = casting ? tier.mesh : far;
         const index = casting ? nearCount : farCount;
-        mesh.setMatrixAt(index, matrix);
-        mesh.geometry.getAttribute("treeRange").setX(index, range.get(tree)!);
-        color.setStyle(tier.tint(tree));
-        mesh.setColorAt(index, color);
+        mesh.setMatrixAt(index, pose.matrix);
+        mesh.geometry.getAttribute("treeRange").setX(index, spots[i * 3 + 2]);
+        mesh.setColorAt(index, pose.tint);
         if (casting) nearCount += 1;
         else farCount += 1;
       }
@@ -479,11 +501,14 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
       far.count = farCount;
     }
     for (const batch of treesInView) batch.refresh();
-    for (const tree of near) {
+    for (const i of near) {
+      const tree = trees[i];
       if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > 32 * 32) continue;
       nearTrunks.push({ x: tree.x, z: tree.z, r: Math.max(0.18, tree.trunk) });
     }
   };
+
+  separateBindings(scene);
 
   return {
     scene,
@@ -617,6 +642,27 @@ function blocksFacade(tree: TreeInstance): boolean {
   if (tree.x > -205 && tree.x < -120 && tree.z > -128 && tree.z < -98) return true;
   if (tree.x > -192 && tree.x < -138 && tree.z > -102 && tree.z < -70) return true;
   return false;
+}
+
+/** three keeps attribute bindings per geometry, so instanced meshes sharing one
+ * rebind everything at each draw. Give each its own object over the same buffers. */
+function separateBindings(scene: Scene) {
+  const taken = new Set<BufferGeometry>();
+  scene.traverse((child) => {
+    if (!(child instanceof InstancedMesh)) return;
+    const shared = child.geometry as BufferGeometry;
+    if (!taken.has(shared)) {
+      taken.add(shared);
+      return;
+    }
+    const own = new BufferGeometry();
+    own.setIndex(shared.index);
+    for (const [name, attribute] of Object.entries(shared.attributes)) own.setAttribute(name, attribute);
+    own.groups = shared.groups;
+    own.boundingBox = shared.boundingBox;
+    own.boundingSphere = shared.boundingSphere;
+    child.geometry = own;
+  });
 }
 
 function outdoorEnvironment(renderer: WebGLRenderer) {
