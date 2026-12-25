@@ -2,7 +2,6 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
-  CircleGeometry,
   CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
@@ -12,15 +11,16 @@ import {
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
-  RepeatWrapping,
   Shape,
   SRGBColorSpace,
+  TorusGeometry,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import { outwardSash } from "./landmarkMesh.ts";
+import { crossSection, lengthSection, masonryKit, surface, type P2, type P3 } from "./masonry.ts";
 
 type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
@@ -55,171 +55,7 @@ export const dalWardRing = ringOf(dalWard.ring as Ring);
 export const championsCenterRing = ringOf(champions.ring as Ring);
 export const rings = [dalWardRing, championsCenterRing];
 
-const dalWardParts: Part[] = [
-  {
-    id: 1348428909,
-    height: 25,
-    min: 0,
-    roof: "skillion",
-    roofH: 5,
-    dir: 270,
-    ring: [
-      [320.49, -171.78],
-      [320.32, -201.17],
-      [312.73, -201.14],
-      [312.74, -200.32],
-      [306.59, -200.28],
-      [306.6, -198.35],
-      [303.65, -198.34],
-      [303.77, -179.09],
-      [309.59, -179.12],
-      [309.63, -171.73],
-      [313.08, -171.74],
-    ],
-  },
-  {
-    id: 1348429203,
-    height: 25,
-    min: 0,
-    roof: "skillion",
-    roofH: 5,
-    dir: 90,
-    ring: [
-      [352.43, -171.98],
-      [352.15, -201.48],
-      [359.91, -201.45],
-      [359.91, -200.63],
-      [366.05, -200.66],
-      [366.05, -198.73],
-      [369.03, -198.72],
-      [369.08, -195.33],
-      [369.09, -179.53],
-      [363.26, -179.51],
-      [363.28, -172.04],
-      [359.5, -171.97],
-    ],
-  },
-  {
-    id: 1348429204,
-    height: 25,
-    min: 0,
-    roof: "skillion",
-    roofH: 2,
-    dir: 90,
-    ring: [
-      [320.32, -201.17],
-      [320.49, -171.78],
-      [323.11, -171.82],
-      [323.11, -172.8],
-      [323.07, -182.1],
-      [322.99, -192.26],
-      [322.94, -201.18],
-    ],
-  },
-  {
-    id: 1348429205,
-    height: 25,
-    min: 0,
-    roof: "skillion",
-    roofH: 2,
-    dir: 270,
-    ring: [
-      [352.15, -201.48],
-      [352.43, -171.98],
-      [349.85, -171.95],
-      [349.84, -172.95],
-      [349.81, -182.22],
-      [349.66, -192.38],
-      [349.58, -201.46],
-    ],
-  },
-  {
-    id: 1348429690,
-    height: 21,
-    min: 0,
-    roof: null,
-    roofH: 0,
-    dir: null,
-    ring: [
-      [322.99, -192.26],
-      [349.66, -192.38],
-      [349.81, -182.22],
-      [323.07, -182.1],
-    ],
-  },
-  {
-    id: 1348429691,
-    height: 23,
-    min: 0,
-    roof: "skillion",
-    roofH: 5,
-    dir: 0,
-    ring: [
-      [322.94, -201.18],
-      [322.99, -192.26],
-      [349.66, -192.38],
-      [349.58, -201.46],
-    ],
-  },
-  {
-    id: 1348429692,
-    height: 23,
-    min: 0,
-    roof: "skillion",
-    roofH: 5,
-    dir: 180,
-    ring: [
-      [323.07, -182.1],
-      [323.11, -172.8],
-      [323.11, -171.82],
-      [324.93, -171.84],
-      [326.14, -171.84],
-      [346.95, -171.94],
-      [349.85, -171.95],
-      [349.84, -172.95],
-      [349.81, -182.22],
-    ],
-  },
-  {
-    id: 1348427126,
-    height: 17,
-    min: 0,
-    roof: null,
-    roofH: 0,
-    dir: null,
-    ring: [
-      [313.08, -171.74],
-      [313.11, -168.62],
-      [320.4, -168.7],
-      [323.04, -168.68],
-      [323.05, -170.74],
-      [349.95, -170.93],
-      [349.97, -169.16],
-      [352.52, -169.18],
-      [359.51, -169.19],
-      [359.5, -171.97],
-      [352.43, -171.98],
-      [346.95, -171.94],
-      [326.14, -171.84],
-    ],
-  },
-];
-
 const championsParts: Part[] = [
-  {
-    id: 1351376968,
-    height: 15,
-    min: 10,
-    roof: null,
-    roofH: 0,
-    dir: null,
-    ring: [
-      [369.03, -198.72],
-      [386.17, -198.95],
-      [386.21, -195.57],
-      [369.08, -195.33],
-    ],
-  },
   {
     id: 1348572719,
     height: 20,
@@ -563,70 +399,6 @@ function addBox(
   return item;
 }
 
-function canvasTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => void, size = 512) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext("2d")!, size);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.anisotropy = 4;
-  return map;
-}
-
-function brickMaterial(buff = false) {
-  const map = canvasTexture((ctx, size) => {
-    ctx.fillStyle = buff ? "#8a6d52" : "#b3a59a";
-    ctx.fillRect(0, 0, size, size);
-    const brickH = 18;
-    const brickW = 46;
-    const mortar = 3;
-    const palette = buff
-      ? ["#c4a07a", "#b8926c", "#d0ae88", "#c09a74", "#b38764", "#c9a57e"]
-      : ["#9c8076", "#a58a80", "#917469", "#ad9389", "#977b70", "#a08479"];
-    for (let row = 0, y = 0; y < size; row++, y += brickH + mortar) {
-      const shift = row % 2 ? brickW / 2 : 0;
-      for (let x = -brickW; x < size + brickW; x += brickW + mortar) {
-        ctx.fillStyle = palette[(row * 7 + Math.floor((x + shift) / 11)) % palette.length];
-        ctx.fillRect(x + shift, y, brickW, brickH);
-        ctx.fillStyle = "#ffffff14";
-        ctx.fillRect(x + shift, y, brickW, 2);
-        ctx.fillStyle = "#2a120e33";
-        ctx.fillRect(x + shift, y + brickH - 3, brickW, 3);
-      }
-    }
-  });
-  return new MeshStandardMaterial({
-    color: buff ? 0xf3e0c8 : 0xffffff,
-    map,
-    bumpMap: map,
-    bumpScale: 0.06,
-    roughness: 0.92,
-  });
-}
-
-function folsomSign() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 184;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#77736b";
-  ctx.fillRect(0, 0, 1024, 184);
-  ctx.strokeStyle = "#2b323c";
-  ctx.lineWidth = 26;
-  ctx.strokeRect(0, 0, 1024, 184);
-  ctx.fillStyle = "#e3c35a";
-  ctx.font = "700 86px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const letters = [..."FOLSOM FIELD"];
-  letters.forEach((letter, i) => ctx.fillText(letter, 512 + (i - (letters.length - 1) / 2) * 76, 96));
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
-  return new MeshStandardMaterial({ map, roughness: 0.62, side: DoubleSide });
-}
-
 function championsSign() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -663,25 +435,6 @@ function lunette(radius: number) {
   shape.absarc(0, 0, radius, Math.PI, 0, true);
   shape.closePath();
   return new ExtrudeGeometry(shape, { bevelEnabled: false, depth: 0.12 });
-}
-
-function goldPanelMaterial() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d")!;
-  const wash = ctx.createLinearGradient(0, 0, 512, 640);
-  wash.addColorStop(0, "#efe4b8");
-  wash.addColorStop(0.45, "#e2d39a");
-  wash.addColorStop(1, "#d4c48a");
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, 0, 512, 640);
-  ctx.fillStyle = "#cbb87a88";
-  for (let x = 18; x < 512; x += 28) ctx.fillRect(x, 0, 2, 640);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
-  return new MeshStandardMaterial({ map, roughness: 0.42, metalness: 0.18, side: DoubleSide });
 }
 
 function championsRoofMarkMaterial() {
@@ -759,6 +512,424 @@ function championsRoofMarkMaterial() {
   });
 }
 
+type Opening = {
+  at: P2;
+  y: P2;
+  rows?: number;
+  cols?: number;
+  trim?: boolean;
+  balcony?: boolean;
+};
+
+// Dal Ward, in campus metres. The field side was fitted to the 2016 end-zone photograph
+// and the street side to the Commons aerial from the north-east; both agree on the roof.
+// The gold FOLSOM FIELD board that stood here belongs to the stadium's south gate: its
+// "north side" photograph is lit by the midday sun and shows the same arch as Gate 4.
+// The west and east walls are in neither view, so their windows are a plain guess.
+function dalWardHall(
+  group: Group,
+  {
+    stone,
+    limestone,
+    tile,
+    glass,
+    metal,
+  }: Record<"stone" | "limestone" | "tile" | "glass" | "metal", MeshStandardMaterial>,
+) {
+  const kit = masonryKit(group, { glass, metal, trim: limestone, name: "dal-ward-parts" });
+  const { box, bar } = kit;
+  const finish = (color: number, roughness = 0.85, metalness = 0) =>
+    new MeshStandardMaterial({ color, roughness, metalness });
+  const spandrel = finish(0xb07c69);
+  const grey = finish(0x8d9293, 0.6, 0.2);
+  const pale = finish(0xd6d3cb);
+  const board = finish(0x111315, 0.95);
+  const seat = finish(0x4a4d50);
+  const walls: BufferGeometry[] = [];
+  const roofs: BufferGeometry[] = [];
+
+  const BASE = -21; // below the ground and the sunken field; the seats belong to folsom.ts
+  const CORNICE = -4.4;
+  const NORTH = -198.6; // gable ends
+  const rect = ([a0, a1]: P2, [b0, b1]: P2): P2[] => [
+    [a0, b0],
+    [a1, b0],
+    [a1, b1],
+    [a0, b1],
+  ];
+
+  // A wall skin with real openings, glazed a little way in. `out` is the way it faces.
+  const REVEAL = 0.45;
+  function front(x: P2, y: P2, face: number, out: 1 | -1, openings: Opening[]) {
+    const back = face - out * REVEAL;
+    const z: P2 = out > 0 ? [back, face] : [face, back];
+    walls.push(crossSection(rect(x, y), ...z, openings.map((o) => rect(o.at, o.y))));
+    for (const { at, y: h, rows = 1, cols = 2, trim, balcony } of openings) {
+      const pane = back + out * 0.06;
+      box(glass, ...at, ...h, back - out * 0.02, pane);
+      for (let i = 0; i <= cols; i++) {
+        const a = at[0] + ((at[1] - at[0]) * i) / cols;
+        box(metal, a - 0.03, a + 0.03, ...h, pane, pane + out * 0.06);
+      }
+      for (let i = 0; i <= rows; i++) {
+        const b = h[0] + ((h[1] - h[0]) * i) / rows;
+        box(metal, ...at, b - 0.03, b + 0.03, pane, pane + out * 0.06);
+      }
+      if (trim) {
+        const [p, q] = [face - out * 0.1, face + out * 0.05];
+        for (const a of [at[0] - 0.09, at[1] + 0.09]) box(limestone, a - 0.09, a + 0.09, h[0] - 0.18, h[1] + 0.18, p, q);
+        for (const b of [h[0] - 0.09, h[1] + 0.09]) box(limestone, ...at, b - 0.09, b + 0.09, p, q);
+      }
+      if (balcony) {
+        const lip = face + out * 0.6;
+        box(limestone, at[0] - 0.12, at[1] + 0.12, h[0] - 0.32, h[0], face, lip);
+        for (const b of [0.12, 0.5, 0.95]) box(metal, at[0], at[1], h[0] + b, h[0] + b + 0.05, lip - out * 0.1, lip - out * 0.05);
+        for (let a = at[0]; a <= at[1] + 0.01; a += (at[1] - at[0]) / 10)
+          box(metal, a - 0.015, a + 0.015, h[0], h[0] + 1, lip - out * 0.1, lip - out * 0.06);
+      }
+    }
+  }
+  const solid = (x: P2, y: P2, z: P2) => walls.push(crossSection(rect(x, y), ...z));
+  /** One roof plane across x or z, with its edge board and gutter. */
+  const plane = (points: P3[]) => {
+    roofs.push(surface([points], "tile"));
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % points.length];
+      const drop = ([x, y, z]: P3): P3 => [x, y - 0.12, z];
+      bar(limestone, drop(a), drop(b), 0.08, 0.13);
+    });
+  };
+
+  // Two wings with off-centre ridges running north to south. The outer strip of each
+  // stops short of the field, so the same slope ends in two steps.
+  const wings = [
+    { out: 303.7, step: 309.6, ridge: 319.6, inner: 323.05, top: 4.6, eave: 2.9, fieldZ: -171.73, stepZ: -179.1 },
+    { out: 369.07, step: 363.27, ridge: 352.5, inner: 349.65, top: 5, eave: 3.4, fieldZ: -171.98, stepZ: -179.52 },
+  ];
+  const LOW = -3.7;
+  for (const w of wings) {
+    const mid = LOW + ((w.top - LOW) * (w.step - w.out)) / (w.ridge - w.out);
+    const s = Math.sign(w.ridge - w.out);
+    // The body stops well under the tiles; only the end walls run up to them.
+    const mass = (points: P2[], z1: number) => {
+      const under = points.map(([x, y]): P2 => [x, y > BASE ? y - 0.6 : y]);
+      walls.push(
+        crossSection(under, NORTH + 0.4, z1 - 0.4),
+        crossSection(points, NORTH, NORTH + 0.4),
+        crossSection(points, z1 - 0.4, z1),
+      );
+    };
+    mass(
+      [
+        [w.step, BASE],
+        [w.inner, BASE],
+        [w.inner, w.eave],
+        [w.ridge, w.top],
+        [w.step, mid],
+      ],
+      w.fieldZ,
+    );
+    mass(
+      [
+        [w.out, BASE],
+        [w.step, BASE],
+        [w.step, mid],
+        [w.out, LOW],
+      ],
+      w.stepZ,
+    );
+    // Eave walls close the gap above the lowered body.
+    solid([Math.min(w.out, w.out + s * 0.3), Math.max(w.out, w.out + s * 0.3)], [LOW - 0.7, LOW], [NORTH, w.stepZ]);
+    solid([Math.min(w.inner, w.inner - s * 0.3), Math.max(w.inner, w.inner - s * 0.3)], [w.eave - 0.7, w.eave], [NORTH, w.fieldZ]);
+    solid([Math.min(w.step, w.step + s * 0.3), Math.max(w.step, w.step + s * 0.3)], [mid - 0.7, mid], [w.stepZ, w.fieldZ]);
+    const slope = (mid - LOW) / Math.abs(w.step - w.out);
+    const over = 0.4;
+    const up = 0.14;
+    const [n, f, t] = [NORTH - 0.3, w.fieldZ + 0.3, w.stepZ + 0.3];
+    const lip = w.out - s * over;
+    const lipY = LOW - slope * over + up;
+    plane([
+      [lip, lipY, n],
+      [w.ridge, w.top + up, n],
+      [w.ridge, w.top + up, f],
+      [w.step - s * 0.3, mid - slope * 0.3 + up, f],
+      [w.step - s * 0.3, mid - slope * 0.3 + up, t],
+      [lip, lipY, t],
+    ]);
+    plane([
+      [w.ridge, w.top + up, n],
+      [w.inner + s * 0.3, w.eave - 0.14 + up, n],
+      [w.inner + s * 0.3, w.eave - 0.14 + up, f],
+      [w.ridge, w.top + up, f],
+    ]);
+    // Limestone string at the cornice line on the gable ends and the outer wall.
+    const band = (x0: number, x1: number, z: number) => box(limestone, x0, x1, CORNICE - 0.25, CORNICE, z - 0.06, z + 0.06);
+    band(w.out, w.inner, NORTH);
+    band(w.out, w.step, w.stepZ);
+    band(w.step, w.inner, w.fieldZ);
+    box(limestone, w.out - 0.06, w.out + 0.06, CORNICE - 0.25, CORNICE, NORTH, w.stepZ);
+    // Pale stone base round the field end, carried back along the outer wall as a guess.
+    box(limestone, w.out - s * 0.06, w.out, BASE, -14.4, NORTH, w.stepZ + 0.06);
+    box(limestone, w.out, w.step, BASE, -14.4, w.stepZ, w.stepZ + 0.06);
+    box(limestone, w.step - s * 0.06, w.step, BASE, -14.4, w.stepZ, w.fieldZ + 0.06);
+    box(limestone, w.step, s > 0 ? 313.1 : 359.5, BASE, -14.4, w.fieldZ, w.fieldZ + 0.06);
+    // Small light high in each north gable.
+    box(glass, w.ridge - 0.45, w.ridge + 0.45, 0.5, 2.2, NORTH - 0.04, NORTH);
+    box(limestone, w.ridge - 0.55, w.ridge + 0.55, 0.34, 0.5, NORTH - 0.1, NORTH);
+    // Guess: the small square lights of the field side carried along the outer wall.
+    const wall = kit.onWall(s > 0 ? "W" : "E", w.out);
+    for (let z = -194; z < w.stepZ - 1; z += 3.07)
+      if (s > 0 || z > -193) kit.opening(wall, z, -8.6, -7.1, 1.2, { trim: 0.12, cols: 2, rows: 1 });
+  }
+
+  // Street front: a long low block set forward between the wings.
+  const STREET = -201.3;
+  const [westEnd, eastEnd] = [312.73, 359.9];
+  const upper = [314.65, 317.7, 320.75, 323.8, 326.85, 329.9, 342.25, 345.3, 348.35, 351.4, 354.45, 357.5];
+  front([westEnd, eastEnd], [-17.6, CORNICE], STREET, -1, [
+    ...upper.map((x): Opening => ({ at: [x - 0.62, x + 0.62], y: [-8.75, -7.2], trim: true })),
+    { at: [332.1, 334.25], y: [-8.9, -7.2], trim: true, cols: 3 },
+    { at: [335.15, 337.05], y: [-9.7, -7.2], trim: true, rows: 2 },
+    { at: [337.95, 340.1], y: [-8.9, -7.2], trim: true, cols: 3 },
+    ...[314.75, 317.8, 320.9, 351.6, 354.55, 357.5].map(
+      (x): Opening => ({ at: [x - 1.15, x + 1.15], y: [-15, -11.25], rows: 3 }),
+    ),
+    ...[325.2, 328.3, 344.8, 348.1].map((x): Opening => ({ at: [x - 0.8, x + 0.8], y: [-14, -11.6], rows: 2, trim: true })),
+  ]);
+  solid([westEnd, eastEnd], [BASE, CORNICE - 0.1], [STREET + REVEAL, NORTH]);
+  solid([westEnd, eastEnd], [BASE, -15], [STREET - 0.04, STREET + REVEAL]);
+  box(limestone, westEnd - 0.12, eastEnd + 0.12, CORNICE - 0.35, CORNICE + 0.1, STREET - 0.12, STREET + 0.6);
+  for (const x of [westEnd, eastEnd]) box(limestone, x - 0.12, x + 0.12, CORNICE - 0.35, CORNICE + 0.1, STREET, NORTH);
+  box(pale, westEnd, eastEnd, CORNICE - 0.1, CORNICE + 0.02, STREET + 0.6, NORTH);
+
+  // Curved entrance bay with three openings and a terrace on top.
+  const bow = { x: 336.1, z: -196.9, r: 7 };
+  const reach = Math.asin(5.3 / bow.r);
+  const arc = (a0: number, a1: number, r0: number, r1: number): Ring => {
+    const steps = Math.max(2, Math.ceil((a1 - a0) / 0.1));
+    const side = (r: number) =>
+      Array.from({ length: steps + 1 }, (_, i) => {
+        const a = a0 + ((a1 - a0) * i) / steps;
+        return [bow.x + Math.sin(a) * r, bow.z - Math.cos(a) * r];
+      });
+    return [...side(r1), ...side(r0).reverse()];
+  };
+  walls.push(extrude(arc(-reach, reach, bow.r - 0.5, bow.r), -10.8, -8.6, "sandstone"));
+  kit.add(extrude(arc(-reach, reach, bow.r - 0.6, bow.r + 0.1), -8.6, -8.3, "sandstone"), limestone, "dal-ward-bow-coping");
+  kit.add(extrude(arc(-reach, reach, bow.r - 0.05, bow.r + 0.05), -10.95, -10.75, "sandstone"), limestone, "dal-ward-bow-lintel");
+  kit.add(extrude(arc(-reach, reach, 4.2, bow.r - 0.5), -9.9, -9.75, "sandstone"), pale, "dal-ward-bow-terrace");
+  kit.add(extrude(arc(-reach, reach, bow.r - 0.75, bow.r - 0.68), -17, -10.8, "sandstone"), glass, "dal-ward-bow-glass");
+  const pillar = 0.09;
+  for (const a of [-reach + pillar, -reach / 3, reach / 3, reach - pillar])
+    walls.push(extrude(arc(a - pillar, a + pillar, bow.r - 0.7, bow.r), BASE, -10.8, "sandstone"));
+  for (const a of [-0.58, -0.44, -0.14, 0, 0.14, 0.44, 0.58])
+    bar(
+      metal,
+      [bow.x + Math.sin(a) * 6.33, -16, bow.z - Math.cos(a) * 6.33],
+      [bow.x + Math.sin(a) * 6.33, -10.8, bow.z - Math.cos(a) * 6.33],
+      0.07,
+    );
+
+  // Service door on the west, and a walled landing outside the pair of doors on the east.
+  box(grey, 304.9, 310.9, BASE, -10.6, NORTH - 0.05, NORTH);
+  for (let y = -15; y < -10.7; y += 0.55) box(metal, 304.9, 310.9, y, y + 0.03, NORTH - 0.07, NORTH);
+  box(limestone, 304.65, 311.15, -10.6, -10.3, NORTH - 0.12, NORTH);
+  box(grey, 364, 366.6, -14.2, -11.4, NORTH - 0.06, NORTH);
+  box(metal, 365.28, 365.32, -14.2, -11.4, NORTH - 0.08, NORTH);
+  solid([359.9, 366.9], [BASE, -14.2], [-200.6, NORTH]);
+  solid([359.9, 366.9], [-14.2, -13.4], [-200.6, -200.25]);
+  solid([366.55, 366.9], [-14.2, -13.4], [-200.25, NORTH]);
+  box(limestone, 359.9, 367, -13.4, -13.25, -200.7, -200.15);
+  box(limestone, 366.45, 367, -13.4, -13.25, -200.15, NORTH);
+
+  // Middle: a tile slope to the street over a low glazed band, a flat roof with its
+  // plant behind, and another tile slope to the field.
+  const [m0, m1] = [323.05, 349.65];
+  walls.push(
+    lengthSection(
+      [
+        [-199.2, BASE],
+        [-171, BASE],
+        [-171, CORNICE],
+        [-172, -2.7],
+        [-182.2, 2],
+        [-192.3, 2],
+        [-192.3, 3.1],
+        [-199.2, -2.8],
+      ],
+      m0,
+      m1,
+    ),
+  );
+  plane([
+    [m0, -2.65, -199.75],
+    [m1, -2.65, -199.75],
+    [m1, 3.7, -192.3],
+    [m0, 3.7, -192.3],
+  ]);
+  plane([
+    [m0, -2.1, -171.8],
+    [m1, -2.1, -171.8],
+    [m1, 3.1, -182.2],
+    [m0, 3.1, -182.2],
+  ]);
+  box(glass, m0 + 0.5, m1 - 0.5, -3.9, -2.75, -199.24, -199.18);
+  for (let i = 0; i <= 8; i++) {
+    const x = m0 + 0.5 + ((m1 - m0 - 1) * i) / 8;
+    box(stone, x - 0.22, x + 0.22, CORNICE, -2.6, -199.4, -199.15);
+  }
+  box(grey, m0, m1, 2, 3.25, -182.4, -182.15);
+  box(grey, m0, m1, 2, 3.65, -192.35, -192.2);
+  box(pale, m0, m1, 2, 2.08, -192.2, -182.4);
+  box(seat, 336.8, m1 - 0.4, 2.08, 2.2, -191.6, -183);
+  for (const [x, z, r] of [
+    [326.5, -186.5, 0.8],
+    [329.2, -187, 0.7],
+    [331.8, -185, 0.6],
+    [343, -187, 0.9],
+  ])
+    box(grey, x - r, x + r, 2.08, 3.1, z - r * 0.8, z + r * 0.8);
+  box(pale, 334.4, 339.6, -0.8, 3.4, -178.4, -175);
+
+  // Field front. It stands a hand's width clear of the stadium's own north wall.
+  const wingFace = -168.3;
+  const midFace = -170.45;
+  const pair = (at: P2, top: P2, low: P2, balcony = false): Opening[] => [
+    { at, y: top, balcony },
+    { at, y: low, rows: 2 },
+  ];
+  front([313.1, m0], [BASE, CORNICE], wingFace, 1, [
+    ...pair([313.75, 316.1], [-8.5, -6.5], [-14.1, -11.2]),
+    ...pair([316.8, 319.1], [-9.4, -6.5], [-14.1, -11.2], true),
+    ...pair([319.9, 322.2], [-8.5, -6.5], [-14.1, -11.2]),
+  ]);
+  front([m1 + 0.3, 359.5], [BASE, CORNICE], wingFace, 1, [
+    ...pair([350.45, 352.8], [-8, -6], [-13.7, -10.7]),
+    ...pair([353.5, 355.9], [-9, -6], [-13.7, -10.7], true),
+    ...pair([356.6, 358.9], [-8, -6], [-13.7, -10.7]),
+  ]);
+  const bays: P2[] = [
+    [323.8, 325.3],
+    [326, 328.3],
+    [329, 331.4],
+    [332.2, 334.3],
+    [335.4, 337.4],
+    [338.4, 340.4],
+    [341.3, 343.7],
+    [344.4, 346.7],
+    [347.4, 348.9],
+  ];
+  front(
+    [m0, m1 + 0.3],
+    [BASE, CORNICE],
+    midFace,
+    1,
+    bays.flatMap((at, i) => (i > 2 && i < 6 ? pair(at, [-9.2, -6.25], [-14.1, -11.1], true) : pair(at, [-9.2, -6.9], [-14.1, -11.1]))),
+  );
+  solid([313.1, m0], [BASE, CORNICE - 0.05], [wings[0].fieldZ, wingFace - REVEAL]);
+  solid([m1 + 0.3, 359.5], [BASE, CORNICE - 0.05], [wings[1].fieldZ, wingFace - REVEAL]);
+  // Red panels between the storeys and over the upper lights.
+  bays.forEach(([a, b], i) => {
+    const tall = i > 2 && i < 6;
+    box(spandrel, a, b, -11.1, tall ? -9.52 : -9.2, midFace, midFace + 0.03);
+    if (!tall) box(spandrel, a, b, -6.9, -6.25, midFace, midFace + 0.03);
+  });
+  for (const [a, b, top, low, head] of [
+    [313.75, 316.1, -8.5, -11.2, -6.5],
+    [316.8, 319.1, -9.72, -11.2, -6.5],
+    [319.9, 322.2, -8.5, -11.2, -6.5],
+    [350.45, 352.8, -8, -10.7, -6],
+    [353.5, 355.9, -9.32, -10.7, -6],
+    [356.6, 358.9, -8, -10.7, -6],
+  ]) {
+    if (top < -9) box(spandrel, a, b, low, top, wingFace, wingFace + 0.03);
+    box(spandrel, a, b, head, head + 0.45, wingFace, wingFace + 0.03);
+  }
+  const cap = (x0: number, x1: number, z: number) => box(limestone, x0, x1, CORNICE - 0.1, CORNICE + 0.35, z - 0.5, z + 0.12);
+  cap(313, m0 + 0.1, wingFace);
+  cap(m0, m1 + 0.3, midFace);
+  cap(m1 + 0.2, 359.6, wingFace);
+  box(pale, 313.1, m0, CORNICE - 0.05, CORNICE + 0.05, wings[0].fieldZ, wingFace);
+  box(pale, m1, 359.5, CORNICE - 0.05, CORNICE + 0.05, wings[1].fieldZ, wingFace);
+  for (const [x, w, z, y] of [
+    [311.2, 1.2, wings[0].fieldZ, -8.55],
+    [361.3, 1.2, wings[1].fieldZ, -7.85],
+    [305.35, 1.05, wings[0].stepZ, -8.5],
+    [307.65, 1.05, wings[0].stepZ, -8.5],
+    [366.2, 1.05, wings[1].stepZ, -7.9],
+  ] as const)
+    kit.opening(kit.onWall("S", z), x, y, y + 1.45, w, { frame: null, rows: 1 });
+  kit.opening(kit.onWall("S", wings[0].fieldZ), 311.2, -13.7, -11.6, 1.2, { frame: null });
+  kit.opening(kit.onWall("S", wings[1].fieldZ), 361.3, -12.9, -10.9, 1.2, { frame: null });
+
+  // Gable fittings: a plain roundel, a pair of speakers and a dark panel.
+  wings.forEach((w, i) => {
+    const disc = kit.add(new CylinderGeometry(0.9, 0.9, 0.16, 32).rotateX(Math.PI / 2), limestone, "dal-ward-roundel");
+    disc.position.set(w.ridge, i ? 1.4 : 0.95, w.fieldZ + 0.08);
+    const ring = kit.add(new TorusGeometry(0.72, 0.035, 6, 32), metal, "dal-ward-roundel");
+    ring.position.set(w.ridge, i ? 1.4 : 0.95, w.fieldZ + 0.17);
+    const y = i ? -2.8 : -3.1;
+    for (const x of i ? [355.8, 357.7] : [312.9, 314.7]) box(board, x, x + 1.6, y, y + 1.9, w.fieldZ, w.fieldZ + 0.9);
+    const x = i ? 352.1 : 317.6;
+    box(board, x, x + 2.1, y, y + 2.1, w.fieldZ, w.fieldZ + 0.15);
+  });
+
+  // Chimneys stand on the front wall beside each gable.
+  for (const x of [323.92, 348.25]) {
+    const [a, b] = [x - 1.13, x + 1.13];
+    const z: P2 = [-172.75, midFace];
+    solid([a, b], [CORNICE - 0.2, 5.6], z);
+    for (const dx of [-0.6, 0, 0.6])
+      for (const face of z) box(board, x + dx - 0.18, x + dx + 0.18, 4.65, 5.3, face - 0.03, face + 0.03);
+    box(limestone, a - 0.08, b + 0.08, 4.4, 4.52, z[0] - 0.08, z[1] + 0.08);
+    const eave = 5.6;
+    const [n, s] = [z[0] - 0.2, z[1] + 0.2];
+    roofs.push(
+      surface(
+        [
+          [[a - 0.2, eave, s], [b + 0.2, eave, s], [b + 0.2, eave + 0.6, (n + s) / 2], [a - 0.2, eave + 0.6, (n + s) / 2]],
+          [[a - 0.2, eave, n], [b + 0.2, eave, n], [b + 0.2, eave + 0.6, (n + s) / 2], [a - 0.2, eave + 0.6, (n + s) / 2]],
+        ] as P3[][],
+        "tile",
+      ),
+    );
+    box(limestone, a - 0.18, b + 0.18, eave - 0.1, eave, n, s);
+  }
+
+  // Video board with a blank screen, its back frame and four thin masts, and the
+  // long plain banner under it.
+  const [b0, b1] = [328.15, 344.1];
+  box(board, b0, b1, -1.4, 9, -170.3, -169.6);
+  for (let y = -0.6; y < 9; y += 1.2) box(metal, b0, b1, y, y + 0.12, -170.42, -170.3);
+  for (const x of [331.5, 334.3, 337.7, 340.5]) {
+    box(metal, x - 0.12, x + 0.12, CORNICE, 9, -170.65, -170.4);
+    bar(metal, [x, 9, -170.5], [x, 14.5, -170.5], 0.08);
+  }
+  for (const x of [331.5, 340.5]) bar(grey, [x, 5, -170.6], [x, -1.4, -174.4], 0.2);
+  box(board, b0, b1, -2, -1.75, -170.6, -169.2);
+  box(grey, m0 + 0.4, m1 - 0.3, -3.6, -2.2, midFace - 0.15, midFace + 0.1);
+
+  // Bridge to Champions Center, a plain pale box with three square lights.
+  const bridge = { x: [369.07, 386.2] as P2, y: [-9.9, -2.6] as P2, z: [-198.85, -195.45] as P2 };
+  kit.add(crossSection(rect(bridge.x, bridge.y), ...bridge.z), pale, "dal-ward-bridge");
+  box(limestone, ...bridge.x, -2.6, -2.35, bridge.z[0] - 0.1, bridge.z[1] + 0.1);
+  for (const [side, z] of [
+    ["N", bridge.z[0]],
+    ["S", bridge.z[1]],
+  ] as const)
+    for (const x of [373.25, 376.2, 379.2]) kit.opening(kit.onWall(side, z), x, -8, -5.05, 1.75, { frame: null, rows: 2 });
+
+  for (const [parts, material, name] of [
+    [walls, stone, "dal-ward-walls"],
+    [roofs, tile, "dal-ward-tiles"],
+  ] as const) {
+    const merged = mergeGeometries(parts, false);
+    if (!merged) throw new Error("Dal Ward geometry merge failed");
+    kit.add(merged, material, name);
+  }
+  kit.flush();
+}
+
 export function createDalWard(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "dal-ward-champions";
@@ -778,26 +949,15 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   const sash = find("window-bays");
   const glass = sash.material.clone();
   glass.side = DoubleSide;
-  const doorMat = find("doors").material;
-  const brick = brickMaterial();
-  const buff = brickMaterial(true);
-  const gold = goldPanelMaterial();
-  const goldMetal = new MeshStandardMaterial({ color: 0xe2d39a, roughness: 0.4, metalness: 0.16 });
   const dark = new MeshStandardMaterial({ color: 0x1b1a19, roughness: 0.55, metalness: 0.22 });
-  const fascia = new MeshStandardMaterial({ color: 0x2a2826, roughness: 0.7 });
-  const cream = new MeshStandardMaterial({ color: 0xe4dcc8, roughness: 0.72 });
-  const seat = new MeshStandardMaterial({ color: 0x3f3c38, roughness: 0.86 });
   const glassDark = new MeshStandardMaterial({
     color: 0x1a2226,
     roughness: 0.18,
     metalness: 0.28,
     side: DoubleSide,
   });
-  const bronze = new MeshStandardMaterial({ color: 0x2a2622, roughness: 0.38, metalness: 0.32 });
   const iron = new MeshStandardMaterial({ color: 0x1d1c1a, roughness: 0.48, metalness: 0.35 });
 
-  const brickGeoms: BufferGeometry[] = [];
-  const buffGeoms: BufferGeometry[] = [];
   const stoneGeoms: BufferGeometry[] = [];
   const roofGeoms: BufferGeometry[] = [];
   const flatRoofs: BufferGeometry[] = [];
@@ -805,16 +965,8 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   const frames: Matrix4[] = [];
 
   // OSM tags run tall against the photographs. Keep the surveyed rings and
-  // use photo heights: Dal Ward is a low brick block, Champions is five stories.
+  // use photo heights: Champions is five stories.
   const photoHeight: Record<number, number> = {
-    1348427126: 10.2,
-    1348429690: 13.9,
-    1348429691: 13.9,
-    1348429692: 14.8,
-    1348428909: 13.9,
-    1348429203: 13.9,
-    1348429204: 13.9,
-    1348429205: 13.9,
     1348572719: 20.4,
     1351377183: 18.5,
     1351374526: 20.6,
@@ -824,18 +976,14 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     1349012652: 22.4,
     1348572723: 22.9,
     1348572722: 24.4,
-    1351376968: 14.8,
   };
 
-  // The street block hides a flat roof behind its pale parapet.
   // Champions aerials show a flat terrace behind the field pavilions, not the
   // OSM skillions that otherwise hang as loose tile planes over the south face.
   const flat = new Set([
-    1348429690, 1348429691, 1348428909, 1348429203, 1348429204, 1348429205, 1348572719, 1351374526, 1348572720,
+    1348572719, 1351374526, 1348572720,
     1351374527, 1348572721,
   ]);
-  const fieldDalWard = new Set([1348427126, 1348429692]);
-
   function raise(part: Part, walls: BufferGeometry[], datum?: number) {
     const mid = centroid(part.ring);
     const grade = datum ?? ground(mid.x, mid.z);
@@ -848,7 +996,6 @@ export function createDalWard(ground: Elevation, buildings: Group) {
     walls.push(extrude(part.ring, y0, eave, "sandstone"));
     if (level) flatRoofs.push(extrude(part.ring, eave, eave + 0.22, "tile"));
     else if (part.id === 1348572722) roofGeoms.push(pyramidRoof(part.ring, eave + 4.48, 2.15));
-    else if (part.id === 1348429692) roofGeoms.push(gableRoof(part.ring, eave, 3.4, 0));
     else if (part.roof === "skillion" && typeof part.dir === "number")
       roofGeoms.push(skillionRoof(part.ring, eave, Math.min(part.roofH, 1.35), part.dir));
     else roofGeoms.push(gableRoof(part.ring, eave, Math.min(part.roofH, 2.8), part.dir));
@@ -858,10 +1005,6 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   // OSM 1351251582 is a thin rooftop canopy outside the walls. No photo shows its
   // supports, and drawn alone it hangs in the air.
   const detached = 1351251582;
-  const dalGrade = ground(336.4, -201.6);
-  dalWardParts.forEach((part) =>
-    fieldDalWard.has(part.id) ? raise(part, buffGeoms) : raise(part, brickGeoms, dalGrade),
-  );
   const championsMass = championsParts.filter((part) => part.id !== detached).map((part) => ({ part, ...raise(part, stoneGeoms) }));
 
   function pane(x: number, y: number, z: number, yaw: number, w: number, h: number, ox = 0, oz = 0) {
@@ -872,44 +1015,6 @@ export function createDalWard(ground: Elevation, buildings: Group) {
         .scale(new Vector3(w + 0.22, h + 0.2, 0.12))
         .setPosition(x + ox * 0.02, y, z + oz * 0.02),
     );
-  }
-
-  function dress(
-    ring: Ring,
-    grade: number,
-    stories: number,
-    story: number,
-    sill0: number,
-    wide: boolean,
-    skip?: (x: number, z: number, floor: number, ox: number, oz: number) => boolean,
-  ) {
-    const area = signedArea(ring);
-    for (let i = 0; i < ring.length; i++) {
-      const [x, z] = ring[i];
-      const [xx, zz] = ring[(i + 1) % ring.length];
-      const dx = xx - x;
-      const dz = zz - z;
-      const length = Math.hypot(dx, dz);
-      if (length < 3.4) continue;
-      const ux = dx / length;
-      const uz = dz / length;
-      const { ox, oz } = outward(area, dx, dz, length);
-      const yaw = Math.atan2(ox, oz);
-      const spacing = wide ? 2.35 : 3.15;
-      const bays = Math.max(1, Math.floor((length - 1.8) / spacing));
-      for (let bay = 0; bay < bays; bay++) {
-        const u = ((bay + 0.5) / bays) * length;
-        const px = x + ux * u + ox * 0.12;
-        const pz = z + uz * u + oz * 0.12;
-        for (let floor = 0; floor < stories; floor++) {
-          if (skip?.(px, pz, floor, ox, oz)) continue;
-          const y = grade + sill0 + floor * story;
-          const w = wide ? 0.72 : 1.05;
-          const h = wide ? 2.5 : floor === 0 ? 2.15 : 2.05;
-          pane(px, y, pz, yaw, w, h, ox, oz);
-        }
-      }
-    }
   }
 
   function wallBand(
@@ -999,190 +1104,9 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   const champGrade =
     (champions.ring as Ring).reduce((sum, [x, z]) => sum + ground(x, z), 0) / champions.ring.length;
 
-  dress(dalWard.ring as Ring, dalGrade, 2, 5.2, 2.6, false, (_x, z, _floor, _ox, oz) => oz < -0.45 || (oz > 0.45 && z > -173.2));
-  // Champions windows are placed from the street and field photos below. The
-  // generic ring dress doubled those bays and ignored the corner tower groups.
-
-  const fieldSide = (_x: number, z: number, _ox: number, oz: number) => oz > 0.45 && z > -173;
-  wallBand(dalWard.ring as Ring, dalGrade + 1.85, 5.7, 0.24, stone, 0.5, fieldSide);
-  wallBand(dalWard.ring as Ring, dalGrade + 12.8, 2.25, 0.16, cream, 0.5, fieldSide);
   wallBand(champions.ring as Ring, champGrade + 5.28, 0.26, 0.42, limestone);
 
-  // Stadium Drive north face, laid out from the straight-on photo. The arch is
-  // about 2.8 m wide there, which sets 5 m bays, a sandstone storey to 4.7 m, one
-  // tall brick storey and a pale parapet. The scoreboard backs hang above it on
-  // posts that stand clear of the wall.
-  const entryX = 336.4;
-  const northWall = (x: number) => -201.14 - (x - 312.7) * 0.0081;
-  const steel = new MeshStandardMaterial({ color: 0x38414d, roughness: 0.55, metalness: 0.25 });
-  const lights = (x: number, y: number, h: number, leaves: number) => {
-    const z = northWall(x) - 0.2;
-    addBox(group, glassDark, x, dalGrade + y, z, 1.65, h, 0.22);
-    for (let i = 0; i <= leaves; i++)
-      addBox(group, steel, x, dalGrade + y - h / 2 + (h * i) / leaves, z - 0.12, 1.65, 0.07, 0.05);
-    for (const side of [-0.82, 0.82]) addBox(group, steel, x + side, dalGrade + y, z - 0.12, 0.07, h, 0.05);
-  };
-
-  for (const x of [331.9, 340.9, 327, 322.2, 317.4, 345.5, 349.8, 354.1]) {
-    lights(x, 7.85, 3.9, 5);
-    if (x > 325) lights(x, 2.5, 2.25, 3);
-  }
-  for (const x of [312.95, 315, 319.8, 324.6, 329.4, 343.4, 347.6, 352])
-    addBox(group, cream, x, dalGrade + 8.2, northWall(x) - 0.06, 0.55, 7, 0.24);
-  addBox(group, stone, 358.1, dalGrade + 6.9, northWall(358.1) - 0.04, 3.6, 13.9, 0.24);
-  lights(358.1, 7.85, 3.9, 5);
-
-  // Entry bay: sandstone from the arch to the parapet between two steel columns.
-  addBox(group, stone, entryX, dalGrade + 6.9, northWall(entryX) - 0.12, 5, 13.8, 0.36);
-  lights(entryX, 7.85, 3.9, 5);
-  addArch(entryX, dalGrade, northWall(entryX) - 0.5, Math.PI, 2.8, 4.3, 0.5, stone);
-  for (const side of [-2.5, 2.5]) {
-    const x = entryX + side;
-    addBox(group, stone, x, dalGrade + 2.2, northWall(x) - 0.85, 2.1, 5.4, 1.4);
-    addBox(group, limestone, x, dalGrade + 5.02, northWall(x) - 0.85, 2.3, 0.28, 1.6);
-    addBox(group, steel, x, dalGrade + 15.5, northWall(x) - 1.25, 1.2, 20.7, 0.7);
-  }
-  const panelZ = northWall(entryX) - 0.85;
-  addBox(group, goldMetal, entryX, dalGrade + 21.5, panelZ, 13.4, 13.8, 1.1);
-  // Dark steel backing ribs on the field side of the north scoreboard panel.
-  addBox(group, fascia, entryX, dalGrade + 21.5, panelZ + 0.56, 13.2, 13.6, 0.14);
-  for (const dx of [-5.2, -2.5, 2.5, 5.2]) {
-    addBox(group, steel, entryX + dx, dalGrade + 21.5, panelZ + 0.68, 0.45, 13.6, 0.24);
-  }
-  const goldFace = new Mesh(new PlaneGeometry(13.4, 13.8), gold);
-  goldFace.position.set(entryX, dalGrade + 21.5, panelZ - 0.57);
-  goldFace.rotation.y = Math.PI;
-  group.add(goldFace);
-  addBox(group, steel, entryX, dalGrade + 12.95, panelZ - 0.86, 12.9, 2.35, 0.16);
-  const sign = new Mesh(new PlaneGeometry(12.9, 2.35), folsomSign());
-  sign.position.set(entryX, dalGrade + 12.95, panelZ - 0.96);
-  sign.rotation.y = Math.PI;
-  group.add(sign);
-
-  // Scoreboard backs and their posts. The posts carry on up as flagpoles.
-  for (const [from, to] of [
-    [313.2, 329.5],
-    [343.3, 361.2],
-  ])
-    addBox(group, steel, (from + to) / 2, dalGrade + 15.8, northWall(entryX) - 0.45, to - from, 2.1, 0.5);
-  for (const [x, top, tip] of [
-    [329.4, 23.8, 32],
-    [343.4, 23.8, 32],
-    [324.6, 20.6, 25],
-    [319.8, 16.9, 22],
-    [315, 16.9, 22],
-    [347.6, 20.4, 26.6],
-    [352, 16.9, 22],
-    [356.4, 16.6, 20.2],
-    [360, 16.6, 20.2],
-  ]) {
-    const z = northWall(x) - 0.82;
-    const post = new Mesh(new CylinderGeometry(0.16, 0.16, top - 5.8, 10), steel);
-    post.position.set(x, dalGrade + (top + 5.8) / 2, z);
-    const pole = new Mesh(new CylinderGeometry(0.05, 0.07, tip - top, 8), steel);
-    pole.position.set(x, dalGrade + (tip + top) / 2, z);
-    for (const item of [post, pole]) {
-      item.castShadow = true;
-      group.add(item);
-    }
-    for (const y of [6.3, 10.6]) addBox(group, steel, x, dalGrade + y, z + 0.38, 0.22, 0.5, 0.7);
-  }
-
-  // Tiled ticket windows west of the entry.
-  roofGeoms.push(skillionRoof([[312.7, -202.7], [324.7, -202.8], [324.7, -201.2], [312.7, -201.1]], dalGrade + 3.9, 1.35, 0));
-  addBox(group, steel, 318.7, dalGrade + 3.82, -202.66, 12, 0.2, 0.14);
-  for (const x of [314.6, 316.6, 318.6, 320.6, 322.6]) addBox(group, glassDark, x, dalGrade + 2.1, northWall(x) - 0.2, 1.1, 1.3, 0.24);
-
-  // West street return: sandstone double-arch portal under the brick wall.
-  const westX = 303.42;
-  const westZ = -188.6;
-  const westEntryY = ground(westX, westZ);
-  addBox(group, stone, westX + 0.18, westEntryY + 3.15, westZ, 0.42, 6.3, 8.6);
-  addArch(westX - 0.08, westEntryY, westZ - 1.85, -Math.PI / 2, 2.55, 4.15, 0.52);
-  addArch(westX - 0.08, westEntryY, westZ + 1.85, -Math.PI / 2, 2.55, 4.15, 0.52);
-  addBox(group, doorMat, westX + 0.12, westEntryY + 1.85, westZ - 1.85, 0.12, 3.45, 1.85);
-  addBox(group, doorMat, westX + 0.12, westEntryY + 1.85, westZ + 1.85, 0.12, 3.45, 1.85);
-  for (let step = 0; step < 4; step++) {
-    addBox(group, limestone, westX - 0.85 - step * 0.38, westEntryY + 0.14 + step * 0.15, westZ, 0.42, 0.15, 7.4);
-  }
-
-  // West street wing keeps the small tile eave and sandstone cheek from the north photos.
-  const westY = ground(308.2, -200.4);
-  addBox(group, stone, 308.15, westY + 7.2, -200.55, 8.6, 14.4, 0.22);
-  roofGeoms.push(
-    gableRoof(
-      [
-        [304.1, -201.4],
-        [312.4, -201.4],
-        [312.4, -197.6],
-        [304.1, -197.6],
-      ],
-      westY + 14.2,
-      1.85,
-      90,
-    ),
-  );
-
-  // Field side after the Touchdown Club work: proud twin gables, center video board, loge boxes.
-  const clubY = ground(336.4, -168.8);
-  const gables = [
-    { x: 324.4, width: 12.6 },
-    { x: 348.6, width: 12.6 },
-  ];
-  for (const gable of gables) {
-    const y = clubY;
-    addBox(group, buff, gable.x, y + 13.55, -171.8, gable.width, 1.9, 5.6);
-    buffGeoms.push(gableFace(gable.x, -174.6, gable.width, y + 14.35, 4.95, 5.6));
-    roofGeoms.push(
-      gableRoof(
-        [
-          [gable.x - gable.width / 2 - 0.35, -174.75],
-          [gable.x + gable.width / 2 + 0.35, -174.75],
-          [gable.x + gable.width / 2 + 0.35, -168.85],
-          [gable.x - gable.width / 2 - 0.35, -168.85],
-        ],
-        y + 14.35,
-        4.95,
-        0,
-      ),
-    );
-    addBox(group, buff, gable.x + (gable.x < 336 ? 4.55 : -4.55), y + 18.95, -172.15, 1.25, 5.8, 1.25);
-    addBox(group, limestone, gable.x + (gable.x < 336 ? 4.55 : -4.55), y + 21.95, -172.15, 1.45, 0.24, 1.45);
-    const roundel = new Mesh(new CircleGeometry(0.84, 22), limestone);
-    roundel.position.set(gable.x, y + 16.95, -168.96);
-    group.add(roundel);
-    pane(gable.x - 1.5, y + 15.5, -169.0, 0, 1.18, 1.05);
-    pane(gable.x + 1.5, y + 15.5, -169.0, 0, 1.18, 1.05);
-    pane(gable.x - 2.6, y + 13.45, -169.0, 0, 0.92, 1.25);
-    pane(gable.x + 2.6, y + 13.45, -169.0, 0, 0.92, 1.25);
-  }
-  addBox(group, dark, 336.5, clubY + 16.85, -169.25, 10.8, 6.6, 0.46);
-  addBox(group, limestone, 336.5, clubY + 20.25, -169.25, 11.3, 0.28, 0.56);
-  addBox(group, limestone, 336.5, clubY + 13.45, -169.25, 11.3, 0.28, 0.56);
-  addBox(group, buff, 336.5, clubY + 12.15, -170.35, 12.6, 2.4, 2.4);
-
-  addBox(group, buff, 336.4, clubY + 8.35, -169.72, 47.4, 9.1, 1.55);
-  addBox(group, stone, 336.4, clubY + 2.15, -169.15, 47.6, 4.3, 0.42);
-  for (let i = 0; i < 13; i++) {
-    const x = 315.4 + i * 3.5;
-    addBox(group, buff, x, clubY + 8.35, -168.78, 0.42, 8.6, 0.42);
-    addBox(group, glassDark, x + 1.72, clubY + 10.15, -168.68, 2.55, 2.85, 0.12);
-    addBox(group, limestone, x + 1.72, clubY + 11.68, -168.68, 2.75, 0.14, 0.18);
-    addBox(group, glassDark, x + 1.72, clubY + 6.55, -168.68, 2.55, 2.75, 0.12);
-    addBox(group, limestone, x + 1.72, clubY + 8.02, -168.68, 2.75, 0.14, 0.18);
-  }
-  addBox(group, limestone, 336.4, clubY + 12.05, -168.92, 47.2, 0.24, 0.58);
-  addBox(group, limestone, 336.4, clubY + 4.35, -169.05, 47.2, 0.28, 0.72);
-  addBox(group, fascia, 336.4, clubY + 12.45, -169.35, 47.4, 0.32, 0.85);
-  for (let row = 0; row < 5; row++) {
-    const z = -167.55 + row * 1.22;
-    const y = clubY + 0.72 + row * 0.34;
-    addBox(group, seat, 336.4, y, z, 44.2, 0.26, 1.05);
-    addBox(group, iron, 336.4, y + 0.42, z + 0.42, 44.2, 0.06, 0.06);
-  }
-  for (const sideX of [314.1, 358.7]) {
-    addBox(group, limestone, sideX, clubY + 1.35, -165.1, 0.42, 2.4, 6.2);
-  }
+  dalWardHall(group, { stone, limestone, tile, glass: glassDark, metal: iron });
 
   // Champions Center: limestone arcade, tower crown, field loggia, rooftop rail.
   // Street grade sits about 8 m below the field, so windows use the local wall grade.
@@ -1406,18 +1330,9 @@ export function createDalWard(ground: Elevation, buildings: Group) {
   addBox(group, limestone, 436.15, terraceY, -168.6, 0.28, 0.85, 36.4);
   addBox(group, paleStone, 421.4, terraceY - 0.55, -186.4, 28.4, 0.22, 16.8);
 
-  const bridge = championsMass.find((item) => item.part.id === 1351376968)!;
-  addBox(group, glassDark, 377.6, bridge.grade + 12.35, -197.15, 16.4, 2.15, 0.12);
-  addBox(group, limestone, 377.6, bridge.grade + 13.55, -197.15, 16.8, 0.18, 0.22);
-  addBox(group, paleStone, 377.6, bridge.grade + 11.15, -197.15, 16.6, 0.28, 3.4);
-
-  const brickWalls = mergeGeometries(brickGeoms, false);
-  const buffWalls = mergeGeometries(buffGeoms, false);
   const stoneWalls = mergeGeometries(stoneGeoms, false);
   const roofs = mergeGeometries(roofGeoms, false);
-  if (!brickWalls || !buffWalls || !stoneWalls || !roofs) throw new Error("Dal Ward geometry merge failed");
-  group.add(mesh(brickWalls, brick, "dal-ward-walls"));
-  group.add(mesh(buffWalls, buff, "dal-ward-field-walls"));
+  if (!stoneWalls || !roofs) throw new Error("Champions Center geometry merge failed");
   group.add(mesh(stoneWalls, paleStone, "champions-walls"));
 
   const surrounds = new InstancedMesh(new BoxGeometry(1, 1, 1), limestone, Math.max(1, frames.length));
