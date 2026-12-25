@@ -1339,7 +1339,15 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   geometry.userData.buildingEnds = ends;
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }));
-  mesh.material.onBeforeCompile = (shader) => {
+  districtStone(mesh.material);
+  mesh.name = "Campus districts";
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Kept outside eastSkyline. A callback made in there would hold its build arrays, 59 MB, for good.
+function districtStone(material: MeshLambertMaterial) {
+  material.onBeforeCompile = (shader) => {
     const vary = "varying vec2 sash; varying vec3 localPoint;\n";
     shader.vertexShader =
       vary +
@@ -1385,7 +1393,4 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     `,
         );
   };
-  mesh.name = "Campus districts";
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
 }
