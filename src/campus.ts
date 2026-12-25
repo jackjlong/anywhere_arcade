@@ -1,6 +1,6 @@
 import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
 import { campusDaylight } from "./daylight.ts";
-import { applyLook, installLook } from "./look.ts";
+import { applyLook, installLook, reach } from "./look.ts";
 import { farCanopy } from "./worlds/boulder/main-campus/landscape/farCanopy.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
@@ -90,8 +90,8 @@ import { createUmc, umcThreshold } from "./umc.ts";
 
 /** Full population radius. Selected distant crowns frame the longer sightlines. */
 export const TREE_RADIUS_M = 190;
-/** How far buildings, ground and simple tree crowns are drawn, in metres. */
-const MASSING_RADIUS_M = 720;
+/** How far windows and small building parts are drawn, in metres. */
+const DETAIL_RADIUS_M = 720;
 
 /** Norlin Quadrangle, on the open lawn west of the library. */
 export const SPAWN = { x: -100.75, z: -1.12 };
@@ -130,7 +130,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   // Before any material compiles, because the ground shader uses its noise.
   installLook();
   const scene = new Scene();
-  const hillsInView = addFoothills(scene, manager);
+  const hillsInView = addFoothills(scene, manager, (x, z) => elevationAt(x, z));
   const loader = new TextureLoader(manager);
   const sky = loader.load("./textures/sky.webp");
   sky.colorSpace = SRGBColorSpace;
@@ -138,6 +138,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   scene.environmentIntensity = 0.46;
 
   const mobile = Math.min(window.innerWidth, window.innerHeight) < 760;
+  // Ground and buildings run out into the haze. Phones stop sooner.
+  const massing = reach(mobile).massing;
   const sun = new DirectionalLight(0xffdfb5, 3.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1536 : 3072, mobile ? 1536 : 3072);
@@ -402,13 +404,13 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     .filter(
       (child): child is InstancedMesh => child instanceof InstancedMesh && child.name.startsWith("window-"),
     )
-    .map((mesh) => instanceVisibility(mesh));
+    .map((mesh) => instanceVisibility(mesh, 24, DETAIL_RADIUS_M));
   // Rigid detail batches can span multiple blocks, including parts
   // behind the camera. Local transforms are fixed after construction.
   for (const group of [...landmarks, bikes.group, courts.group]) {
     group.traverse((child) => {
       if (child instanceof InstancedMesh && child.count > 16)
-        instanceBatches.push(instanceVisibility(child, 16));
+        instanceBatches.push(instanceVisibility(child, 16, DETAIL_RADIUS_M));
     });
   }
   const terraceGroup = buildings.getObjectByName("norlin-west-terrace")!;
@@ -422,7 +424,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
   function cull(camera: Camera, clear = false) {
-    view.reach = clear ? Infinity : MASSING_RADIUS_M;
+    view.reach = clear ? Infinity : massing;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
@@ -444,7 +446,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     range.set(tree, west || specimen ? 340 : TREE_RADIUS_M);
   }
   // Simple crowns take over where the detailed trees fade out.
-  const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, MASSING_RADIUS_M);
+  const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, massing);
   scene.add(horizonTrees.group);
   instanceBatches.push(...horizonTrees.filters);
   const compact = (x: number, z: number) => {

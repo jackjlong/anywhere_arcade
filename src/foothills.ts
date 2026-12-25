@@ -1,4 +1,6 @@
 import { terrainVisibility, type Volumes } from "./visibility.ts";
+import { extent } from "./districts.ts";
+import { palette } from "./look.ts";
 import {
   BufferGeometry,
   Color,
@@ -159,9 +161,80 @@ function slabs(ground: (x: number, z: number) => number) {
   return mesh;
 }
 
+type Ground = (x: number, z: number) => number;
+
+/**
+ * The mountain survey stops on a straight line just west of campus and the
+ * campus survey stops a few blocks out. This plain low country joins the two.
+ * It is a guess: heights blend from both surveyed edges toward the level of
+ * the open plains east of Boulder, and it carries no streets or buildings.
+ * It also runs well below the campus, so no sky shows past the drawn ground.
+ */
+function plains(west: number, rows: number[], hillAt: Ground, campusAt: Ground) {
+  const columns = [west];
+  for (let step = 60; columns[columns.length - 1] < 12000; ) {
+    const x = columns[columns.length - 1] + step;
+    columns.push(x);
+    if (x > extent.right) step *= 1.3;
+  }
+  const clampTo = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+  // The lowest nearby grade, so a creek or a sunken court never dips under it.
+  // Past the survey the grade is constant outward, so one sample will do.
+  const floorAt = (x: number, z: number) => {
+    const near = campusAt(clampTo(x, extent.left, extent.right), clampTo(z, extent.top, extent.bottom));
+    if (x < extent.left - 60 || x > extent.right + 60 || z < extent.top - 60 || z > extent.bottom + 60) return near;
+    let low = near;
+    for (let dx = -60; dx <= 60; dx += 20)
+      for (let dz = -60; dz <= 60; dz += 20)
+        low = Math.min(low, campusAt(clampTo(x + dx, extent.left, extent.right), clampTo(z + dz, extent.top, extent.bottom)));
+    return low;
+  };
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const turf = new Color(palette.grass).lerp(new Color(palette.dryGrass), 0.45);
+  const tone = new Color();
+  for (const z of rows)
+    for (const x of columns) {
+      const away = Math.hypot(
+        x - clampTo(x, extent.left, extent.right),
+        z - clampTo(z, extent.top, extent.bottom),
+      );
+      // The campus mesh runs 828 m past its survey at the grade of its edge.
+      const sink = 12 * (1 - clampTo((away - 700) / 400, 0, 1));
+      const fromHills = x - west;
+      const hill = 1 / Math.max(1, fromHills),
+        campus = 1 / Math.max(1, away - 828),
+        open = 1 / 2500;
+      const y =
+        fromHills === 0
+          ? hillAt(x, z)
+          : away <= 829
+            ? floorAt(x, z) - sink
+            : (hillAt(west, z) * hill + (floorAt(x, z) - sink) * campus - 45 * open) / (hill + campus + open);
+      positions.push(x, y, z);
+      const drift = 0.5 + 0.5 * Math.sin(x * 0.0031 + 1.7 * Math.sin(z * 0.0023)) * Math.cos(z * 0.0037 - x * 0.0011);
+      tone.copy(meadow).lerp(turf, Math.min(1, fromHills / 1200)).multiplyScalar(0.9 + 0.14 * drift);
+      colors.push(tone.r, tone.g, tone.b);
+    }
+  const n = columns.length;
+  for (let j = 0; j + 1 < rows.length; j++)
+    for (let i = 0; i + 1 < n; i++) {
+      const a = j * n + i;
+      indices.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true }));
+  mesh.name = "Plains";
+  return mesh;
+}
+
 /** Mapzen Terrarium DEM, zoom 12. At Norlin's latitude a pixel spans
  * 29.27 m. PNG stores (height in metres - 1500) / 5, every other row. */
-export function addFoothills(scene: Scene, manager: LoadingManager) {
+export function addFoothills(scene: Scene, manager: LoadingManager, campusAt: Ground) {
   let filter: ((view: Volumes) => void) | undefined;
   new ImageLoader(manager).load("./terrain/front-range.png", (image) => {
     const canvas = document.createElement("canvas");
@@ -237,6 +310,9 @@ export function addFoothills(scene: Scene, manager: LoadingManager) {
       return row(j) * (1 - v + j) + row(j + 1) * (v - j);
     };
     scene.add(slabs(ground));
+    const rows = Array.from({ length: h }, (_, j) => p.getZ(j * w));
+    const edge = (_x: number, z: number) => p.getY(Math.round((z - top) / (2 * step)) * w + w - 1);
+    scene.add(plains(p.getX(w - 1), rows, edge, campusAt));
     // The full western DEM spans 18 km north to south. Its bounding sphere
     // intersects even when looking east. Cull by tiles using the same views
     // as the campus surface. The mountains have no distance limit.
