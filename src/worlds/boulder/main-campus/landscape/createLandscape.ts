@@ -314,6 +314,8 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
         const batch = (geometry: BufferGeometry, distant: boolean) => {
           geometry.setAttribute("treeRange", new InstancedBufferAttribute(new Float32Array(capacity), 1))
           const mesh = new InstancedMesh(geometry, material, capacity)
+          // The shader depends on having tints, so an empty batch needs them too.
+          mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
           mesh.name = `main-campus-${form}-${part}-${variant}${distant ? "-far" : ""}`
           mesh.count = 0
           mesh.castShadow = !distant

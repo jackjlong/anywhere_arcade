@@ -3,7 +3,8 @@ import { canopyFocus } from "./worlds/boulder/main-campus/landscape/createLandsc
 import { breezeTime } from "./breeze.ts";
 import { addSwifts } from "./air.ts";
 import { createPeople } from "./people.ts";
-import { captureQuad } from "./reflections.ts";
+import { linkPrograms } from "./programs.ts";
+import { quadView } from "./reflections.ts";
 import { Clock, type FogExp2, LoadingManager, PerspectiveCamera, WebGLRenderer } from "three";
 import { createCampus } from "./campus.ts";
 import { createWalker } from "./walk.ts";
@@ -44,6 +45,8 @@ function start() {
   const student = createStudent(world.elevationAt);
   world.scene.add(student.group);
   const people = createPeople(world);
+  const view = quadView(renderer, world);
+  let linked: (() => boolean) | undefined;
 
   function resize() {
     if (startup.failed) return;
@@ -147,14 +150,13 @@ function start() {
     shadowAge += dt;
     sun.shadow.needsUpdate = moved || walker.airborne || walker.speed > 0.02 || shadowAge >= 1 / 24;
     if (sun.shadow.needsUpdate) shadowAge = 0;
-    if (!startup.ready) world.daylight.prepareSky();
     const fog = scene.fog as FogExp2;
     if (pinned?.clear) {
       haze = fog.density || haze;
       fog.density = 0;
     } else fog.density ||= haze;
     if (!startup.ready) {
-      captureQuad(renderer, world);
+      view.capture();
     }
     people.cull(world.cull(camera, pinned?.clear));
     renderer.render(scene, camera);
@@ -170,8 +172,18 @@ function start() {
 
   function frame() {
     if (startup.failed) return;
-    const dt = Math.min(clock.getDelta(), 0.1);
     try {
+      if (!linked) {
+        world.daylight.prepareSky();
+        linked = linkPrograms(renderer, scene, camera, view);
+      }
+      // Hold the first draw until every program is built. The clock starts
+      // after the wait, so stills and the opening frame begin at zero.
+      if (!startup.ready && !linked()) {
+        requestAnimationFrame(frame);
+        return;
+      }
+      const dt = Math.min(clock.getDelta(), 0.1);
       if (!navigation.panel.open) render(dt);
     } catch (cause) {
       startup.fail("scene");

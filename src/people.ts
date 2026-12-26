@@ -1,5 +1,5 @@
 import { surfaces } from "./districts.ts";
-import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { roads, SPAWN, type CampusWorld } from "./campus.ts";
 import { clearView } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
@@ -158,6 +158,8 @@ export function createPeople(world: CampusWorld) {
     people.length * 28 + groups.length * 68,
   );
   figures.material.onBeforeCompile = clearView;
+  // Tints choose the shader, so they exist before anyone is placed.
+  figures.instanceColor = new InstancedBufferAttribute(new Float32Array(figures.count * 3), 3);
   figures.name = "campus-pedestrians";
   figures.castShadow = figures.receiveShadow = true;
   figures.frustumCulled = false;
