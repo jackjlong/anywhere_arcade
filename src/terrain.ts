@@ -492,13 +492,16 @@ export function groundsMap(
   ctx.fillStyle = paint("concrete", "path");
   paintBridgeAprons(ctx);
   paintEntranceAprons(ctx);
-  const bitmap = ctx.getImageData(0, 0, size, size).data;
+  let bitmap: Uint8ClampedArray | null = ctx.getImageData(0, 0, size, size).data;
   function onPaving(x: number, z: number) {
+    if (!bitmap) throw new Error("onPaving called after finish released the ground bitmap");
     if (x < left || z < top || x >= left + span || z >= top + span) return false;
     const i = Math.floor((z - top) * scale) * size + Math.floor((x - left) * scale);
     return bitmap[4 * i] > 96;
   }
   function finish(trees: TreeInstance[], rings: { x: number; z: number }[][]) {
+    // Every tree is placed by now. This is 67 MB at full size.
+    bitmap = null;
     ctx.globalCompositeOperation = "multiply";
     for (const { x, z, crown } of trees) {
       if (x < left || z < top || x >= left + span || z >= top + span) continue;
