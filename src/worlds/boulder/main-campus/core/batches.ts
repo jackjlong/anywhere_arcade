@@ -12,7 +12,6 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
-  type Side,
 } from "three";
 import { glassMaterial, palette, tint } from "../../../../look.ts";
 import { norlinFinishes, projectFinish, westTerrace } from "./norlin.ts";
@@ -113,13 +112,6 @@ function openBackBox(): BufferGeometry {
   return box;
 }
 
-function standard(
-  params: { color: number; roughness: number; metalness: number; envMapIntensity?: number },
-  side: Side = FrontSide,
-) {
-  return new MeshStandardMaterial({ ...params, side });
-}
-
 function addMesh(group: Group, name: string, bucket: Bucket, material: MeshStandardMaterial, cast: boolean) {
   const geometry = bucket.geometry();
   if (!geometry) return;
@@ -151,22 +143,16 @@ export function renderBatches(batches: FacadeBatches, elevationAt: Facade["eleva
   tileMat.side = DoubleSide;
   tileMat.shadowSide = FrontSide;
   addMesh(group, "terracotta-roofs", tile, tileMat, true);
-  addMesh(group, "limestone-trim", trim, standard(TRIM), true);
-  addMesh(group, "precast-concrete", precast, standard(PRECAST), true);
-  addMesh(group, "doors", doors, standard(DOOR), true);
-  addMesh(group, "hill-roofs", slate, standard({ color: 0x504c48, metalness: 0, roughness: 0.94 }), true);
+  addMesh(group, "limestone-trim", trim, new MeshStandardMaterial(TRIM), true);
+  addMesh(group, "precast-concrete", precast, new MeshStandardMaterial(PRECAST), true);
+  addMesh(group, "doors", doors, new MeshStandardMaterial(DOOR), true);
+  addMesh(group, "hill-roofs", slate, new MeshStandardMaterial({ color: 0x504c48, metalness: 0, roughness: 0.94 }), true);
 
   const recessGeo = openBackBox();
   const windows = sash();
-  addInstances(group, "window-frames", recessGeo, standard(TRIM), frames, true);
-  addInstances(group, "window-recesses", recessGeo, standard({ ...TRIM, color: 0xc8b9a3 }), recesses, true);
+  addInstances(group, "window-frames", recessGeo, new MeshStandardMaterial(TRIM), frames, true);
+  addInstances(group, "window-recesses", recessGeo, new MeshStandardMaterial({ ...TRIM, color: 0xc8b9a3 }), recesses, true);
   addInstances(group, "window-bays", windows.geometry, windows.material, glass, false);
-  for (const name of ["window-frames", "window-recesses"]) {
-    const obj = group.getObjectByName(name);
-    if (obj) obj.userData.tier = "detail";
-  }
-  const bayObj = group.getObjectByName("window-bays");
-  if (bayObj) bayObj.userData.tier = "windows";
 
   return group;
 }

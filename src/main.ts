@@ -29,7 +29,7 @@ function start() {
     startup.fail("webgl");
     return;
   }
-  const renderer = new WebGLRenderer({ canvas, context, antialias: true });
+  const renderer = new WebGLRenderer({ canvas, context });
   const manager = new LoadingManager();
   manager.onError = () => startup.fail("asset");
   manager.onProgress = (_, loaded, total) => startup.progress(loaded, total);
@@ -134,7 +134,7 @@ function start() {
       sun.updateMatrixWorld();
       sun.shadow.updateMatrices(sun);
     }
-    walker.placeCamera(camera, world);
+    walker.placeCamera(camera);
     if (pinned) {
       camera.position.set(pinned.x, pinned.y, pinned.z);
       camera.rotation.set(pinned.pitch, pinned.yaw, 0, "YXZ");

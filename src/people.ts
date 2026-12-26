@@ -3,7 +3,7 @@ import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMa
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { roads, SPAWN, type CampusWorld } from "./campus.ts";
 import { clearView } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
-import { dynamicVisibility, type Volumes } from "./visibility.ts";
+import { dynamicVisibility } from "./visibility.ts";
 import { cameraReach } from "./motion.ts";
 
 // OSM way ID, initial fractions along the walk (negative walks in reverse).
@@ -368,8 +368,6 @@ export function createPeople(world: CampusWorld) {
   update(0, SPAWN.x, SPAWN.z);
   return {
     update,
-    cull(view: Volumes) {
-      visibility.cull(view);
-    },
+    cull: visibility.cull,
   };
 }

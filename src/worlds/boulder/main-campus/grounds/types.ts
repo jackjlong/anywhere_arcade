@@ -63,15 +63,3 @@ export interface Landmark {
   z: number;
   note: string;
 }
-
-export interface RibbonMesh {
-  osmId: string;
-  name?: string;
-  class: RoadClass;
-  surface: string;
-  widthM: number;
-  /** xyz, Three.js order: east, up, south. */
-  positions: Float32Array;
-  normals: Float32Array;
-  indices: Uint32Array;
-}

@@ -13,7 +13,6 @@ import {
   TorusGeometry,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 import {
   archOutline,
@@ -27,24 +26,12 @@ import {
   type Side,
 } from "./masonry.ts";
 
-type Elevation = (x: number, z: number) => number;
 type Ring = number[][];
 // Dal Ward and Champions Center, OSM ways 46371963 and 377378269. Both follow the survey
 // outline and are measured from photographs; the notes on each builder say which.
-export const dalWardId = "way/46371963";
-export const championsCenterId = "way/377378269";
+const dalWardId = "way/46371963";
+const championsCenterId = "way/377378269";
 export const ids = new Set([dalWardId, championsCenterId]);
-
-const dalWard = neighbors.buildings.find((building) => building.id === dalWardId)!;
-const champions = neighbors.buildings.find((building) => building.id === championsCenterId)!;
-
-function ringOf(ring: Ring) {
-  return ring.map(([x, z]) => ({ x, z }));
-}
-
-export const dalWardRing = ringOf(dalWard.ring as Ring);
-export const championsCenterRing = ringOf(champions.ring as Ring);
-export const rings = [dalWardRing, championsCenterRing];
 
 function footprint(ring: Ring) {
   const shape = new Shape();
@@ -89,16 +76,12 @@ function championsRoofMarkMaterial() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  ctx.clearRect(0, 0, size, size);
   // Large grey interlocking CU monogram (aerial Appendix B #8).
-  ctx.save();
   ctx.translate(256, 256);
   ctx.strokeStyle = "#8f959c";
   ctx.fillStyle = "#8f959c";
   const drawPath = (pts: [number, number][], lw: number) => {
     ctx.lineWidth = lw;
-    ctx.lineCap = "butt";
-    ctx.lineJoin = "miter";
     ctx.beginPath();
     pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.stroke();
@@ -144,7 +127,6 @@ function championsRoofMarkMaterial() {
   );
   ctx.fillRect(-58, -50, 48, 18);
   ctx.fillRect(124, -50, 48, 18);
-  ctx.restore();
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
@@ -177,12 +159,6 @@ const rect = ([a0, a1]: P2, [b0, b1]: P2): P2[] => [
   [a1, b1],
   [a0, b1],
 ];
-
-function shaded(geometry: BufferGeometry, material: MeshStandardMaterial) {
-  const mesh = new Mesh(geometry, material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
 
 /** Stone walls with real openings, tile planes and trim, gathered for one group. */
 function builder(group: Group, { stone, limestone, tile, glass, metal }: Mats, name: string) {
@@ -963,11 +939,11 @@ function championsHall(group: Group, mats: Mats) {
     BASE,
     DECK - 0.1,
   );
-  group.add(shaded(extrude([...corners.slice(1), [436.5, -142.65], [436.4, -188], [402.6, -188]], DECK - 0.1, DECK, "tile"), pale));
+  kit.add(extrude([...corners.slice(1), [436.5, -142.65], [436.4, -188], [402.6, -188]], DECK - 0.1, DECK, "tile"), pale);
   // The seats' walkway stops at the survey line, so carry it back to the wall in its color,
   // starting just under its edge.
   const walkway = new MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.82 });
-  group.add(shaded(extrude([corners[1], [394.76, -171.73], [406.39, -159.49], [406.61, -159.7], corners[2]], -3.56, -3.26, "sandstone"), walkway));
+  kit.add(extrude([corners[1], [394.76, -171.73], [406.39, -159.49], [406.61, -159.7], corners[2]], -3.56, -3.26, "sandstone"), walkway);
   // Eight even openings, four on each side of the bend, under two small windows apiece.
   const loggias: [number, number, number][] = [
     [1, 0.15, 0.85],
@@ -1023,7 +999,7 @@ function championsHall(group: Group, mats: Mats) {
   hall.finish();
 }
 
-export function createDalWard(_ground: Elevation, buildings: Group) {
+export function createDalWard(buildings: Group) {
   const group = new Group();
   group.name = "dal-ward-champions";
   const shared = (name: string) => {
@@ -1043,5 +1019,5 @@ export function createDalWard(_ground: Elevation, buildings: Group) {
   const metal = new MeshStandardMaterial({ color: 0x1d1c1a, roughness: 0.48, metalness: 0.35 });
   dalWardHall(group, { stone, limestone, tile, glass, metal });
   championsHall(group, { stone: buff, limestone, tile, glass, metal });
-  return { group, rings };
+  return group;
 }

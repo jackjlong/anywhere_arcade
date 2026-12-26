@@ -218,10 +218,9 @@ export function masonryKit(
     );
   };
 
-  // Facade coordinates: `a` runs along the wall and `d` stands out from it.
   const onWall =
-    (side: Side, plane: number) =>
-    (m: MeshStandardMaterial, a0: number, a1: number, y0: number, y1: number, d0: number, d1: number) => {
+    (side: Side, plane: number): Wall =>
+    (m, a0, a1, y0, y1, d0, d1) => {
       const out = side === "S" || side === "E" ? 1 : -1;
       const p0 = plane + out * d0;
       const p1 = plane + out * d1;

@@ -18,27 +18,11 @@ import {
   WALK,
 } from "./motion.ts";
 
-export interface Walker {
-  readonly yaw: number;
-  readonly pitch: number;
-  readonly position: Vector3;
-  readonly thirdPerson: boolean;
-  readonly closeView: boolean;
-  readonly distance: number;
-  readonly speed: number;
-  toggleView: () => void;
-  reset: () => void;
-  teleport: (x: number, z: number, yaw?: number, pitch?: number) => void;
-  readonly airborne: boolean;
-  readonly jumpHeight: number;
-  jump: () => void;
-  update: (dt: number) => void;
-  placeCamera: (camera: PerspectiveCamera, world: CampusWorld) => void;
-}
+export type Walker = ReturnType<typeof createWalker>;
 
 type Drag = { id: number; x: number; y: number };
 
-export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Walker {
+export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld) {
   const keys = new Set<string>();
   const jump = createJump();
   const down = (key: string) => Number(keys.has(key));
@@ -133,8 +117,7 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Wal
     }
     if (event.code.startsWith("Arrow")) event.preventDefault();
     if (event.repeat) return;
-    if (event.code === "KeyR") reset();
-    else if (event.code === "KeyV") toggleView();
+    if (event.code === "KeyV") toggleView();
     else keys.add(event.code);
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
@@ -182,7 +165,7 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Wal
       else if (event.pointerType === "touch" && !pinch) pinch = point;
       else return;
     }
-    if (canvas.hasPointerCapture(event.pointerId) === false) canvas.setPointerCapture(event.pointerId);
+    canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
     if (event.pointerType === "mouse" && !(event.buttons & 1)) {
@@ -239,16 +222,16 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Wal
     fresh = false;
   }
 
-  function placeCamera(camera: PerspectiveCamera, campus: CampusWorld) {
+  function placeCamera(camera: PerspectiveCamera) {
     // Preset renders and map jumps may place a camera before the next tick.
     if (fresh) {
-      clearance = cameraReach(position, viewYaw, campus, distance);
+      clearance = cameraReach(position, viewYaw, world, distance);
       fresh = false;
     }
     const pose = followCamera(distance, viewTilt, clearance, camera.fov);
     const x = position.x + Math.sin(viewYaw) * pose.back;
     const z = position.z + Math.cos(viewYaw) * pose.back;
-    const up = Math.max(pose.up, campus.elevationAt(x, z) + 0.45 - groundY);
+    const up = Math.max(pose.up, world.elevationAt(x, z) + 0.45 - groundY);
     const correction = Math.atan2(pose.up, pose.back) - Math.atan2(up, pose.back);
     camera.position.set(x, groundY + up + jumpFollow(pose.back, jump.height), z);
     camera.rotation.set(pose.pitch + correction, viewYaw, 0, "YXZ");
@@ -271,7 +254,6 @@ export function createWalker(canvas: HTMLCanvasElement, world: CampusWorld): Wal
     get jumpHeight() {
       return jump.height;
     },
-    thirdPerson: true,
     get closeView() {
       return zoom < (CHASE + CLOSE) / 2;
     },

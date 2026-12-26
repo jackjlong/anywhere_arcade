@@ -1,6 +1,6 @@
 type Point = { x: number; z: number };
 type Building = { name: string | null; ring: number[][] };
-export type Outline = Building & { left: number; right: number; top: number; bottom: number };
+type Outline = Building & { left: number; right: number; top: number; bottom: number };
 
 // A name appears at the near range and stays until the far one, so
 // stepping back and forth at the edge does not switch it on and off.

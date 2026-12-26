@@ -130,8 +130,8 @@ export function buildCourt({ add, box, bar, mass, project, concrete, metal }: Ki
   const slab = new MeshStandardMaterial({ color: 0xd2cabb, roughness: 0.92 });
   const cap = new MeshStandardMaterial({ color: 0xa8654d, roughness: 0.9 });
   const y = (height: number) => height - lift;
-  const block = (m: MeshStandardMaterial, x0: number, x1: number, top: number, z0: number, z1: number, base = under) =>
-    box(m, x0, x1, y(base), y(top), z0, z1);
+  const block = (m: MeshStandardMaterial, x0: number, x1: number, top: number, z0: number, z1: number) =>
+    box(m, x0, x1, y(under), y(top), z0, z1);
 
   const rail = (a: P3, b: P3, height: number) => {
     const at = (t: number, up: number): P3 => [

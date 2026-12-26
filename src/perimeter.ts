@@ -5,7 +5,7 @@ import { eventsCenterIds } from "./eventsCenter.ts";
 import { fiskeIds } from "./fiske.ts";
 import { ids as kittredgeIds } from "./kittredge.ts";
 import { wolfLawIds } from "./wolfLaw.ts";
-import { sites, works, rails, engineeringBridge } from "./districts.ts";
+import { sites, works, rails } from "./districts.ts";
 import {
   BufferGeometry,
   Color,
@@ -268,9 +268,7 @@ export function paintCrossing(ctx: CanvasRenderingContext2D, width: number) {
 }
 
 // Campus districts and surrounding city blocks share one draw. Use
-// mapped outlines and a single vertex-colored batch. The stepped stone
-// towers and low roof pitches follow CU's Engineering Center photo and
-// floor plan (civil.colorado.edu/~balajir/eng_map.pdf). Heights estimated.
+// mapped outlines and a single vertex-colored batch. Heights estimated.
 type RoofRing = number[][];
 function roofArea(ring: RoofRing) {
   let area = 0;
@@ -350,7 +348,7 @@ function roofPointIn(x: number, z: number, ring: RoofRing) {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, zi] = ring[i],
       [xj, zj] = ring[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-18) + xi) inside = !inside;
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
 }
@@ -391,7 +389,6 @@ function pitchedCampusRoof(ring: RoofRing, distance: number) {
   ] as const)
     candidates.push(simplifyRoofRing(cleaned, depth, span));
   for (const roof of candidates) {
-    if (roof.length < 3) continue;
     for (const dist of [prefer, prefer * 0.75, 2.4, 1.8, 1.4]) {
       const cap = offsetRoofRing(roof, dist);
       if (roofCapFits(roof, cap) && roofCapFits(cleaned, cap))
@@ -403,53 +400,11 @@ function pitchedCampusRoof(ring: RoofRing, distance: number) {
 function ringSpanArea(ring: RoofRing) {
   return Math.abs(roofArea(ring));
 }
-// Engineering sheds rise toward the office tower, matching the lawn
-// and west-side photos of monopitch tile over board-formed concrete.
-const ECOT = { x: 656.2, z: 160.0 };
-function shedTowardTower(ring: RoofRing, x: number, z: number, rise: number) {
-  const xs = ring.map((p) => p[0]),
-    zs = ring.map((p) => p[1]);
-  const minX = Math.min(...xs),
-    maxX = Math.max(...xs),
-    minZ = Math.min(...zs),
-    maxZ = Math.max(...zs);
-  const midX = (minX + maxX) / 2,
-    midZ = (minZ + maxZ) / 2;
-  const alongX = Math.abs(ECOT.x - midX) >= Math.abs(ECOT.z - midZ);
-  const highPositive = alongX ? ECOT.x >= midX : ECOT.z >= midZ;
-  const span = alongX ? Math.max(1, maxX - minX) : Math.max(1, maxZ - minZ);
-  const t = alongX ? (x - minX) / span : (z - minZ) / span;
-  return rise * (highPositive ? t : 1 - t);
-}
-const WEST_LINKS = [
-  [543.6, 646.6, 557.4, 668.4],
-  [547.6, 626.9, 568.8, 647.4],
-  [564.1, 639.9, 580.8, 658.4],
-] as const;
-function inWestLink(x: number, z: number) {
-  return WEST_LINKS.some(([x0, z0, x1, z1]) => x >= x0 - 0.6 && x <= x1 + 0.6 && z >= z0 - 0.6 && z <= z1 + 0.6);
-}
-const ENGINEERING_MUCHOW = new Set([
-  -2762971, 205668771, 205668772, 205668773, 205668774, 205668775, 205668776, 205668778, 205668779, 205668780,
-  205668781, 205668783,
-]);
-const ENGINEERING_LATER = new Set([-9826676, -9826677]);
-const KITTREDGE = new Set([-12097289, 46938908, 46938896, 46938897, 216535335, -11964909]);
-const KITTREDGE_HALL = new Set([46938896, 46938897, 216535335, -11964909]);
 const SERVICE = new Set([359421635, 46938870, 46938873, 949127181, 216703114]);
 function campusFloors(id: number, name: string, levels: number, area: number) {
-  if (id === 205668780) return 2;
-  if (id === 46938908 || id === -12097289) return 4;
-  if (KITTREDGE.has(id) && !(name === "Arnett Hall" && area < 90)) return 3;
-  if (id === 46938871) return 5;
-  if (id === 46938901) return 2;
   if (id === 301963744) return 4;
-  if (id === 1436763895) return 4;
   if (id === 46938905) return 3;
-  if (id === 46938894) return 3;
-  if (id === 46938873) return 2;
   if (id === 206682696) return 2;
-  if (/Athens Court|Faculty Staff Court|Marine Court/.test(name)) return 2;
   if (!name && area < 90) return 1;
   return levels;
 }
@@ -490,11 +445,10 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   for (const { id, ring, levels, district, entrances, name } of sites) {
     if (modeled.has(id)) continue;
     const mainCampus = district === 46226108;
-    const dorm = /Hall|Stearns|Darley|Court|Kittredge/.test(name);
+    const dorm = /Hall|Stearns|Darley|Court/.test(name);
     const lab =
       !mainCampus &&
-      /Aerospace Engineering|Sustainability|Biotec|Space Science|Wolf Law|Learning Laboratory/.test(name);
-    const arena = id === 46938886;
+      /Aerospace Engineering|Sustainability|Biotec|Space Science|Learning Laboratory/.test(name);
     const highRise = levels >= 6;
     const chap = id === 1436763895;
     const xs = ring.map((p) => p[0]),
@@ -503,41 +457,22 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const min = Math.min(...grades);
     const max = Math.max(...grades);
     const area = ringSpanArea(ring);
-    const arnettBridge = name === "Arnett Hall" && area < 90;
-    const suspended = id === engineeringBridge || arnettBridge;
-    const bottom = id === engineeringBridge ? max + 5.2 : arnettBridge ? max + 3.55 : min - 3;
+    const bottom = min - 3;
     // The Hillside houses face uphill toward campus. Keep their first
     // windows just above street grade even where the rear falls 8 m.
     const midpoint = (min + max) / 2;
     // Tie bespoke roofs to the same threshold as their facade. Averaging
     // uphill and downhill grades can open a gap under the roofline.
     let grade = ring[0][1] < -259 ? Math.max(midpoint, max - 1.15) : midpoint;
-    if (id === -12098405) grade = ground(723.2, 805.68);
     if (id === 99613171) grade = ground(2397.76, -88.21);
     if (id === 734712836) grade = ground(2315.63, -122.42);
     const east = ring[0][0] > 560;
-    const muchow = ENGINEERING_MUCHOW.has(id);
-    const laterEng = ENGINEERING_LATER.has(id);
-    const engineering = muchow || laterEng || id === engineeringBridge;
-    const tower = id === 205668779 || id === 205668781;
-    const office = id === 205668780;
-    const kittredge = KITTREDGE.has(id);
-    const kittredgeWest = id === 46938908;
-    const kittredgeCentral = id === -12097289;
-    const kittredgeHall = KITTREDGE_HALL.has(id);
-    const andrews = id === 46938896;
-    const buckingham = id === 46938897;
-    const smith = id === 216535335;
-    const arnett = id === -11964909;
-    const wolf = id === -12098405;
-    const fiske = id === 46938901;
     const observatory = id === 46938893;
     const autopark = id === 46938871;
     const practice = id === 206682696;
     const education = id === 46938905;
     const slhs = id === 46938894;
     const energy = id === 301963744;
-    const grounds = id === 359421635;
     const police = id === 46938870;
     const ehs = id === 46938873;
     const athens = /Athens Court/.test(name);
@@ -545,259 +480,151 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     const marine = /Marine Court/.test(name);
     const housingCourt = athens || facultyCourt || marine;
     const service = SERVICE.has(id);
-    const shedlet = mainCampus && !name && area < 90 && !suspended;
+    const shedlet = mainCampus && !name && area < 90;
     const floors = mainCampus ? campusFloors(id, name, levels, area) : levels;
-    const story = muchow || laterEng
-      ? 3.42
-      : kittredgeWest
-        ? 3.18
-        : kittredgeCentral
-          ? 3.34
-          : kittredgeHall
-            ? 3.24
-            : kittredge
-              ? 3.22
-              : wolf
-                ? 3.28
-                : fiske
-                  ? 3.15
-                  : arena
-                    ? 5.1
-                    : practice
-                      ? 6.4
-                      : autopark
-                        ? 3.05
-                        : energy
-                          ? 4.55
-                          : housingCourt
-                            ? 2.88
-                            : observatory
-                              ? 3.4
-                              : education
-                                ? 3.42
-                                : slhs
-                                  ? 3.22
-                                  : chap
-                                    ? 4.05
-                                    : ehs
-                                      ? 3.55
-                                      : police
-                                        ? 3.35
-                                        : shedlet
-                                          ? 2.7
-                                          : id === -12098405
-                                            ? 3.3
-                                            : lab
-                                              ? 4.4
-                                              : dorm
-                                                ? 3.15
-                                                : east
-                                                  ? 3.8
-                                                  : 3.28;
+    const story = practice
+      ? 6.4
+      : autopark
+        ? 3.05
+        : energy
+          ? 4.55
+          : housingCourt
+            ? 2.88
+            : observatory
+              ? 3.4
+              : education
+                ? 3.42
+                : slhs
+                  ? 3.22
+                  : chap
+                    ? 4.05
+                    : ehs
+                      ? 3.55
+                      : police
+                        ? 3.35
+                        : shedlet
+                          ? 2.7
+                          : lab
+                            ? 4.4
+                            : dorm
+                              ? 3.15
+                              : east
+                                ? 3.8
+                                : 3.28;
     const stage = id === 878376684;
     const seec = id === 99613171;
-    const eave = suspended
-      ? bottom + 4.3
-      : seec
-        ? grade + 10.5
-        : stage
-          ? max + 0.6
-          : fiske
-            ? grade + 6.55
-            : arena
-              ? grade + 20.4
-              : observatory
-                ? grade + 4.55
-                : practice
-                  ? grade + 15.6
-                  : autopark
-                    ? grade + 15.6
-                    : energy
-                      ? grade + 19.4
-                      : chap
-                        ? grade + 16.8
-                        : tower
-                          ? grade + 5 * 3.42 + 1.35
-                          : grade + floors * story + 1.1;
+    const eave = seec
+      ? grade + 10.5
+      : stage
+        ? max + 0.6
+        : observatory
+          ? grade + 4.55
+          : practice
+            ? grade + 15.6
+            : autopark
+              ? grade + 15.6
+              : energy
+                ? grade + 19.4
+                : chap
+                  ? grade + 16.8
+                  : grade + floors * story + 1.1;
     const stone = chap
       ? 0xc4a06a
-      : muchow || tower
-        ? 0x9a958c
-        : laterEng
-          ? 0xc4a07a
-          : fiske
-            ? 0x9a958c
-            : arena
-              ? 0xa89886
-              : autopark
-                ? 0xc4beb2
-                : observatory
-                  ? 0xb08968
-                  : practice
-                    ? 0xb7b1a6
-                    : energy
-                      ? 0xb9866b
-                      : grounds
-                        ? 0xa89886
-                        : police
-                          ? 0xb08968
-                          : ehs
-                            ? 0x9a958c
-                            : service
-                              ? 0xa89886
-                              : wolf
-                                ? 0xc4a07a
-                                : kittredgeWest
-                                  ? 0xc4a882
-                                  : andrews
-                                    ? 0xc4a882
-                                    : buckingham
-                                      ? 0xbf9374
-                                      : smith
-                                        ? 0xc39982
-                                        : arnett
-                                          ? 0xb9866b
-                                          : kittredge
-                                            ? 0xb9866b
-                                            : education
-                                              ? 0xc4a07a
-                                              : slhs
-                                                ? 0xb9866b
-                                                : athens
-                                                  ? 0x6a4036
-                                                  : facultyCourt
-                                                    ? 0x7a4c3c
-                                                    : marine
-                                                      ? 0xc4a06a
-                                                      : shedlet
-                                                        ? 0xa89886
-                                                        : lab
-                                                          ? 0xc79171
-                                                          : highRise && dorm
-                                                            ? id === 1352305804
-                                                              ? 0xd0aa87
-                                                              : 0x9f6046
-                                                            : mainCampus
-                                                              ? [0xbf9374, 0xb9866b, 0xad785d, 0xc39982, 0xbd8c6d][Math.abs(id) % 5]
-                                                              : [0x895747, 0xb48c72, 0xc0a894, 0xa07565][Math.abs(id) % 4];
+      : autopark
+        ? 0xc4beb2
+        : observatory
+          ? 0xb08968
+          : practice
+            ? 0xb7b1a6
+            : energy
+              ? 0xb9866b
+              : police
+                ? 0xb08968
+                : ehs
+                  ? 0x9a958c
+                  : service
+                    ? 0xa89886
+                    : education
+                      ? 0xc4a07a
+                      : slhs
+                        ? 0xb9866b
+                        : athens
+                          ? 0x6a4036
+                          : facultyCourt
+                            ? 0x7a4c3c
+                            : marine
+                              ? 0xc4a06a
+                              : shedlet
+                                ? 0xa89886
+                                : lab
+                                  ? 0xc79171
+                                  : highRise && dorm
+                                    ? id === 1352305804
+                                      ? 0xd0aa87
+                                      : 0x9f6046
+                                    : mainCampus
+                                      ? [0xbf9374, 0xb9866b, 0xad785d, 0xc39982, 0xbd8c6d][Math.abs(id) % 5]
+                                      : [0x895747, 0xb48c72, 0xc0a894, 0xa07565][Math.abs(id) % 4];
     const lowX = Math.min(...xs),
       highX = Math.max(...xs);
     const lowZ = Math.min(...zs),
       highZ = Math.max(...zs);
     const distance = Math.min(highX - lowX, highZ - lowZ);
-    const shed = muchow && !tower && !office && !suspended;
     // A flat roof keeps long commercial frontages and the dense
     // Broadway courtyard from folding over their own concave corners.
     // Main Campus halls take a tile pitch when the inset stays inside
-    // the footprint. The office-tower podium stays flat under the shaft.
+    // the footprint.
     const campusPitch =
       mainCampus &&
       (ring.length > 8 || slhs) &&
-      !suspended &&
       !stage &&
-      !lab &&
-      !arena &&
-      !highRise &&
       !chap &&
-      !fiske &&
       !autopark &&
       !service &&
-      !shed &&
-      !office &&
-      !tower &&
       !practice &&
       !energy &&
       !ehs
         ? pitchedCampusRoof(ring, distance)
         : null;
     const flat =
-      suspended ||
       stage ||
       lab ||
-      arena ||
       highRise ||
       chap ||
-      fiske ||
       autopark ||
       service ||
-      office ||
-      tower ||
       practice ||
       energy ||
       ehs ||
-      (ring.length > 26 && !campusPitch && !shed) ||
+      (ring.length > 26 && !campusPitch) ||
       id === 431976854 ||
-      id === 1382710922 ||
       (highX < -469 && lowZ < 290);
-    const rise = shed
-      ? Math.min(7.2, Math.max(3.1, Math.max(highX - lowX, highZ - lowZ) * 0.26))
-      : tower || flat
-        ? 0
-        : campusPitch
-          ? campusPitch.rise
-          : Math.min(housingCourt ? 2.15 : slhs ? 2.8 : 4.4, distance * (housingCourt ? 0.16 : slhs ? 0.15 : 0.14));
-    const cap = buckingham
-      ? 0x8a8d8c
-      : muchow || laterEng || kittredge || wolf || education || slhs || housingCourt || observatory || police
-        ? 0x994d38
-        : chap
-          ? 0xc4b08a
-          : tower || office || flat
-            ? fiske
-              ? 0xa89f90
-              : practice || energy || autopark || ehs
-                ? 0x8d877c
-                : arena
-                  ? 0x6a6660
-                  : 0x68655e
-            : mainCampus || engineering || levels >= 3
-              ? 0x994d38
-              : 0x574944;
+    const rise = flat
+      ? 0
+      : campusPitch
+        ? campusPitch.rise
+        : Math.min(housingCourt ? 2.15 : slhs ? 2.8 : 4.4, distance * (housingCourt ? 0.16 : slhs ? 0.15 : 0.14));
+    const cap = education || slhs || housingCourt || observatory || police
+      ? 0x994d38
+      : chap
+        ? 0xc4b08a
+        : flat
+          ? practice || energy || autopark || ehs
+            ? 0x8d877c
+            : 0x68655e
+          : mainCampus || levels >= 3
+            ? 0x994d38
+            : 0x574944;
     const top = new Vector2((lowX + highX) / 2, (lowZ + highZ) / 2);
-    const wallTop = (px: number, pz: number) => (shed ? eave + shedTowardTower(ring, px, pz, rise) : eave);
-    // Fiske's 65-foot projection dome sits on a board-formed drum.
-    // The radius and center follow the arc in the mapped northeast wall.
-    if (fiske) {
-      const drumTop = grade + 8.35;
-      for (let i = 0; i < 28; i++) {
-        const a0 = (i * Math.PI * 2) / 28,
-          a1 = ((i + 1) * Math.PI * 2) / 28;
-        face(
-          0x9a958c,
-          [633.67 + 13.72 * Math.cos(a0), grade - 0.15, 564.83 + 13.72 * Math.sin(a0)],
-          [633.67 + 13.72 * Math.cos(a1), grade - 0.15, 564.83 + 13.72 * Math.sin(a1)],
-          [633.67 + 13.72 * Math.cos(a1), drumTop, 564.83 + 13.72 * Math.sin(a1)],
-          [633.67 + 13.72 * Math.cos(a0), drumTop, 564.83 + 13.72 * Math.sin(a0)],
-        );
-      }
-      const crown = (i: number, j: number): Point => {
-        const a = ((i + (j % 2) * 0.5) * Math.PI) / 12,
-          b = (j * Math.PI) / 14;
-        return [
-          633.67 + 11.35 * Math.cos(a) * Math.cos(b),
-          drumTop - 0.15 + 10.7 * Math.sin(b),
-          564.83 + 11.35 * Math.sin(a) * Math.cos(b),
-        ];
-      };
-      for (let j = 0; j < 7; j++)
-        for (let i = 0; i < 24; i++) {
-          const a = crown(i, j),
-            b = crown(i + 1, j),
-            c = crown(i + 1, j + 1),
-            d = crown(i, j + 1);
-          face(0xd5d8dc, a, b, d);
-          if (j < 6) face(0xc5c9ce, b, c, d);
-        }
-    }
     entranceFront(id, ground, face);
     const polygon = ring.map(([x, z]) => new Vector2(x, z));
     const separateRoof = Boolean(campusPitch?.separate);
     const inset = (i: number): Point => {
       if (campusPitch && !separateRoof) {
-        const [x, z] = campusPitch.cap[i] ?? campusPitch.cap[i % campusPitch.cap.length];
+        const [x, z] = campusPitch.cap[i];
         return [x, eave + rise, z];
       }
-      const v = polygon[i].clone().lerp(top, tower || flat || separateRoof ? 0 : 0.34);
+      const v = polygon[i].clone().lerp(top, flat || separateRoof ? 0 : 0.34);
       return [v.x, eave + rise, v.y];
     };
     if (chap) {
@@ -806,9 +633,6 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
         for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, []))
           face(0xd8c39a, [polygon[a].x, y, polygon[a].y], [polygon[b].x, y, polygon[b].y], [polygon[c].x, y, polygon[c].y]);
       }
-    } else if (shed) {
-      const peak = (i: number): Point => [polygon[i].x, wallTop(polygon[i].x, polygon[i].y) + 0.12, polygon[i].y];
-      for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, [])) face(cap, peak(a), peak(b), peak(c));
     } else for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, [])) face(cap, inset(a), inset(b), inset(c));
     if (separateRoof && campusPitch) {
       const roof = campusPitch.ring.map(([x, z]) => new Vector2(x, z));
@@ -820,11 +644,6 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
           [xx, zz] = campusPitch.ring[j];
         face(cap, [x, eave, z], [xx, eave, zz], peak(j), peak(i));
       }
-    }
-    if (suspended) {
-      const under = (i: number): Point => [polygon[i].x, bottom, polygon[i].y];
-      for (const [a, b, c] of ShapeUtils.triangulateShape(polygon, []))
-        face(0x928377, under(a), under(b), under(c));
     }
     // Shorter, paired lights on the blocks directly across Euclid
     // and Broadway. The distant commercial blocks use single panes.
@@ -839,14 +658,12 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
         dz = zz - z;
       const length = Math.hypot(dx, dz);
       if (length < 0.01) continue;
-      const topA = wallTop(x, z),
-        topB = wallTop(xx, zz);
-      if (!chap && (muchow || practice || energy) && !suspended) {
-        const baseTop = Math.min(eave - 0.35, grade + (practice ? 2.4 : energy ? 3.4 : 3.15));
+      if (!chap && (practice || energy)) {
+        const baseTop = Math.min(eave - 0.35, grade + (practice ? 2.4 : 3.4));
         face(0xbf9374, [x, bottom, z], [xx, bottom, zz], [xx, baseTop, zz], [x, baseTop, z]);
-        face(stone, [x, baseTop, z], [xx, baseTop, zz], [xx, topB, zz], [x, topA, z]);
-      } else if (!chap) face(stone, [x, bottom, z], [xx, bottom, zz], [xx, topB, zz], [x, topA, z]);
-      if (rise && !separateRoof && !shed) face(cap, [x, eave, z], [xx, eave, zz], inset(j), inset(i));
+        face(stone, [x, baseTop, z], [xx, baseTop, zz], [xx, eave, zz], [x, eave, z]);
+      } else if (!chap) face(stone, [x, bottom, z], [xx, bottom, zz], [xx, eave, zz], [x, eave, z]);
+      if (rise && !separateRoof) face(cap, [x, eave, z], [xx, eave, zz], inset(j), inset(i));
       // Nearby academic elevations have individual bays. Residential
       // context uses continuous recessed bands to limit geometry.
       const point = (u: number, y: number): Point => [
@@ -862,78 +679,35 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
         }
         continue;
       }
-      if (suspended) {
-        const panes = Math.max(1, Math.ceil(length / 2));
-        for (let k = 0; k < panes; k++) {
-          const a = (k + 0.04) / panes,
-            b = (k + 0.96) / panes;
-          face(
-            0x465962,
-            point(a, bottom + 0.57),
-            point(b, bottom + 0.57),
-            point(b, eave - 0.4),
-            point(a, eave - 0.4),
-          );
-        }
-        continue;
-      }
       if (stage) continue;
       if (length > 2)
         face(
-          muchow ? 0x8d877c : kittredgeWest || wolf ? 0xe4d8c4 : 0xd7c5b3,
-          point(0, (shed ? Math.min(topA, topB) : eave) - 0.36),
-          point(1, (shed ? Math.min(topA, topB) : eave) - 0.36),
-          point(1, shed ? topB : eave),
-          point(0, shed ? topA : eave),
+          0xd7c5b3,
+          point(0, eave - 0.36),
+          point(1, eave - 0.36),
+          point(1, eave),
+          point(0, eave),
         );
       if (length < 2.3) continue;
-      const mx = (x + xx) / 2,
-        mz = (z + zz) / 2;
-      if (kittredgeWest && inWestLink(mx, mz) && length > 3.4) {
-        const glassLow = grade + 3.28,
-          glassHigh = eave - 0.18;
-        face(0x3d515c, point(0.04, glassLow), point(0.96, glassLow), point(0.96, glassHigh), point(0.04, glassHigh));
-        const mullions = Math.max(2, Math.round(length / 1.35));
-        for (let m = 0; m <= mullions; m++) {
-          const u = m / mullions;
-          face(0x1c1f22, point(u - 0.012, glassLow), point(u + 0.012, glassLow), point(u + 0.012, glassHigh), point(u - 0.012, glassHigh));
-        }
-        face(0xd8cbb4, point(0, glassLow - 0.22), point(1, glassLow - 0.22), point(1, glassLow), point(0, glassLow));
-        continue;
-      }
-      const spacing = wolf
-        ? 2.25
-        : laterEng
-          ? 3.15
-          : muchow
-            ? 2.7
-            : kittredgeCentral
-              ? 2.85
-              : kittredge
+      const spacing = housingCourt
+        ? 2.85
+        : practice
+          ? 8.4
+          : autopark
+            ? 5.2
+            : education
+              ? 2.55
+              : slhs
                 ? 3.15
-                : housingCourt
-                  ? 2.85
-                  : practice
-                    ? 8.4
-                    : arena
-                      ? 6.4
-                      : autopark
-                        ? 5.2
-                        : education
-                          ? 2.55
-                          : slhs
-                            ? 3.15
-                            : energy || ehs
-                              ? 4.6
-                              : police
-                                ? 3.2
-                                : lab
-                                  ? 3
-                                  : dorm
-                                    ? 3.3
-                                    : engineering
-                                      ? 4.65
-                                      : 4.1;
+                : energy || ehs
+                  ? 4.6
+                  : police
+                    ? 3.2
+                    : lab
+                      ? 3
+                      : dorm
+                        ? 3.3
+                        : 4.1;
       const bays = Math.max(1, Math.floor(length / spacing));
       const doors = entrances
         .map(({ x: ex, z: ez }) => ({
@@ -959,7 +733,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
             p[2] -= (depth * dx * winding) / length;
             return p;
           };
-          const depth = arena || lab ? 2.4 : 1.15;
+          const depth = lab ? 2.4 : 1.15;
           face(0xac9e8d, awning(-1, 3, 0), awning(1, 3, 0), awning(1, 3, depth), awning(-1, 3, depth));
           face(
             0xd9c9ad,
@@ -991,13 +765,6 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
             const y = grade + 1 + l * story;
             face(0x47575b, point(0.16, y), point(0.84, y), point(0.84, y + 1.43), point(0.16, y + 1.43));
           }
-        continue;
-      }
-      if (fiske) {
-        if (length > 6) {
-          const y = grade + 1.35;
-          face(0x2a3a42, point(0.28, y), point(0.72, y), point(0.72, y + 1.55), point(0.28, y + 1.55));
-        }
         continue;
       }
       if (observatory) {
@@ -1048,11 +815,11 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
         }
         continue;
       }
-      for (let level = tower || arena ? Math.max(0, floors - 1) : 0; level < (seec ? 2 : floors); level++) {
-        const y = grade + (lab ? 0.48 : muchow ? 1.35 : 1.1) + level * story;
-        if (lab || highRise || chap || arena) {
+      for (let level = 0; level < (seec ? 2 : floors); level++) {
+        const y = grade + (lab ? 0.48 : 1.1) + level * story;
+        if (lab || highRise) {
           face(
-            chap ? 0xccccbd : arena ? 0x65483a : 0xe0c9ad,
+            0xe0c9ad,
             point(0, y - 0.46),
             point(1, y - 0.46),
             point(1, y - 0.2),
@@ -1060,19 +827,19 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
           );
         }
         for (let k = 0; k < bays; k++) {
-          const gap = wolf ? 0.34 : muchow ? 0.28 : education ? 0.18 : id === -12098405 ? 0.265 : lab || chap ? 0.045 : highRise ? 0.15 : 0.21;
+          const gap = education ? 0.18 : lab ? 0.045 : highRise ? 0.15 : 0.21;
           const u = (k + gap) / bays,
             v = (k + 1 - gap) / bays;
           if (!level && doors.some((d) => d.u > u - 1.5 / length && d.u < v + 1.5 / length)) continue;
-          if (lab || highRise || chap) {
-            const h = chap ? 3 : lab ? 3.23 : 1.7;
+          if (lab || highRise) {
+            const h = lab ? 3.23 : 1.7;
             const mid = (u + v) / 2;
             for (const [a, b] of [
               [u, mid - 0.05 / length],
               [mid + 0.05 / length, v],
             ]) {
               face(
-                chap ? 0x413835 : (k + level) % 4 ? 0x375363 : 0x637983,
+                (k + level) % 4 ? 0x375363 : 0x637983,
                 point(a, y),
                 point(b, y),
                 point(b, y + h),
@@ -1106,35 +873,25 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
             }
             continue;
           }
-          if (district && !arena)
+          if (district)
             face(
-              wolf || kittredge || education || slhs || police ? 0xd8cbb4 : 0xd4c6b1,
+              education || slhs || police ? 0xd8cbb4 : 0xd4c6b1,
               point(u - 0.04 / bays, y - 0.2),
               point(v + 0.04 / bays, y - 0.2),
               point(v + 0.04 / bays, y),
               point(u - 0.04 / bays, y),
             );
-          const paneH = wolf
+          const paneH = education
             ? level === 0
-              ? 2.85
-              : 2.55
-            : muchow
-              ? 1.52
-              : laterEng
-                ? 2.15
-                : education
-                  ? level === 0
-                    ? 2.45
-                    : 2.15
-                  : slhs
-                    ? 1.72
-                    : energy || ehs
-                      ? 1.45
-                      : kittredgeCentral
-                        ? 1.94
-                        : 1.89;
+              ? 2.45
+              : 2.15
+            : slhs
+              ? 1.72
+              : energy || ehs
+                ? 1.45
+                : 1.89;
           face(
-            muchow ? ((k + level) % 3 ? 0x2a3338 : 0x375363) : (k + level) % 3 ? 0x394852 : 0x53616a,
+            (k + level) % 3 ? 0x394852 : 0x53616a,
             point(u, y),
             point(v, y),
             point(v, y + paneH),
@@ -1150,20 +907,6 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
       face(color, [x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1]);
       face(color, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
     };
-    if (wolf) {
-      for (const [cx, cz, h] of [
-        [712.4, 838.6, 14.8],
-        [724.6, 838.8, 14.6],
-        [709.8, 852.4, 15.4],
-        [748.2, 818.5, 16.8],
-        [688.4, 822.6, 15.2],
-        [756.4, 868.2, 16.4],
-      ] as const) {
-        const y0 = ground(cx, cz);
-        prism(0xc4a07a, cx - 0.78, cz - 0.78, cx + 0.78, cz + 0.78, y0 + h - 3.4, y0 + h);
-        prism(0xd8cbb4, cx - 0.9, cz - 0.9, cx + 0.9, cz + 0.9, y0 + h, y0 + h + 0.22);
-      }
-    }
     if (observatory) {
       const cx = 670.2,
         cz = 556.0;
@@ -1233,47 +976,6 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
           if (!roofPointIn(x, z, ring) || x < lowX + 3 || x > highX - 3 || z < lowZ + 3 || z > highZ - 3) continue;
           prism(0xc4a06a, x - 0.28, z - 0.28, x + 0.28, z + 0.28, grade, eave);
         }
-    }
-    if (kittredgeCentral) {
-      const bridgeY = grade + 7.55;
-      prism(0xd8cbb4, 647.7, 669.9, 667.3, 674.3, bridgeY - 1.45, bridgeY - 1.15);
-      prism(0x3d515c, 648.1, 670.15, 666.9, 674.05, bridgeY - 1.15, bridgeY + 1.35);
-      prism(0xd8cbb4, 647.9, 670.05, 667.1, 674.15, bridgeY + 1.35, bridgeY + 1.72);
-      prism(0x994d38, 647.5, 669.7, 667.5, 674.5, bridgeY + 1.72, bridgeY + 2.28);
-      const towerTop = ground(684.4, 621.8) + 19.4;
-      prism(0xb9866b, 680.6, 617.7, 688.2, 625.9, grade - 0.4, towerTop);
-      face(0x994d38, [680.2, towerTop, 617.3], [688.6, towerTop, 617.3], [684.4, towerTop + 2.05, 621.8], [680.2, towerTop, 617.3]);
-      face(0x994d38, [688.6, towerTop, 617.3], [688.6, towerTop, 626.3], [684.4, towerTop + 2.05, 621.8], [688.6, towerTop, 617.3]);
-      face(0x994d38, [688.6, towerTop, 626.3], [680.2, towerTop, 626.3], [684.4, towerTop + 2.05, 621.8], [688.6, towerTop, 626.3]);
-      face(0x994d38, [680.2, towerTop, 626.3], [680.2, towerTop, 617.3], [684.4, towerTop + 2.05, 621.8], [680.2, towerTop, 626.3]);
-    }
-    if (id === -9826677) {
-      const dlcEave = eave;
-      for (let i = 0; i < 16; i++) {
-        const a0 = (i * Math.PI * 2) / 16,
-          a1 = ((i + 1) * Math.PI * 2) / 16;
-        face(
-          0xd8cbb4,
-          [786.2 + 2.2 * Math.cos(a0), dlcEave, 124.8 + 2.2 * Math.sin(a0)],
-          [786.2 + 2.2 * Math.cos(a1), dlcEave, 124.8 + 2.2 * Math.sin(a1)],
-          [786.2 + 2.2 * Math.cos(a1), dlcEave + 1.3, 124.8 + 2.2 * Math.sin(a1)],
-          [786.2 + 2.2 * Math.cos(a0), dlcEave + 1.3, 124.8 + 2.2 * Math.sin(a0)],
-        );
-      }
-      for (let j = 0; j < 5; j++)
-        for (let i = 0; i < 14; i++) {
-          const dome = (ii: number, jj: number): Point => {
-            const a = (ii * Math.PI * 2) / 14,
-              b = (jj * Math.PI) / 10;
-            return [786.2 + 2.25 * Math.cos(a) * Math.cos(b), dlcEave + 1.3 + 2.15 * Math.sin(b), 124.8 + 2.25 * Math.sin(a) * Math.cos(b)];
-          };
-          face(0xe8e4dc, dome(i, j), dome(i + 1, j), dome(i, j + 1));
-          if (j < 4) face(0xd5d0c6, dome(i + 1, j), dome(i + 1, j + 1), dome(i, j + 1));
-        }
-    }
-    if (tower) {
-      face(0x2c2e30, [lowX + 1.2, eave - 1.35, lowZ - 0.08], [highX - 1.2, eave - 1.35, lowZ - 0.08], [highX - 1.2, eave - 0.25, lowZ - 0.08], [lowX + 1.2, eave - 0.25, lowZ - 0.08]);
-      face(0x2c2e30, [lowX + 1.2, eave - 1.35, highZ + 0.08], [highX - 1.2, eave - 1.35, highZ + 0.08], [highX - 1.2, eave - 0.25, highZ + 0.08], [lowX + 1.2, eave - 0.25, highZ + 0.08]);
     }
     ends.push(indices.length);
   }

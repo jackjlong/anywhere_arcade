@@ -32,7 +32,6 @@ export function startupScreen(canvas: HTMLCanvasElement) {
   const hud = document.getElementById("hud")!;
   const panel = document.querySelector<HTMLDialogElement>("#panel")!;
   screen.dataset.started = "true";
-  retry.onclick ??= () => location.reload();
 
   function fail(reason: keyof typeof failures) {
     // LoadingManager still reports completion after an asset error. Only a

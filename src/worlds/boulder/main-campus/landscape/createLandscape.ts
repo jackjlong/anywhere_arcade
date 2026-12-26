@@ -2,23 +2,19 @@ import {
   BufferGeometry,
   MeshLambertMaterial,
   DoubleSide,
-  Float32BufferAttribute,
   Group,
   InstancedMesh,
   InstancedBufferAttribute,
   Matrix4,
-  Mesh,
   MeshDepthMaterial,
   MeshStandardMaterial,
   Quaternion,
   RGBADepthPacking,
-  ShapeUtils,
-  Vector2,
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three"
 import { breezeTime, breezeVertex } from "../../../../breeze.ts"
-import type { GreenCollection, TreeInstance } from "./types.ts"
+import type { TreeInstance } from "./types.ts"
 import { treeGeometry } from "./treeGeometry.ts"
 import { barkTexture, foliageTexture } from "./treeTextures.ts"
 
@@ -66,9 +62,6 @@ const quadTrees = { west: -205, east: -35, halfWidth: 33 }
 const QUAD = ["#6d8a44", "#5e7f42", "#587b45", "#718c42", "#628042", "#527540"]
 const NEEDLE = ["#3f644a", "#4a6d53", "#657562", "#456142"]
 
-/** World rectangle the lawn texture covers. UVs and the bake use the same frame. */
-export const LAWN_FRAME = { minX: -510, maxX: 600, minZ: -220, maxZ: 490 }
-
 export interface CanopyTier {
   mesh: InstancedMesh
   accepts: (tree: TreeInstance) => boolean
@@ -77,11 +70,7 @@ export interface CanopyTier {
 }
 
 export interface LandscapeBuildOptions {
-  greens: GreenCollection
   trees: TreeInstance[]
-  includeLawn?: boolean
-  /** Ground height in meters. Lawn and trunks sit 3cm above this. */
-  elevationAt?: (x: number, z: number) => number
 }
 
 function mix(n: number): number {
@@ -94,94 +83,6 @@ function pick(palette: string[], x: number, z: number, salt: number): string {
   const n = Math.imul(Math.round(x * 2) | 0, 0x9e3779b1) ^ Math.imul(Math.round(z * 2) | 0, 0x85ebca6b) ^ salt
   const h = mix(n)
   return palette[Math.floor(h * palette.length)]
-}
-
-function openRing(ring: number[][]): number[][] {
-  if (ring.length > 1) {
-    const a = ring[0]
-    const b = ring[ring.length - 1]
-    if (a[0] === b[0] && a[1] === b[1]) return ring.slice(0, -1)
-  }
-  return ring
-}
-
-function dist(ax: number, az: number, bx: number, bz: number): number {
-  return Math.hypot(ax - bx, az - bz)
-}
-
-/** Split long edges so a lawn can take a slope and so the color patches stay small. */
-function subdivide(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, depth: number, out: number[]): void {
-  const ab = dist(ax, az, bx, bz)
-  const bc = dist(bx, bz, cx, cz)
-  const ca = dist(cx, cz, ax, az)
-  const longest = Math.max(ab, bc, ca)
-  if (longest <= 14 || depth > 10) {
-    out.push(ax, az, bx, bz, cx, cz)
-    return
-  }
-  if (ab >= bc && ab >= ca) {
-    const mx = (ax + bx) / 2
-    const mz = (az + bz) / 2
-    subdivide(ax, az, mx, mz, cx, cz, depth + 1, out)
-    subdivide(mx, mz, bx, bz, cx, cz, depth + 1, out)
-  } else if (bc >= ca) {
-    const mx = (bx + cx) / 2
-    const mz = (bz + cz) / 2
-    subdivide(ax, az, bx, bz, mx, mz, depth + 1, out)
-    subdivide(ax, az, mx, mz, cx, cz, depth + 1, out)
-  } else {
-    const mx = (cx + ax) / 2
-    const mz = (cz + az) / 2
-    subdivide(ax, az, bx, bz, mx, mz, depth + 1, out)
-    subdivide(mx, mz, bx, bz, cx, cz, depth + 1, out)
-  }
-}
-
-function lawnTriangles(greens: GreenCollection): number[] {
-  const flat: number[] = []
-  for (const feature of greens.features) {
-    const polygons =
-      feature.geometry.type === "Polygon" ? [feature.geometry.coordinates] : feature.geometry.coordinates
-    for (const rings of polygons) {
-      if (!rings[0] || rings[0].length < 4) continue
-      const contour = openRing(rings[0]).map(([x, z]) => new Vector2(x, z))
-      const holes = rings.slice(1).map((ring) => openRing(ring).map(([x, z]) => new Vector2(x, z)))
-      const faces = ShapeUtils.triangulateShape(contour, holes)
-      const verts = contour.concat(holes.flat())
-      for (const face of faces) {
-        const [ia, ib, ic] = face
-        subdivide(verts[ia].x, verts[ia].y, verts[ib].x, verts[ib].y, verts[ic].x, verts[ic].y, 0, flat)
-      }
-    }
-  }
-  return flat
-}
-
-function lawnGeometry(tris: number[], elevationAt?: (x: number, z: number) => number): BufferGeometry {
-  const positions: number[] = []
-  const uvs: number[] = []
-  const spanX = LAWN_FRAME.maxX - LAWN_FRAME.minX
-  const spanZ = LAWN_FRAME.maxZ - LAWN_FRAME.minZ
-  const yAt = (x: number, z: number) => (elevationAt ? elevationAt(x, z) : 0) + 0.03
-  for (let i = 0; i < tris.length; i += 6) {
-    const pts: Array<[number, number]> = [
-      [tris[i], tris[i + 1]],
-      [tris[i + 2], tris[i + 3]],
-      [tris[i + 4], tris[i + 5]],
-    ]
-    // Earcut emits counter-clockwise in the x/z plane, which points the
-    // normal down. Walk the triangle backwards so the lawn faces up.
-    for (const [x, z] of [pts[0], pts[2], pts[1]]) {
-      positions.push(x, yAt(x, z), z)
-      uvs.push((x - LAWN_FRAME.minX) / spanX, (z - LAWN_FRAME.minZ) / spanZ)
-    }
-  }
-  const geom = new BufferGeometry()
-  geom.setAttribute("position", new Float32BufferAttribute(positions, 3))
-  geom.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
-  geom.computeVertexNormals()
-  geom.computeBoundingSphere()
-  return geom
 }
 
 function sway(x: number, z: number, salt: number): number {
@@ -223,30 +124,13 @@ function bendFoliage(shader: WebGLProgramParametersWithUniforms) {
 }
 
 /**
- * Lawn plus instanced trunks and branching crowns.
+ * Instanced trunks and branching crowns.
  * Batches are allocated for every tree and left empty. src/campus.ts compacts
  * them to the trees within about 190 m of the walker.
  */
 export function createMainCampusLandscape(options: LandscapeBuildOptions): Group {
   const group = new Group()
   group.name = "main-campus-landscape"
-
-  if (options.includeLawn !== false) {
-    const lawnMat = new MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.94,
-      metalness: 0,
-      side: DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-    })
-    const lawn = new Mesh(lawnGeometry(lawnTriangles(options.greens), options.elevationAt), lawnMat)
-    lawn.name = "main-campus-lawns"
-    lawn.receiveShadow = true
-    group.add(lawn)
-  }
-
   const pos = new Vector3()
   const quat = new Quaternion()
   const scale = new Vector3()
@@ -332,13 +216,6 @@ export function createMainCampusLandscape(options: LandscapeBuildOptions): Group
     }
   }
 
-  group.userData = {
-    area: "main-campus-landscape",
-    treeCount: options.trees.length,
-    mappedTrees: options.trees.filter((tree) => tree.mapped).length,
-    trees: options.trees,
-    elevationAt: options.elevationAt,
-    tiers,
-  }
+  group.userData = { tiers }
   return group
 }

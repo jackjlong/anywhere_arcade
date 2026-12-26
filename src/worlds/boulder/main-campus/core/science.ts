@@ -124,7 +124,6 @@ function secondary(f: Facade, top: number, skip: (x: number, z: number) => boole
       f.building.entrances,
       f.recesses,
       f.glass,
-      1,
       f.datum + 0.8,
       f.frames,
       "standard",

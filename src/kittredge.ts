@@ -37,12 +37,6 @@ export const ids = new Set([
 
 const halls = sites.filter((site) => ids.has(site.id));
 
-function ringOf(ring: Ring) {
-  return ring.map(([x, z]) => ({ x, z }));
-}
-
-export const rings = halls.map((site) => ringOf(site.ring));
-
 type Look = "dorm" | "stack" | "west" | "glass" | "plain";
 /** A clerestory gable standing on the lower roof. */
 type Nave = { half: number; ends: [number, number]; eave: number; off?: number; strip?: boolean };
@@ -476,7 +470,7 @@ export function createKittredge(ground: Elevation, buildings: Group) {
             if (length < 2) continue;
             curtain(wall, a0 + 0.05, a1 - 0.05, level + link.sill, eave - 0.45);
             wall(limestone, a0, a1, level + link.soffit - 0.05, level + link.sill, 0, 0.14);
-            for (const y of [link.soffit + 0.45]) wall(metal, a0, a1, level + y, level + y + 0.02, 0.13, 0.145);
+            wall(metal, a0, a1, level + (link.soffit + 0.45), level + (link.soffit + 0.45) + 0.02, 0.13, 0.145);
             continue;
           }
           if (length < 2.6 || mass.look === "plain") continue;
@@ -729,12 +723,11 @@ export function createKittredge(ground: Elevation, buildings: Group) {
     north(metal, 631.3, 632.5, y, y + 5.4, 0, 0.05);
   }
 
-  const doorMesh = new InstancedMesh(new BoxGeometry(1.35, 2.55, 0.12), doorMat, Math.max(doors.length, 1));
+  const doorMesh = new InstancedMesh(new BoxGeometry(1.35, 2.55, 0.12), doorMat, doors.length);
   doorMesh.name = "kittredge-doors";
   doors.forEach((door, i) => {
     doorMesh.setMatrixAt(i, new Matrix4().makeRotationY(door.yaw).setPosition(door.x, door.y + 1.28, door.z));
   });
-  doorMesh.count = doors.length;
   group.add(doorMesh);
   flush();
   return group;
