@@ -68,7 +68,7 @@ Check the doorway both from the path and while jumping away from the wall. The c
 
 Run from the repository root with the locked dependencies installed.
 
-1. `npm run check` type-checks the app, runs the district, motion, visibility, daylight and wayfinding tests, then validates core buildings, landscape, grounds and the UMC area. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
+1. `npm run check` runs `scripts/check.mjs`, which type-checks the app, runs every `*.test.ts` file under `src` and validates core buildings, landscape, grounds and the UMC area, all at once. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
 2. `npm run offline` builds the static site and the portable file. It checks relative bundle paths, image bytes and embedded credits. CI runs both steps with Node 22. The single JavaScript chunk exceeds Vite's default warning threshold.
 3. For interactive changes use the existing separate Playwright WebKit installation. If needed, point `NODE_PATH` at its node_modules directory. No browser dependency is bundled with the app.
 
