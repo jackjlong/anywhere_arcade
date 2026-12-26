@@ -259,13 +259,13 @@ export function settle(ctx: CanvasRenderingContext2D, hex: number, contrast: num
   const { width, height } = ctx.canvas;
   const image = ctx.getImageData(0, 0, width, height);
   const { data } = image;
-  const mean = [0, 0, 0];
-  for (let i = 0; i < data.length; i++) if (i % 4 < 3) mean[i % 4] += data[i];
-  for (let c = 0; c < 3; c++) mean[c] /= data.length / 4;
-  const target = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
-  for (let i = 0; i < data.length; i++) {
-    const c = i % 4;
-    if (c < 3) data[i] = target[c] + (data[i] - mean[c]) * contrast;
+  // One channel at a time. Alpha is left alone.
+  for (let c = 0; c < 3; c++) {
+    let mean = 0;
+    for (let i = c; i < data.length; i += 4) mean += data[i];
+    mean /= data.length / 4;
+    const target = (hex >> (16 - 8 * c)) & 255;
+    for (let i = c; i < data.length; i += 4) data[i] = target + (data[i] - mean) * contrast;
   }
   ctx.putImageData(image, 0, 0);
 }
@@ -337,15 +337,21 @@ export function harmonize(color: Color) {
 function harmonizeAttribute(attribute: BufferAttribute) {
   const color = new Color();
   const seen = new Map<number, [number, number, number]>();
+  const last = new Color();
+  let next: [number, number, number] | undefined;
   for (let i = 0; i < attribute.count; i++) {
     color.fromBufferAttribute(attribute, i);
-    const key = color.getHex();
-    let next = seen.get(key);
-    if (!next) {
-      harmonize(color);
-      seen.set(key, (next = [color.r, color.g, color.b]));
+    // Corners of a face share one color, and getHex is slow.
+    if (!next || !color.equals(last)) {
+      last.copy(color);
+      const key = color.getHex();
+      next = seen.get(key);
+      if (!next) {
+        harmonize(color);
+        seen.set(key, (next = [color.r, color.g, color.b]));
+      }
     }
-    attribute.setXYZ(i, ...next);
+    attribute.setXYZ(i, next[0], next[1], next[2]);
   }
   attribute.needsUpdate = true;
 }

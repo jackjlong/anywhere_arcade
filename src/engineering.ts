@@ -177,8 +177,7 @@ const outlineOf = (ring: Ring) => {
 function mass(ring: Ring, y0: number, y1: number) {
   const geometry = new ExtrudeGeometry(outlineOf(ring), { bevelEnabled: false, depth: y1 - y0 })
     .rotateX(-Math.PI / 2)
-    .translate(0, y0, 0)
-    .toNonIndexed();
+    .translate(0, y0, 0);
   return projectConcrete(geometry);
 }
 

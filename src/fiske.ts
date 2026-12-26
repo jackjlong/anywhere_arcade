@@ -96,7 +96,7 @@ export function projectConcrete(geometry: BufferGeometry) {
 
 /** Dome cap of triangular pyramids, cut off below `floor`. */
 function geodesic(radius: number, peak: number, centre: number, floor: number) {
-  const source = new IcosahedronGeometry(radius, 3).toNonIndexed().getAttribute("position");
+  const source = new IcosahedronGeometry(radius, 3).getAttribute("position");
   const kept: number[] = [];
   for (let i = 0; i < source.count; i += 3) {
     const corners = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(source, i + k));

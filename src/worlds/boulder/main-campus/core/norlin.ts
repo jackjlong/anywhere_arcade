@@ -161,7 +161,8 @@ function ledgestone(ctx: CanvasRenderingContext2D, size: number, random: () => n
 }
 
 function finishMap(finish: Finish) {
-  const random = randomSequence();
+  let state = 1927;
+  const random = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
   const size = 1024;
   const ctx = raster(size, size);
   const tile = finish === "tile";
@@ -227,10 +228,17 @@ function finishMap(finish: Finish) {
   // the machine-straight edges of the irregular sandstone courses.
   const clouds = mineralField(size, size, random);
   const original = data.data.slice();
+  // The next numbers of random(), written out because a call per draw is slow here.
+  let s = state;
   for (let i = 0; i < data.data.length; i += 4) {
     const mineral = clouds[i] - 128;
-    const grain = (random() - 0.5) * (panels ? 19 : 26) + mineral * (panels ? 0.15 : 0.22);
-    const displacement = tile || panels ? 0 : Math.round(mineral * 0.03 + (random() - 0.5) * 0.6);
+    s = (Math.imul(1664525, s) + 1013904223) | 0;
+    const grain = ((s >>> 0) / 4294967296 - 0.5) * (panels ? 19 : 26) + mineral * (panels ? 0.15 : 0.22);
+    let displacement = 0;
+    if (!tile && !panels) {
+      s = (Math.imul(1664525, s) + 1013904223) | 0;
+      displacement = Math.round(mineral * 0.03 + ((s >>> 0) / 4294967296 - 0.5) * 0.6);
+    }
     const j = (i + displacement * size * 4 + original.length) % original.length;
     for (let c = 0; c < 3; c++) data.data[i + c] = original[j + c] + grain;
   }

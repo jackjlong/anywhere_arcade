@@ -1,4 +1,5 @@
 import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
+import { nearSet, ringSet } from "./rings.ts";
 import { campusDaylight } from "./daylight.ts";
 import { applyLook, installLook, massingReach } from "./look.ts";
 import { farCanopy } from "./worlds/boulder/main-campus/landscape/farCanopy.ts";
@@ -186,9 +187,12 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
   const bikes = createBicycles(elevationAt);
   scene.add(bikes.group);
   rings.push(...bikes.rings);
+  const built = ringSet(rings);
+  const onPitch = ringSet(pitches);
+  const inFringe = ringSet(fringeFootprints);
   const trees = placeCampusTrees(treeZones, mappedTrees)
-    .filter((tree) => !rings.some((ring) => inside(tree.x, tree.z, ring)))
-    .filter(({ x, z }) => !excludesTree(x, z) && !pitches.some((ring) => inside(x, z, ring)))
+    .filter((tree) => !built(tree.x, tree.z))
+    .filter(({ x, z }) => !excludesTree(x, z) && !onPitch(x, z))
     .filter((tree) => !blocksFacade(tree))
     .filter(
       (tree) =>
@@ -201,6 +205,7 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
     .map((tree) => ({ ...tree, crown: tree.crown * (tree.form === "broadleaf" ? 1.38 : 1.1) }));
   // Streets on the Hill and the north fringe lie beyond the tree survey.
   // Stagger the planting, preserving sidewalks and a buffer at walls.
+  const planted = nearSet(trees);
   let seed = 59177;
   const scatter = () => (seed = Math.imul(seed, 48271) >>> 0) / 4294967296;
   for (let i = 0; i < 1700; i++) {
@@ -209,21 +214,11 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
     const hill = z > 158 && x < Math.min(40, z * 0.95 - 412);
     const fringe = z < -216 || (z > 430 && x < 410) || (x > 535 && z > 45);
     if (!hill && !fringe) continue;
-    if (fringeFootprints.some((ring) => inside(x, z, ring))) continue;
+    if (inFringe(x, z)) continue;
     if (x < -366 && Math.abs(z + 140) < 7) continue;
     if (x > 520 && (Math.abs(z - 322) < 8 || (z > 51 && z < 69))) continue;
-    if (ground.onPaving(x, z) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 90)) continue;
-    if (
-      rings.some(
-        (r) =>
-          inside(x, z, r) ||
-          inside(x - 3, z, r) ||
-          inside(x + 3, z, r) ||
-          inside(x, z - 3, r) ||
-          inside(x, z + 3, r),
-      )
-    )
-      continue;
+    if (ground.onPaving(x, z) || planted.near(x, z, 90)) continue;
+    if (built(x, z, 3)) continue;
     const pine = scatter() < 0.22;
     const height = 9 + scatter() * 9;
     const tree: TreeInstance = {
@@ -235,7 +230,10 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
       mapped: false,
       form: pine ? "conifer" : "broadleaf",
     };
-    if (!blocksFacade(tree)) trees.push(tree);
+    if (!blocksFacade(tree)) {
+      trees.push(tree);
+      planted.add(tree);
+    }
   }
   // Street trees on the east verge of Franklin Field, clear of the turf.
   for (let i = 0; i < 14; i++) {
@@ -272,7 +270,7 @@ export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): 
   for (let i = 0; i < 64; i++) {
     const x = 49 + i * 7.4,
       z = -288 - scatter() * 33;
-    if (ground.onPaving(x, z) || fringeFootprints.some((r) => inside(x, z, r))) continue;
+    if (ground.onPaving(x, z) || inFringe(x, z)) continue;
     trees.push({
       x,
       z,
@@ -670,14 +668,4 @@ function buildElevation(): (x: number, z: number) => number {
   const height = new Map<string, number>();
   for (const [key, slot] of grid) height.set(key, slot.sum / slot.n);
   return continuousHeight(interpolateCells(height, cell), cell);
-}
-
-function inside(x: number, z: number, ring: { x: number; z: number }[]): boolean {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i];
-    const b = ring[j];
-    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) hit = !hit;
-  }
-  return hit;
 }

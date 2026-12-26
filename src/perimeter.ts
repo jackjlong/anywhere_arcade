@@ -1,3 +1,4 @@
+import { vertexNormals } from "./normals.ts";
 import { entranceFront } from "./districtFronts.ts";
 import { leedsIds } from "./koelbel.ts";
 import { engineeringIds } from "./engineering.ts";
@@ -435,9 +436,10 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
     // Local corners for a recessed frame and sky gradient on each pane.
     const window = tint.b > tint.r && tint.b > tint.g;
     if (window) pane.push(0, 0, 255, 0, 255, 255, 0, 255);
-    else pane.push(0, 0, 0, 0, 0, 0, ...(d ? [0, 0] : []));
+    else if (d) pane.push(0, 0, 0, 0, 0, 0, 0, 0);
+    else pane.push(0, 0, 0, 0, 0, 0);
     for (const p of d ? [a, b, c, d] : [a, b, c]) {
-      positions.push(...p);
+      positions.push(p[0], p[1], p[2]);
       colors.push(tint.r, tint.g, tint.b);
     }
   }
@@ -1039,7 +1041,7 @@ export function eastSkyline(ground: (x: number, z: number) => number) {
   geometry.setAttribute("pane", new Uint8BufferAttribute(pane, 2, true));
   geometry.setIndex(indices);
   geometry.userData.buildingEnds = ends;
-  geometry.computeVertexNormals();
+  vertexNormals(geometry);
   const mesh = new Mesh(geometry, new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }));
   districtStone(mesh.material);
   mesh.name = "Campus districts";

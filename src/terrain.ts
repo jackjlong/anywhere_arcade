@@ -4,7 +4,9 @@ import { eastSkyline, paintPerimeter, paintCrossing, perimeterRoads } from "./pe
 import { paintBridgeAprons } from "./varsitySite.ts";
 import { breezeTime, breezeVertex } from "./breeze.ts";
 import { glsl, palette } from "./look.ts";
+import { vertexNormals } from "./normals.ts";
 import {
+  BufferAttribute,
   BufferGeometry,
   DataTexture,
   DoubleSide,
@@ -563,17 +565,30 @@ function vertex(i: number, n: number, origin: number, start: number) {
 }
 
 export function campusSurface(elevationAt: Elevation, mask: Texture, loader: TextureLoader, outer: Texture) {
-  const grid = new PlaneGeometry(width, depth, cols, rows);
-  grid.rotateX(-Math.PI / 2);
-  const points = grid.getAttribute("position"),
-    uv = grid.getAttribute("uv");
-  for (let i = 0; i < points.count; i++) {
-    const x = vertex(i % (cols + 1), cols, extent.left, left),
-      z = vertex(Math.floor(i / (cols + 1)), rows, extent.top, top);
-    points.setXYZ(i, x, elevationAt(x, z), z);
-    uv.setXY(i, (x - left) / span, 1 - (z - top) / span);
+  // Fill the buffers of a plane this size directly. Its own values would all be replaced.
+  const grid = new PlaneGeometry(width, depth);
+  Object.assign(grid.parameters, { widthSegments: cols, heightSegments: rows });
+  const stride = cols + 1;
+  const points = new Float32Array(stride * (rows + 1) * 3),
+    uv = new Float32Array(stride * (rows + 1) * 2),
+    indices = new Uint32Array(cols * rows * 6);
+  for (let i = 0, k = 0; i < stride * (rows + 1); i++) {
+    const col = i % stride,
+      row = Math.floor(i / stride);
+    const x = vertex(col, cols, extent.left, left),
+      z = vertex(row, rows, extent.top, top);
+    points[3 * i] = x;
+    points[3 * i + 1] = elevationAt(x, z);
+    points[3 * i + 2] = z;
+    uv[2 * i] = (x - left) / span;
+    uv[2 * i + 1] = 1 - (z - top) / span;
+    if (col === cols || row === rows) continue;
+    for (const corner of [i, i + stride, i + 1, i + stride, i + stride + 1, i + 1]) indices[k++] = corner;
   }
-  grid.computeVertexNormals();
+  grid.setAttribute("position", new BufferAttribute(points, 3));
+  grid.setAttribute("uv", new BufferAttribute(uv, 2));
+  grid.setIndex(new BufferAttribute(indices, 1));
+  vertexNormals(grid);
   const tile = (id: string) => {
     const texture = loader.load("./textures/" + id + ".webp");
     texture.wrapS = texture.wrapT = RepeatWrapping;

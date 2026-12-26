@@ -85,7 +85,11 @@ export function gradeLeeds(base: Elevation): Elevation {
   return (x, z) => {
     let y = base(x, z);
     for (const pad of pads) {
-      const away = Math.hypot(Math.max(pad.x0 - x, 0, x - pad.x1), Math.max(pad.z0 - z, 0, z - pad.z1));
+      const dx = Math.max(pad.x0 - x, 0, x - pad.x1),
+        dz = Math.max(pad.z0 - z, 0, z - pad.z1);
+      // Nearly every query is far from the pads, and hypot is slow.
+      if (dx >= pad.ease || dz >= pad.ease) continue;
+      const away = Math.hypot(dx, dz);
       if (away >= pad.ease) continue;
       const t = 1 - away / pad.ease;
       y += (pad.y - y) * t * t * (3 - 2 * t);
