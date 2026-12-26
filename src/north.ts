@@ -7,7 +7,6 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -22,6 +21,7 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { tintedMesh, type Tinted } from "./landmarkMesh.ts";
 import { coreBuildings } from "./worlds/boulder/main-campus/core/footprints.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
@@ -206,20 +206,17 @@ export function createNorth(grade: Grade, buildings: Group) {
   const walls: BufferGeometry[] = [],
     roofs: BufferGeometry[] = [];
   const panes = glazing();
-  const matrices: Matrix4[] = [],
-    colors: Color[] = [];
+  const boxes: Tinted[] = [];
   const stone = 0xd4bda4,
     limestone = 0xe4d2bc,
     metal = 0x262628,
     bronze = 0x615246;
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, a = 0) {
-    matrices.push(
-      new Matrix4()
-        .makeRotationY(a)
-        .scale(new Vector3(w, h, d))
-        .setPosition(x, y, z),
-    );
-    colors.push(new Color(tint));
+    const transform = new Matrix4()
+      .makeRotationY(a)
+      .scale(new Vector3(w, h, d))
+      .setPosition(x, y, z);
+    boxes.push({ transform, color: tint });
   }
   function block(x: number, y: number, z: number, w: number, h: number, d: number) {
     walls.push(new BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed());
@@ -271,14 +268,12 @@ export function createNorth(grade: Grade, buildings: Group) {
       const a = (Math.PI * (j + 0.5)) / 21;
       const lx = r * Math.cos(a),
         ly = r * Math.sin(a);
-      matrices.push(
-        new Matrix4()
-          .makeRotationY(yaw)
-          .multiply(new Matrix4().makeRotationZ(a - Math.PI / 2))
-          .scale(new Vector3(0.4, r * 0.16, 0.26))
-          .setPosition(x + lx * Math.cos(yaw), spring + ly, z - lx * Math.sin(yaw)),
-      );
-      colors.push(new Color(j % 2 ? limestone : 0xd4c0a4));
+      const transform = new Matrix4()
+        .makeRotationY(yaw)
+        .multiply(new Matrix4().makeRotationZ(a - Math.PI / 2))
+        .scale(new Vector3(0.4, r * 0.16, 0.26))
+        .setPosition(x + lx * Math.cos(yaw), spring + ly, z - lx * Math.sin(yaw));
+      boxes.push({ transform, color: j % 2 ? limestone : 0xd4c0a4 });
     }
   }
 
@@ -597,13 +592,11 @@ export function createNorth(grade: Grade, buildings: Group) {
       box(corner, base + eave + 0.1, z, 1.48, 0.28, 0.62, limestone);
     }
     for (const z of [-38.64, -129.12]) {
-      matrices.push(
-        new Matrix4()
-          .makeRotationZ(-s * pitch)
-          .scale(new Vector3(21.4, 0.24, 0.34))
-          .setPosition(250.34 + s * 10.18, base + eave + rise * 0.5, z),
-      );
-      colors.push(new Color(limestone));
+      const transform = new Matrix4()
+        .makeRotationZ(-s * pitch)
+        .scale(new Vector3(21.4, 0.24, 0.34))
+        .setPosition(250.34 + s * 10.18, base + eave + rise * 0.5, z);
+      boxes.push({ transform, color: limestone });
     }
     darkDoors(x, grade(x, -38.71), -38.68, 1.94, 2, 2.62);
     box(x, base + 3.18, -38.58, 2.28, 0.42, 0.16, limestone);
@@ -686,16 +679,6 @@ export function createNorth(grade: Grade, buildings: Group) {
     mesh.receiveShadow = mesh.castShadow = true;
     group.add(mesh);
   }
-  const trim = new InstancedMesh(
-    new BoxGeometry(),
-    new MeshStandardMaterial({ roughness: 0.68 }),
-    matrices.length,
-  );
-  matrices.forEach((m, i) => {
-    trim.setMatrixAt(i, m);
-    trim.setColorAt(i, colors[i]);
-  });
-  trim.castShadow = trim.receiveShadow = true;
-  group.add(trim);
+  group.add(tintedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.68 }), boxes));
   return group;
 }

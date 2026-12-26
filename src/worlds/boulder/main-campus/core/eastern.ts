@@ -1,4 +1,5 @@
 import {
+  cornerBox,
   type Bucket,
   type Pt,
   type Bay,
@@ -88,13 +89,7 @@ function practiceHall(
   // Carry the fascia along the side walls only. A continuous cornice
   // across the gable would bisect the arched south window.
   for (const x of [476.89, 552.39]) {
-    addBox(
-      trim,
-      { x: x - 0.49, y: eave - 0.43, z: -204.6 },
-      { x: 0.98, y: 0, z: 0 },
-      { x: 0, y: 0.49, z: 0 },
-      { x: 0, y: 0, z: 120.4 },
-    );
+    cornerBox(trim, x - 0.49, eave - 0.43, -204.6, 0.98, 0.49, 120.4);
   }
   for (const z of [front, rear]) {
     const a = { x: cx - 37.8, y: eave, z },
@@ -177,13 +172,7 @@ function addGamow(walls: Bucket, trim: Bucket, tile: Bucket, glass: Bay[], base:
   addCornice(trim, tower, base + 36);
   const upper = square(center, 6.34);
   addWalls(trim, upper, base + 39.8, base + 41);
-  addBox(
-    trim,
-    { x: 254.5, y: base + 40.95, z: 61.65 },
-    { x: 6.5, y: 0, z: 0 },
-    { x: 0, y: 0.17, z: 0 },
-    { x: 0, y: 0, z: 6.5 },
-  );
+  cornerBox(trim, 254.5, base + 40.95, 61.65, 6.5, 0.17, 6.5);
   const eaves = square(center, 18.6);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;

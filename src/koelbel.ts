@@ -6,13 +6,14 @@ import {
   Group,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
   SphereGeometry,
   Color,
   Vector3,
 } from "three";
 import { glassMaterial, palette } from "./look.ts";
 import {
+  campusMaterial,
+  finish,
   blockOf,
   crossSection,
   extruded,
@@ -98,25 +99,18 @@ export function createKoelbel(elevationAt: Elevation, buildings: Group) {
   group.name = "leeds-koelbel";
   group.position.y = datum;
   const ground: Elevation = (x, z) => elevationAt(x, z) - datum;
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const stone = shared("sandstone-walls").clone();
+  const stone = campusMaterial(buildings, "sandstone-walls").clone();
   stone.side = DoubleSide;
   // Koelbel's 2007 stone is a cool mauve; the shared campus mix is browner.
   stone.color.setRGB(0.86, 0.83, 0.98);
   // The 1970 wing and Rustandy use a more golden mix than the 2007 front.
   const goldStone = stone.clone();
   goldStone.color.setRGB(0.97, 0.88, 0.82);
-  const tile = shared("terracotta-roofs").clone();
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.side = DoubleSide;
   tile.color.setRGB(0.82, 0.84, 0.96);
-  const limestone = shared("limestone-trim").clone();
+  const limestone = campusMaterial(buildings, "limestone-trim").clone();
   limestone.color.multiply(new Color().setRGB(0.88, 0.96, 1.16));
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
   const concrete = finish(0xbdb3a3, 0.9);
   const glass = glassMaterial();
   const metal = finish(palette.ink, 0.6);

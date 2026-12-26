@@ -139,6 +139,16 @@ function addBox(bucket: Bucket, origin: Vec, x: Vec, y: Vec, z: Vec) {
   bucket.face([v[1], v[2], v[6], v[5]], x);
 }
 
+/** A box square to the axes, from its low corner and size. */
+export function cornerBox(b: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
+  addBox(b, { x, y, z }, { x: w, y: 0, z: 0 }, { x: 0, y: h, z: 0 }, { x: 0, y: 0, z: d });
+}
+
+/** The same box from its centre. */
+export function centredBox(b: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
+  cornerBox(b, x - w / 2, y - h / 2, z - d / 2, w, h, d);
+}
+
 function scale(v: Vec, s: number): Vec {
   return { x: v.x * s, y: v.y * s, z: v.z * s };
 }

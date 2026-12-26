@@ -1,6 +1,8 @@
-import { BufferGeometry, Color, DoubleSide, Group, InstancedMesh, BoxGeometry, Matrix4, Mesh, MeshStandardMaterial } from "three";
+import { Color, DoubleSide, Group, InstancedMesh, BoxGeometry, Matrix4 } from "three";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
 import {
+  campusMaterial,
+  finish,
   blockOf,
   crossSection,
   lengthSection,
@@ -187,20 +189,13 @@ function signedArea(ring: Ring) {
 export function createKittredge(ground: Elevation, buildings: Group) {
   const group = new Group();
   group.name = "kittredge-complex";
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
-  const stone = shared("sandstone-walls");
-  const tile = shared("terracotta-roofs").clone();
+  const stone = campusMaterial(buildings, "sandstone-walls");
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.side = DoubleSide;
   tile.color.setHex(0xeaa492);
-  const limestone = shared("limestone-trim").clone();
+  const limestone = campusMaterial(buildings, "limestone-trim").clone();
   limestone.color.multiply(new Color(0.94, 0.95, 0.98));
-  const doorMat = shared("doors");
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
+  const doorMat = campusMaterial(buildings, "doors");
   const glass = finish(0x5b7484, 0.16, 0.3);
   const panel = finish(0x5d757c, 0.3, 0.2);
   const metal = finish(0x1b1d20, 0.55, 0.2);

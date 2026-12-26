@@ -1,4 +1,5 @@
 import {
+  cornerBox,
   addBox,
   addCornice,
   addDoors,
@@ -60,7 +61,7 @@ interface Front {
 // Information Science, University Club, Ramírez and the Admin Center is a guess
 // where a mapped walk ends. The other `door` rows are guesses at the middle of
 // the longest wall.
-export const fronts: Front[] = [
+const fronts: Front[] = [
   { hall: "Carlson Gymnasium", x: 178.08, z: -84.97, out: [-1, 0], width: 10.6, rise: 2.15, landing: 1.3, tread: 0.4, cheeks: false },
   { hall: "Department of Economics", x: -305.3, z: 107.8, out: [1, 0], width: 4.4, rise: 0.45, landing: 1.7, look: "portal" },
   { hall: "Department of Economics", x: -305.5, z: 80.7, out: [1, 0], width: 4.4, rise: 1.1, landing: 1.7, look: "portal" },
@@ -192,6 +193,12 @@ export function halls(facade: Facade): boolean {
     default:
       return false;
   }
+  finishDoors(f);
+  return true;
+}
+
+/** Front steps, then the doors standing at their own sills. */
+export function finishDoors(f: Facade) {
   for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
   addDoors(
     f.doors,
@@ -202,7 +209,6 @@ export function halls(facade: Facade): boolean {
     f.glass,
     (x, z) => sillAt(f, x, z),
   );
-  return true;
 }
 
 function bounds(ring: Pt[]) {
@@ -434,7 +440,7 @@ function frontAt(f: Facade, x: number, z: number) {
 }
 
 /** Door sill height: the landing where there are steps, otherwise the ground. */
-export function sillAt(f: Facade, x: number, z: number) {
+function sillAt(f: Facade, x: number, z: number) {
   const s = frontAt(f, x, z);
   return s ? flight(s, f.elevationAt).sill : f.elevationAt(x, z);
 }
@@ -464,7 +470,7 @@ function flight(s: Front, ground: Facade["elevationAt"]) {
   return { sill, foot: at(run), landing, tread, count, run };
 }
 
-export function frontSteps(f: Facade, s: Front) {
+function frontSteps(f: Facade, s: Front) {
   const { sill, foot, landing, tread, count, run } = flight(s, f.elevationAt);
   const g = elevation(f, s.x, s.z, sill, -s.out[1], s.out[0]);
   // The lowest ground under the flight keeps every block buried on a slope.
@@ -850,13 +856,7 @@ function armory(f: Facade) {
     [1.4, 1.85],
     [2.6, 2.55],
   ] as const) {
-    addBox(
-      f.walls,
-      { x: (box.minX + box.maxX) / 2 - 2.55, y: eave + 1.15, z: box.maxZ - dz },
-      { x: 5.1, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: 0.42 },
-    );
+    cornerBox(f.walls, (box.minX + box.maxX) / 2 - 2.55, eave + 1.15, box.maxZ - dz, 5.1, h, 0.42);
   }
 }
 
@@ -1092,13 +1092,7 @@ function cottage(f: Facade) {
   }
   stack(f, -339.4, 54.8, eave, false, f.rose);
   stack(f, -335.6, 61.2, eave, false, f.rose);
-  addBox(
-    f.rose,
-    { x: -338.2, y: eave - 0.1, z: 56.8 },
-    { x: 1.1, y: 0, z: 0 },
-    { x: 0, y: 3.85, z: 0 },
-    { x: 0, y: 0, z: 0.8 },
-  );
+  cornerBox(f.rose, -338.2, eave - 0.1, 56.8, 1.1, 3.85, 0.8);
 }
 
 function duaneD(f: Facade) {

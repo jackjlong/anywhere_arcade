@@ -12,6 +12,8 @@ import {
 } from "three";
 import { glassMaterial, palette } from "./look.ts";
 import {
+  campusMaterial,
+  finish,
   archOutline,
   blockOf,
   crossSection,
@@ -90,9 +92,7 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   const group = new Group();
   group.name = "umc-farrand";
   const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    const material = (source as Mesh<BufferGeometry, MeshStandardMaterial>).material.clone();
+    const material = campusMaterial(buildings, name).clone();
     material.side = DoubleSide;
     return material;
   };
@@ -101,8 +101,6 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   const limestone = shared("limestone-trim");
   // The west bay reads as warm grey limestone, not the cream campus trim.
   limestone.color.set(0xcdc3b0);
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
   const glass = glassMaterial();
   const doorGlass = glassMaterial();
   const metal = finish(palette.ink, 0.6);

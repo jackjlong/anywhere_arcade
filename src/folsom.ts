@@ -6,7 +6,6 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -21,6 +20,7 @@ import {
 import { settle } from "./look.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import data from "../data/processed/boulder/main-campus/core/folsom.json" with { type: "json" };
+import { tintedMesh, type Tinted } from "./landmarkMesh.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 type Point = [number, number];
@@ -423,8 +423,7 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const walls: BufferGeometry[] = [];
   const roofs: BufferGeometry[] = [];
   const cladding: BufferGeometry[] = [];
-  const matrices: Matrix4[] = [],
-    colors: Color[] = [];
+  const boxes: Tinted[] = [];
   const limestone = 0xc5af93,
     pale = 0xd8d0bd,
     black = 0x232125,
@@ -440,13 +439,11 @@ export function createFolsom(ground: Elevation, buildings: Group) {
     gold = 0xb59b55,
     rose = 0xa87b6c;
   function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number, a = 0) {
-    matrices.push(
-      new Matrix4()
-        .makeRotationY(a)
-        .scale(new Vector3(w, h, d))
-        .setPosition(x, y, z),
-    );
-    colors.push(new Color(tint));
+    const transform = new Matrix4()
+      .makeRotationY(a)
+      .scale(new Vector3(w, h, d))
+      .setPosition(x, y, z);
+    boxes.push({ transform, color: tint });
   }
   type Bay = (s: number, y: number, offset: number, w: number, h: number, d: number, tint: number) => void;
   /** A vertical face from one plan point to the next, seen with `a` on the left. */
@@ -1229,12 +1226,6 @@ export function createFolsom(ground: Elevation, buildings: Group) {
   const brickMesh = new Mesh(mergeGeometries(cladding), brickFinish());
   brickMesh.castShadow = brickMesh.receiveShadow = true;
   group.add(brickMesh);
-  const details = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.69 }), matrices.length);
-  matrices.forEach((m, i) => {
-    details.setMatrixAt(i, m);
-    details.setColorAt(i, colors[i]);
-  });
-  details.castShadow = details.receiveShadow = true;
-  group.add(details);
+  group.add(tintedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.69 }), boxes));
   return group;
 }

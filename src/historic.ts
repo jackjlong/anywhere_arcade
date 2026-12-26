@@ -8,7 +8,6 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -20,6 +19,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import core from "../data/processed/boulder/main-campus/core/buildings.json" with { type: "json" };
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
+import { tintedMesh, type Tinted } from "./landmarkMesh.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 const woodbury = "Woodbury Arts and Sciences",
@@ -170,8 +170,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
   const walls: BufferGeometry[] = [],
     roofs: BufferGeometry[] = [],
     ornament: BufferGeometry[] = [];
-  const frames: Matrix4[] = [],
-    colors: Color[] = [];
+  const boxes: Tinted[] = [];
   const panes = glazing();
   const rust = 0xb37853,
     cream = 0xdbc6a8,
@@ -205,14 +204,12 @@ export function createHistoric(grade: (x: number, z: number) => number, building
     a = 0,
     tilt = 0,
   ) {
-    frames.push(
-      new Matrix4()
-        .makeRotationY(a)
-        .multiply(new Matrix4().makeRotationZ(tilt))
-        .scale(new Vector3(w, h, d))
-        .setPosition(x, y, z),
-    );
-    colors.push(new Color(tint));
+    const transform = new Matrix4()
+      .makeRotationY(a)
+      .multiply(new Matrix4().makeRotationZ(tilt))
+      .scale(new Vector3(w, h, d))
+      .setPosition(x, y, z);
+    boxes.push({ transform, color: tint });
   }
   function pillar(x: number, y: number, z: number, r: number, h: number, color: number) {
     paint(ornament, new CylinderGeometry(r * 0.96, r, h, 14).translate(x, y, z), color);
@@ -602,17 +599,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
       }
     }
   }
-  const boxes = new InstancedMesh(
-    new BoxGeometry(),
-    new MeshStandardMaterial({ roughness: 0.68 }),
-    frames.length,
-  );
-  frames.forEach((m, i) => {
-    boxes.setMatrixAt(i, m);
-    boxes.setColorAt(i, colors[i]);
-  });
-  boxes.castShadow = boxes.receiveShadow = true;
-  group.add(boxes, panes.build());
+  group.add(tintedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.68 }), boxes), panes.build());
   for (const parts of [walls, roofs, ornament]) {
     const geometry = mergeGeometries(parts);
     let material: MeshStandardMaterial;

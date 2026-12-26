@@ -2,22 +2,20 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
-  InstancedMesh,
   BoxGeometry,
   CylinderGeometry,
   PlaneGeometry,
   BufferGeometry,
   Float32BufferAttribute,
-  Matrix4,
   Vector2,
   ShapeUtils,
-  Color,
   DoubleSide,
   CanvasTexture,
   SRGBColorSpace,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
+import { tintedBatch } from "./landmarkMesh.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 const vac = "Visual Arts Complex",
@@ -38,59 +36,26 @@ const north = Math.PI,
   west = -Math.PI / 2,
   east = Math.PI / 2;
 
-// One immutable instancing batch for trim, a second for the reflective panels.
-function instances(
-  parent: Group,
-  geometry: BufferGeometry,
-  mat: MeshStandardMaterial,
-  name: string,
-  shadow: boolean,
-) {
-  const transforms: Matrix4[] = [],
-    colors: number[] = [];
-  return {
-    put(x: number, y: number, z: number, w: number, h: number, d: number, color: number, yaw = 0, tilt = 0) {
-      const m = new Matrix4().makeRotationY(yaw);
-      if (tilt) m.multiply(new Matrix4().makeRotationX(tilt));
-      transforms.push(m.multiply(new Matrix4().makeScale(w, h, d)).setPosition(x, y, z));
-      colors.push(color);
-    },
-    finish() {
-      if (!transforms.length) return;
-      const mesh = new InstancedMesh(geometry, mat, transforms.length);
-      mesh.name = name;
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      const color = new Color();
-      transforms.forEach((m, i) => {
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, color.setHex(colors[i]));
-      });
-      parent.add(mesh);
-    },
-  };
-}
-
 export function createArts(grade: (x: number, z: number) => number, buildings: Group): Group {
   const group = new Group();
   group.name = "arts-and-engagement";
   const material = (name: string) =>
     (buildings.getObjectByName(name) as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  const trim = instances(
+  const trim = tintedBatch(
     group,
     new BoxGeometry(),
     new MeshStandardMaterial({ roughness: 0.74 }),
     "arts-trim",
     true,
   );
-  const drums = instances(
+  const drums = tintedBatch(
     group,
     new CylinderGeometry(0.5, 0.5, 1, 12),
     new MeshStandardMaterial({ roughness: 0.7 }),
     "arts-drums",
     true,
   );
-  const glazing = instances(group, new PlaneGeometry(), material("window-bays"), "arts-panes", false);
+  const glazing = tintedBatch(group, new PlaneGeometry(), material("window-bays"), "arts-panes", false);
   const box = trim.put;
   const walls: number[] = [],
     tiles: number[] = [];

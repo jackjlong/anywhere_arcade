@@ -1,5 +1,5 @@
-import { addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
-import { frontSteps, fronts, sillAt } from "./halls.ts";
+import { cornerBox, addWalls, elevation, roof, addBox, type Bucket, type Facade } from "./facade.ts";
+import { finishDoors } from "./halls.ts";
 
 // The short service connection between JILA and Duane sits on an
 // internal party wall.
@@ -23,27 +23,12 @@ export function labs(f: Facade): boolean {
     default:
       return false;
   }
-  for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
-  addDoors(
-    f.doors,
-    f.ring,
-    f.datum,
-    f.building.entrances.filter((e) => e.kind !== "service"),
-    f.trim,
-    f.glass,
-    (x, z) => sillAt(f, x, z),
-  );
+  finishDoors(f);
   return true;
 }
 
 function block(b: Bucket, x: number, z: number, y: number, w: number, d: number, h: number) {
-  addBox(
-    b,
-    { x: x - w / 2, y, z: z - d / 2 },
-    { x: w, y: 0, z: 0 },
-    { x: 0, y: h, z: 0 },
-    { x: 0, y: 0, z: d },
-  );
+  cornerBox(b, x - w / 2, y, z - d / 2, w, h, d);
 }
 
 // Set out each run along its actual OSM slope. The grade can change by
