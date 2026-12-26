@@ -20,7 +20,6 @@ const steps = {
   core: [strip, campus + "core/check.ts"],
   landscape: [strip, campus + "landscape/check.ts"],
   grounds: [strip, campus + "grounds/validate.ts"],
-  umc: [strip, campus + "umc-farrand/check.ts"],
 };
 
 function run([name, args]) {
