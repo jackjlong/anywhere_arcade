@@ -1,12 +1,14 @@
 // Run against the actual static collision rings and tree population exported
 // by the WebKit runner. Simulate the same movement integration at 30 Hz.
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { advance, RUN } from "../src/motion.ts";
 import { destination, bearing } from "../src/wayfinding/destination.ts";
 import { walkingGrid, followRoute } from "../src/wayfinding/routes.ts";
 import { sites } from "../src/districts.ts";
 import { coreBuildings } from "../src/worlds/boulder/main-campus/core/footprints.ts";
 
-export function trial(ground, everyBuilding = false) {
+// Each building starts afresh from the quad, so `share` of `parts` can walk alone.
+function trial(ground, everyBuilding, share = 0, parts = 1) {
   const grid = walkingGrid(ground);
   const p = { x: -100.75, z: -1.12 },
     v = { x: 0, z: 0 };
@@ -34,7 +36,7 @@ export function trial(ground, everyBuilding = false) {
     "Sustainability, Energy and Environment Community",
     "Norlin Library",
   ].map((name) => buildings.find((b) => b.name === name) ?? { name, ring: [] });
-  for (const place of everyBuilding ? buildings : loop) {
+  for (const place of everyBuilding ? buildings.filter((_, i) => i % parts === share) : loop) {
     const { name } = place;
     if (everyBuilding) {
       Object.assign(p, spawn);
@@ -74,3 +76,22 @@ export function trial(ground, everyBuilding = false) {
   console.log("Planned from Norlin to", buildings.length, "named building records");
   return results;
 }
+
+const thread = (...args) =>
+  new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: args });
+    worker.once("message", resolve);
+    worker.once("error", reject);
+    worker.once("exit", (code) => reject(Error("Walk thread stopped early with code " + code)));
+  });
+
+export const loop = (ground) => thread(ground, false);
+
+export async function everyBuilding(ground, parts = 6) {
+  const shares = await Promise.all(Array.from({ length: parts }, (_, share) => thread(ground, true, share, parts)));
+  // Deal the walks back in the order of the building list.
+  const total = shares.reduce((sum, share) => sum + share.length, 0);
+  return Array.from({ length: total }, (_, i) => shares[i % parts][Math.floor(i / parts)]);
+}
+
+if (!isMainThread) parentPort.postMessage(trial(...workerData));
