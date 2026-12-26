@@ -8,7 +8,6 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -20,6 +19,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import core from "../data/processed/boulder/main-campus/core/buildings.json" with { type: "json" };
 import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
+import { tintedMesh, type Tinted } from "./landmarkMesh.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
 const woodbury = "Woodbury Arts and Sciences",
@@ -170,14 +170,12 @@ export function createHistoric(grade: (x: number, z: number) => number, building
   const walls: BufferGeometry[] = [],
     roofs: BufferGeometry[] = [],
     ornament: BufferGeometry[] = [];
-  const frames: Matrix4[] = [],
-    colors: Color[] = [];
+  const boxes: Tinted[] = [];
   const panes = glazing();
   const rust = 0xb37853,
     cream = 0xdbc6a8,
     coal = 0x302d2e,
-    bronze = 0x594438,
-    red = 0x9e5440;
+    bronze = 0x594438;
   function paint(target: BufferGeometry[], g: BufferGeometry, tint: number) {
     if (g.index) g = g.toNonIndexed();
     const color = new Color(tint),
@@ -206,14 +204,12 @@ export function createHistoric(grade: (x: number, z: number) => number, building
     a = 0,
     tilt = 0,
   ) {
-    frames.push(
-      new Matrix4()
-        .makeRotationY(a)
-        .multiply(new Matrix4().makeRotationZ(tilt))
-        .scale(new Vector3(w, h, d))
-        .setPosition(x, y, z),
-    );
-    colors.push(new Color(tint));
+    const transform = new Matrix4()
+      .makeRotationY(a)
+      .multiply(new Matrix4().makeRotationZ(tilt))
+      .scale(new Vector3(w, h, d))
+      .setPosition(x, y, z);
+    boxes.push({ transform, color: tint });
   }
   function pillar(x: number, y: number, z: number, r: number, h: number, color: number) {
     paint(ornament, new CylinderGeometry(r * 0.96, r, h, 14).translate(x, y, z), color);
@@ -252,7 +248,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
     paint(roofs, g.translate(x, y + rise * 0.5, z), slate ? 0x65a8d4 : 0xffffff);
     box(x, y - 0.12, z, w + 0.06, 0.25, d + 0.06, slate ? coal : bronze);
   }
-  function gable(x: number, y: number, z: number, w: number, h: number, d: number, dark = false) {
+  function gable(x: number, y: number, z: number, w: number, h: number, d: number) {
     const shape = new Shape();
     shape.moveTo(-w / 2, 0);
     shape.lineTo(0, h);
@@ -261,7 +257,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
     paint(
       walls,
       new ExtrudeGeometry(shape, { depth: d, bevelEnabled: false }).translate(x, y, z - d),
-      dark ? 0xfff9ed : 0xffffff,
+      0xfff9ed,
     );
     for (const s of [-1, 1])
       box(
@@ -271,7 +267,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
         Math.hypot(w * 0.5, h) + 0.4,
         0.27,
         d + 0.29,
-        dark ? coal : red,
+        coal,
         0,
         -s * Math.atan2(h, w * 0.5),
       );
@@ -359,7 +355,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
     }
     box(cx, wy + 11.55, z + side * 0.08, 4.21, 0.36, 0.51, bronze);
     stone(cx, wy + 12.1, z - side * 1.25, 3.4, 2.08, 2.89, pale);
-    gable(cx, wy + 13.1, side > 0 ? z + 0.23 : z + 2.61, 3.59, 1.9, 2.84, true);
+    gable(cx, wy + 13.1, side > 0 ? z + 0.23 : z + 2.61, 3.59, 1.9, 2.84);
     panes.face(1, cx, wy + 12.88, z + side * 0.28, 1.22, 1.99, a);
   }
   for (const z of [-65.68, -62.55, -59.75, -56.94])
@@ -440,7 +436,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
   box(G, gy + 11.16, 67, 10.52, 0.95, 3.42, cream);
   panes.face(9, G, gy + 11.19, 68.75, 8.85, 0.55);
   box(G, gy + 11.83, 67, 11.49, 0.42, 3.97, coal);
-  gable(G, gy + 12.02, 68.88, 11.6, 2.62, 3.8, true);
+  gable(G, gy + 12.02, 68.88, 11.6, 2.62, 3.8);
   for (let i = -12; i <= 12; i++) box(G + i * 0.439, gy + 11.75, 69, 0.175, 0.16, 0.24, cream);
   paint(
     ornament,
@@ -603,17 +599,7 @@ export function createHistoric(grade: (x: number, z: number) => number, building
       }
     }
   }
-  const boxes = new InstancedMesh(
-    new BoxGeometry(),
-    new MeshStandardMaterial({ roughness: 0.68 }),
-    frames.length,
-  );
-  frames.forEach((m, i) => {
-    boxes.setMatrixAt(i, m);
-    boxes.setColorAt(i, colors[i]);
-  });
-  boxes.castShadow = boxes.receiveShadow = true;
-  group.add(boxes, panes.build());
+  group.add(tintedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.68 }), boxes), panes.build());
   for (const parts of [walls, roofs, ornament]) {
     const geometry = mergeGeometries(parts);
     let material: MeshStandardMaterial;

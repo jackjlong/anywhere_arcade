@@ -12,6 +12,8 @@ import {
 } from "three";
 import { glassMaterial, palette } from "./look.ts";
 import {
+  campusMaterial,
+  finish,
   archOutline,
   blockOf,
   crossSection,
@@ -61,6 +63,9 @@ const arcade = { front: 238.72, east: -23.2, eave: 10.6, ridge: 230.4, crown: 15
 const core = { west: -76, east: -35.6, north: 203, roof: 15.4 };
 const eastWing = { east: -6.7, roof: 9.1 };
 
+/** A slice of solid masonry through the core halls. Whatever it covers from the south is not drawn. */
+export const umcScreen = new Box3(new Vector3(-75, 0, 226), new Vector3(-37, 15, 226.3));
+
 /** Voussoirs around a round-headed opening, standing `depth` out from a north or south wall. */
 function archBand(x: number, radius: number, spring: number, width: number, z: number, depth: number) {
   return crossSection(bandOutline(x, radius, spring, width), z, z + depth);
@@ -87,9 +92,7 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   const group = new Group();
   group.name = "umc-farrand";
   const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    const material = (source as Mesh<BufferGeometry, MeshStandardMaterial>).material.clone();
+    const material = campusMaterial(buildings, name).clone();
     material.side = DoubleSide;
     return material;
   };
@@ -98,8 +101,6 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   const limestone = shared("limestone-trim");
   // The west bay reads as warm grey limestone, not the cream campus trim.
   limestone.color.set(0xcdc3b0);
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
   const glass = glassMaterial();
   const doorGlass = glassMaterial();
   const metal = finish(palette.ink, 0.6);
@@ -944,7 +945,6 @@ export function createUmc(buildings: Group, elevationAt: Elevation) {
   flush();
   return {
     group,
-    // A slice of solid masonry through the core halls and the west range.
-    screen: new Box3(new Vector3(-75, 0, 226), new Vector3(-37, 15, 226.3)),
+    screen: umcScreen,
   };
 }

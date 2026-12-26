@@ -24,11 +24,11 @@ export function setupNavigation(
     el("dragHint").hidden = true;
     if (value) canvas.focus();
   }
-  function hint(message: string, duration = 2300) {
+  function hint(message: string) {
     el("dragHint").textContent = message;
     el("dragHint").hidden = false;
     clearTimeout(hintTimer);
-    hintTimer = window.setTimeout(() => (el("dragHint").hidden = true), duration);
+    hintTimer = window.setTimeout(() => (el("dragHint").hidden = true), 2300);
   }
   function title(name: string) {
     el("place").textContent = name;
@@ -181,8 +181,10 @@ export function setupNavigation(
   const building = createBuildingLabel(walker);
   const direction = el("direction"),
     nearby = el("nearby");
+  function write(node: HTMLElement, text: string) {
+    if (node.textContent !== text) node.textContent = text;
+  }
   function update(dt: number, now: number) {
-    if (panel.open) return;
     walker.update(dt);
     if (playing) guide.update();
     // H clears the walking view, so it hides this name with the map and place.
@@ -192,8 +194,8 @@ export function setupNavigation(
       if (!el("radarButton").hidden) draw.radar();
       lastMap = now;
       const sector = Math.round((-walker.yaw * 4) / Math.PI);
-      direction.textContent = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((sector % 8) + 8) % 8];
-      if (!el("bearing").hidden) nearby.textContent = placeName(x, z);
+      write(direction, ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][((sector % 8) + 8) % 8]);
+      if (!el("bearing").hidden) write(nearby, placeName(x, z));
     }
   }
   return { panel, update, afterRender };

@@ -19,7 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import sites from "../data/processed/boulder/districts/sites.json" with { type: "json" };
-import { extruded, lengthSection, lettering, masonryKit, surface, type P2, type P3, type Side } from "./masonry.ts";
+import { campusMaterial, finish, extruded, lengthSection, lettering, masonryKit, surface, type P2, type P3, type Side } from "./masonry.ts";
 import { buildCourt } from "./engineeringCourt.ts";
 import { projectFinish } from "./worlds/boulder/main-campus/core/norlin.ts";
 
@@ -50,14 +50,6 @@ export const engineeringIds = new Set<number>([
 
 const parts = sites.filter((site) => engineeringIds.has(site.id));
 
-function ringOf(ring: Ring) {
-  return ring.map(([x, z]) => ({ x, z }));
-}
-
-export const engineeringRings = parts
-  .filter((site) => site.id !== engineeringBridge)
-  .map((site) => ringOf(site.ring));
-
 // Plan positions and heights come from camera solves of five photographs: the
 // CU aerial, the lawn, the Events Center, the west side and the west plaza.
 // The surveyed office tower corners land within about 0.3 m in all five.
@@ -71,7 +63,7 @@ const later = (y: number) => y - lift;
 const foot = -21;
 
 /** Window tops in the office tower, 3.1 m a storey. */
-const storeys = [6.4, 3.3, 0.2, -2.9, -6, -9.1];
+const upper = [6.4, 3.3, 0.2, -2.9, -6, -9.1];
 const PANE = { width: 1.0, height: 1.95 };
 
 type Shed = {
@@ -185,8 +177,7 @@ const outlineOf = (ring: Ring) => {
 function mass(ring: Ring, y0: number, y1: number) {
   const geometry = new ExtrudeGeometry(outlineOf(ring), { bevelEnabled: false, depth: y1 - y0 })
     .rotateX(-Math.PI / 2)
-    .translate(0, y0, 0)
-    .toNonIndexed();
+    .translate(0, y0, 0);
   return projectConcrete(geometry);
 }
 
@@ -244,11 +235,6 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
   group.name = "engineering-center";
   group.position.y = lift;
   const ground: Elevation = (x, z) => elevationAt(x, z) - lift;
-  const shared = (name: string) => {
-    const source = buildings.getObjectByName(name);
-    if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
-    return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  };
 
   const boards = boardFormedTexture();
   const concrete = new MeshStandardMaterial({
@@ -268,12 +254,10 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
     bumpScale: 0.5,
     roughness: 0.94,
   });
-  const tile = shared("terracotta-roofs").clone();
+  const tile = campusMaterial(buildings, "terracotta-roofs").clone();
   tile.name = "eng-tile";
   tile.side = DoubleSide;
   tile.color.setRGB(0.86, 0.84, 0.74);
-  const finish = (color: number, roughness: number, metalness = 0) =>
-    new MeshStandardMaterial({ color, roughness, metalness });
   const glass = finish(0x20272b, 0.2, 0.35);
   const metal = finish(0x2b2724, 0.55, 0.3);
   const gutter = finish(0x33291f, 0.7, 0.15);
@@ -456,15 +440,15 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
     a1: number,
     tops: number[],
     windows: number[],
-    { edge = 0.42, drop = 2.2, stones = true }: { edge?: number; drop?: number; stones?: boolean } = {},
+    { drop = 2.2, stones = true }: { drop?: number; stones?: boolean } = {},
   ) => {
     const list = [...windows].sort((m, n) => m - n);
     for (const top of tops) {
       for (const at of list) hood(side, plane, at, top);
       if (!stones) continue;
-      let from = a0 + edge;
+      let from = a0 + 0.42;
       for (const at of [...list, Infinity]) {
-        const to = Math.min(at - 0.78, a1 - edge);
+        const to = Math.min(at - 0.78, a1 - 0.42);
         stonePanel(side, plane, from, to, top - drop, top + 0.36);
         from = at + 0.78;
       }
@@ -508,8 +492,8 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
   grille("E", core.x1, 147.9, 150.1, 11.35, 13.2);
   add(new CylinderGeometry(0.04, 0.07, 7.6, 6).translate(638.9, 29, 158.3), duct, "eng-mast");
 
-  /** Dark glass under an office block, set back from its walls. */
   const base = -12.4;
+  /** Dark glass under an office block, set back from its walls. */
   const plinth = (x0: number, z0: number, x1: number, z1: number, top: number, inset = 0.45) => {
     box(glass, x0 + inset, x1 - inset, foot, top + 0.05, z0 + inset, z1 - inset);
     for (const [x, z] of [
@@ -524,8 +508,7 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
     const mid = (a0 + a1) / 2;
     return [a0 + 1.35, mid - 0.78, mid + 0.78, a1 - 1.35];
   };
-  const upper = storeys;
-  const lower = storeys.slice(1).map((y) => y + 0.15);
+  const lower = upper.slice(1).map((y) => y + 0.15);
 
   // West block and its stair, whose tall stack of windows faces the plaza.
   shed({ x0: 625.5, x1: 638.05, high: [153.4, 13.6], low: [141.8, 7.4], from: base });
@@ -594,7 +577,7 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
   shed({ x0: 643.8, x1: 655.3, high: [147.3, 13.85], low: [134.5, 7.4], from: base });
   plinth(643.8, 134.5, 655.3, 147.3, base);
   dress("E", 655.3, 134.5, 147.3, upper, pattern(134.5, 147.3));
-  dress("W", 643.8, 134.5, 147.3, upper, pattern(134.5, 141.8 + 5.5));
+  dress("W", 643.8, 134.5, 147.3, upper, pattern(134.5, 147.3));
   dress("N", 134.5, 650.25, 655.3, upper, [653.9]);
   dress("N", 134.5, 643.8, 647.3, upper, []);
   shed({ x0: 647.3, x1: 650.2, high: [134.45, 7.35], low: [128.5, 4.25], from: foot });
@@ -1013,5 +996,5 @@ export function createEngineering(elevationAt: Elevation, buildings: Group) {
   surrounds.computeBoundingSphere();
   group.add(surrounds);
   flush();
-  return { group, rings: engineeringRings };
+  return group;
 }

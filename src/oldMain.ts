@@ -7,13 +7,13 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
   Vector3,
 } from "three";
+import { tintedMesh, type Tinted } from "./landmarkMesh.ts";
 import { coreBuildings } from "./worlds/boulder/main-campus/core/footprints.ts";
 
 /**
@@ -34,7 +34,7 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
   const slate = 0x48535f,
     frame = 0x26323c,
     glass = 0x53809c;
-  const boxes: { transform: Matrix4; color: number }[] = [];
+  const boxes: Tinted[] = [];
   const positions: number[] = [];
   const colors: number[] = [];
   const angles = new Quaternion();
@@ -395,22 +395,14 @@ export function oldMainDetails(elevationAt: (x: number, z: number) => number) {
         Math.PI / 4,
       );
     }
-  const forms = new InstancedMesh(
-    new BoxGeometry(),
-    new MeshStandardMaterial({ roughness: 0.75 }),
-    boxes.length,
-  );
-  boxes.forEach(({ transform, color }, i) => {
-    forms.setMatrixAt(i, transform);
-    forms.setColorAt(i, new Color(color));
-  });
+  const forms = tintedMesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.75 }), boxes);
   const panels = new BufferGeometry();
   const vertices = new Float32BufferAttribute(positions, 3);
   panels.setAttribute("position", vertices);
   panels.setAttribute("color", new Float32BufferAttribute(colors, 3));
   panels.computeVertexNormals();
   const surfaces = new Mesh(panels, new MeshStandardMaterial({ vertexColors: true, side: DoubleSide }));
-  forms.castShadow = forms.receiveShadow = surfaces.castShadow = surfaces.receiveShadow = true;
+  surfaces.castShadow = surfaces.receiveShadow = true;
   // Move the stripes and star positions together, with zero displacement
   // on the hoist. The same updated geometry supplies the shadow pass.
   const starPose = new Matrix4();

@@ -1,14 +1,9 @@
-import {extent,districtWalls} from "./districts.ts";
+import { extent } from "./districts.ts";
+import { campusWorld } from "./testWorld.ts";
 import { parking } from "./parking.ts";
 import { basinRing } from "./trumbo.ts";
-import { fieldThresholds } from "./courts.ts";
-import { historicRings } from "./historic.ts";
-import { umcThreshold } from "./umc.ts";
-import { northRings } from "./north.ts";
-import { southObstacles, bakerThreshold } from "./south.ts";
-import { sewallRings, sewallObstacles } from "./sewall.ts";
-import { folsomRings } from "./folsom.ts";
-import { lakeRings, bridgeWalk, bridgePoint, deck, lakeTerrain, shoreDistance } from "./varsitySite.ts";
+import { sewallRings } from "./sewall.ts";
+import { bridgeWalk, bridgePoint, deck, lakeTerrain, shoreDistance } from "./varsitySite.ts";
 import { continuousHeight } from "./terrain.ts";
 import { terraceFurniture } from "./terrace.ts";
 
@@ -31,7 +26,6 @@ import {
   WALK,
 } from "./motion.ts";
 import { norlinWalkway } from "./worlds/boulder/main-campus/core/norlin.ts";
-import neighbors from "../data/processed/boulder/main-campus/core/neighbors.json" with { type: "json" };
 import campus from "../data/processed/boulder/main-campus/core/buildings.json" with { type: "json" };
 
 const empty = { rings: [], nearTrunks: [] };
@@ -65,8 +59,8 @@ test("run into a narrow wall and slide along it for both footprint windings", ()
     const p = zero();
     const target = { x: RUN / Math.SQRT2, z: RUN / Math.SQRT2 };
     advance(p, { ...target }, target, 1, { ...empty, rings: [ring] });
-    assert(Math.abs(p.x - 0.58) < 0.001);
-    assert(Math.abs(p.z - target.z) < 0.001);
+    assert(Math.abs(p.x - 0.58) < 1e-6);
+    assert(Math.abs(p.z - target.z) < 1e-6);
   }
 });
 
@@ -168,17 +162,13 @@ test("speed is normalized for diagonal keys and scales with analog stick pressur
   }
 });
 
-test("jump cannot restart in midair or carry a runner through a wall", () => {
+test("a jump cannot restart in midair, lands on time and can be reset", () => {
   const arc = createJump();
   assert.equal(arc.height, 0);
   arc.begin();
   arc.update(0.36);
   assert(arc.airborne && arc.height > 0.8);
   arc.begin();
-  const p = zero();
-  const target = travelTarget(-Math.PI / 2, 1, 0, RUN);
-  advance(p, { ...target }, target, 0.36, { ...empty, rings: [strip] });
-  assert(Math.abs(p.x - 0.58) < 1e-6);
   arc.update(0.36);
   assert(!arc.airborne && arc.height === 0);
   arc.begin();
@@ -220,25 +210,10 @@ test("release from a corner works immediately in the opposite direction", () => 
   assert(p.x < WALK_LIMITS.right && p.z < WALK_LIMITS.bottom);
 });
 
-const footprints = [...campus.buildings, ...neighbors.buildings].map((b) =>
-  b.ring.map(([x, z]) => ({ x, z })),
-);
-footprints.push(
-  ...sewallRings,
-  ...sewallObstacles,
-  ...folsomRings,
-  ...lakeRings,
-  ...northRings,
-  ...historicRings,
-  ...fieldThresholds,
-  umcThreshold,
-  bakerThreshold,
-  ...southObstacles,
-);
-const buildings = { ...empty, rings: footprints };
+const buildings = campusWorld;
 
-test("every mapped building vertex offers a clear landing and an exit direction", () => {
-  for (const { x, z } of footprints.flat()) {
+test("every vertex of every wall, rail and obstacle offers a clear landing and an exit direction", () => {
+  for (const { x, z } of buildings.rings.flat()) {
     const p = landingPoint(x, z, buildings);
     let exit = false;
     for (let i = 0; i < 8; i++) {
@@ -249,13 +224,12 @@ test("every mapped building vertex offers a clear landing and an exit direction"
       advance(q, { ...v }, v, 0.1, buildings);
       if (Math.hypot(q.x - p.x, q.z - p.z) > 0.15) exit = true;
     }
-    assert(exit, "No escape from footprint vertex " + x + ", " + z);
+    assert(exit, "No escape from vertex " + x + ", " + z);
   }
 });
 
 test("camera and player remain on terrain around buildings crossing every map edge", () => {
   const limits = WALK_LIMITS;
-  const buildings={...empty,rings:[...footprints,...districtWalls]};
   for (let i = 0; i <= 80; i++) {
     const x = limits.left + ((limits.right - limits.left) * i) / 80;
     const z = limits.top + ((limits.bottom - limits.top) * i) / 80;
@@ -381,7 +355,8 @@ test("historic approaches, field entrances and arts lobbies permit retreat", () 
     [-162.57, 77, -162.57, 109.4],
     [-162.57, 169, -162.57, 150.22],
     [159.72, 350, 159.72, 339.97],
-    [413, 298.08, 425.62, 298.08],
+    // The work fence in front of Farrand Hall.
+    [370, 298.08, 377.58, 298.08],
     [92.62, 96, 92.62, 102.42],
     [41.35, 290, 41.35, 278.18],
   ]) {

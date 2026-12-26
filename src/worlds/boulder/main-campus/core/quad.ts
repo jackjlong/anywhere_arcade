@@ -1,4 +1,5 @@
 import {
+  cornerBox,
   type Bucket,
   type Pt,
   type Facade,
@@ -12,7 +13,6 @@ import {
   clipZ,
   addOpenings,
   addDoors,
-  square,
 } from "./facade.ts";
 
 export function quad(f: Facade): boolean {
@@ -27,8 +27,8 @@ export function quad(f: Facade): boolean {
       const a = ring[i];
       const b = ring[(i + 1) % ring.length];
       if ((a.x + b.x) / 2 < -16.8) continue;
-      addOpenings([a, b], y0, y0 + 11.6, mains, recesses, glass, 1, y0 + 1.15, frames);
-      if ((a.x + b.x) / 2 > 36) addOpenings([a, b], y0, y0 + 15.2, mains, recesses, glass, 1, y0 + 11.4);
+      addOpenings([a, b], y0, y0 + 11.6, mains, recesses, glass, y0 + 1.15, frames);
+      if ((a.x + b.x) / 2 > 36) addOpenings([a, b], y0, y0 + 15.2, mains, recesses, glass, y0 + 11.4);
     }
     addDoors(
       doors,
@@ -150,13 +150,7 @@ function addMacky(walls: Bucket, tile: Bucket, trim: Bucket, doors: Bucket, ring
   mackyCourt(walls, trim, doors, y0);
 
   function block(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-    addBox(
-      bucket,
-      { x: x - w / 2, y: y0 + y, z: z - d },
-      { x: w, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: d },
-    );
+    cornerBox(bucket, x - w / 2, y0 + y, z - d, w, h, d);
   }
   function rake(bucket: Bucket, x: number, y: number, z: number, w: number, h: number, slope: number) {
     addBox(

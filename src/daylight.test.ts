@@ -11,7 +11,6 @@ import {
   MeshStandardMaterial,
   Scene,
   ShaderChunk,
-  type Texture,
   type WebGLRenderer,
 } from "three";
 import { campusDaylight } from "./daylight.ts";
@@ -20,12 +19,12 @@ import {
   applyLook,
   glassMaterial,
   harmonize,
-  hazeAt,
   installLook,
   light,
   palette,
   sunOffset,
 } from "./look.ts";
+import { withBlankCanvas } from "./testWorld.ts";
 
 const luminance = ({ r, g, b }: Color) => 0.213 * r + 0.715 * g + 0.072 * b;
 
@@ -34,22 +33,13 @@ test("one sun, one shade and one haze cover the whole campus", () => {
   const sun = new DirectionalLight();
   const renderer = {} as WebGLRenderer;
   const daylight = campusDaylight(scene, renderer, sun);
-  assert.equal(typeof daylight.prepareSky, "function");
+  withBlankCanvas(daylight.prepareSky);
+  assert(scene.getObjectByName("Campus sky"));
   assert.equal(scene.children.filter((child) => child instanceof HemisphereLight).length, 1);
   assert.equal((scene.fog as FogExp2).density, air.density);
   assert.equal(scene.environmentIntensity, light.environment);
   assert.equal(renderer.toneMappingExposure, light.exposure);
   assert.deepEqual(sun.position, sunOffset);
-
-  const legacyScene = new Scene();
-  const legacySun = new DirectionalLight();
-  const legacyRenderer = {} as WebGLRenderer;
-  const legacy = campusDaylight(legacyScene, legacyRenderer, {} as Texture, legacySun);
-  legacy.update(-100, -1);
-  assert.equal(legacySun.intensity, sun.intensity);
-  assert.equal(legacySun.color.getHex(), sun.color.getHex());
-  assert.equal((legacyScene.fog as FogExp2).density, (scene.fog as FogExp2).density);
-  assert.equal(legacyRenderer.toneMappingExposure, renderer.toneMappingExposure);
 });
 
 test("shade is cooler than sunlight and never close to black", () => {
@@ -64,6 +54,11 @@ test("shade is cooler than sunlight and never close to black", () => {
 });
 
 test("haze keeps landmarks at 700 m and separates the mountains without erasing them", () => {
+  installLook();
+  const formula = /float haze = ([\d.]+) \* \(1\. - exp\(-fogDensity \* length\(vFogRay\)\)\);/;
+  const most = Number(ShaderChunk.fog_fragment.match(formula)?.[1]);
+  const hazeAt = (metres: number) => most * (1 - Math.exp(-metres * air.density));
+  assert.equal(most, air.most);
   assert(hazeAt(40) < 0.02);
   assert(hazeAt(700) < 0.25);
   assert(hazeAt(2200) > hazeAt(700) + 0.2);

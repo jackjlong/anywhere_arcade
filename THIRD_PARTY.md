@@ -23,14 +23,12 @@ above 1,500 metres.
 United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data
 courtesy of the U.S. Geological Survey. See [terrain credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
-## Materials and sky
+## Materials
 
-The three WebP textures are compressed versions of [Poly Haven CC0 assets](https://polyhaven.com/license).
+The two WebP textures are compressed versions of [Poly Haven CC0 assets](https://polyhaven.com/license).
 
 - [Leafy Grass](https://polyhaven.com/a/leafy_grass) covers lawns.
 - [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) covers walks.
-- [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)
-  supplies the sky and lighting reference.
 
 ## Rendering
 

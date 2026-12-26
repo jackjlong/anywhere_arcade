@@ -20,17 +20,17 @@ Vite replaces `dist/` on each build. Never use a generated HTML file as source.
 
 The survey grid is smooth: 3 m apart near the quad and 9 m farther out. To dig a hole such as the Folsom bowl or the Engineering court, wrap the elevation function as `gradeFolsom` and `gradeEngineering` do in `src/campus.ts`. The drawn ground and the walker then share one surface. Never delete terrain triangles, because `terrainVisibility()` needs the full grid. Stairs and decks wrap `elevationAt` in the returned world, as `courtWalk` does. Walls that should stop the walker go in the `rings` list there.
 
-### Norlin daylight
+### Daylight and sky
 
-`src/daylight.ts` blends the original campus light with the warmer quad palette. The blend follows the student's feet and stays constant from the lawn to the doors. It falls to zero over 41 metres at either end and 40 metres at the sides. The direction of the sun is fixed so the moving shadow camera, western sky and reflected view agree. `src/terrain.ts` uses the lawn mask and direct light to warm the grass and concrete while retaining cooler shade.
+`src/daylight.ts` sets one sun, one fill light and one haze for the whole campus from the values in `src/look.ts`. Nothing changes as the student walks. The direction of the sun is fixed so the moving shadow camera, the painted sky, the lake and the reflected view agree. `src/terrain.ts` takes its grass, path and road colors from the same palette.
 
-During startup the renderer converts the existing sky panorama once, without a depth attachment. A single sky box draws at the far plane after opaque geometry. Capture the library reflection before installing the color grade so the glass shader is already in place. The grade preserves each material's compile hook and cache key, runs after tone mapping and skips linear render targets. Check this order when adding materials or upgrading Three.js.
+During startup `prepareSky()` paints the clouds once on a canvas. No sky image is downloaded. A single sky box draws the gradient and clouds at the far plane after opaque geometry. Prepare the sky before `captureQuad()` in `src/reflections.ts` takes the library reflection, or the glass will miss it. There is no separate color grade: `installLook()` puts the tone curve and haze in the shared shader parts and stops with an error if Three.js has changed one it edits. Check this when upgrading Three.js.
 
 ### Startup and recovery
 
 The small script in `index.html` runs independently of the application bundle. It can offer a reload if the module never starts. Minimal inline styling keeps the action readable without the site CSS. When serving the static build, preserve these inline blocks and the relative paths. If a host enforces a content security policy, account for the exact inline blocks in that build.
 
-`src/startup.ts` controls the status text, retry focus and whether the campus can receive input. The canvas, controls and dialog start inert. The window keyboard handlers also check this state. `src/main.ts` counts completed image requests and releases the controls after the opening draw and its one-time redraw. The library reflection uses a wider set of tree instances than the player sees. The redraw lets Three.js upload the filtered instance buffers, including for stills. A 15-second delay offers a choice to wait or reload. It does not cancel pending requests.
+`src/startup.ts` controls the status text, retry focus and whether the campus can receive input. The canvas, controls and dialog start inert. The window keyboard handlers also check this state. `src/main.ts` counts completed image requests, then has `src/programs.ts` start every shader program together and holds the opening draw until they are built. It releases the controls after that draw and its one-time redraw. The library reflection uses a wider set of tree instances than the player sees. The redraw lets Three.js upload the filtered instance buffers, including for stills. A 15-second delay offers a choice to wait or reload. It does not cancel pending requests.
 
 A failed image can still trigger the loading manager’s completion callback. Preserve the first error and prevent both late completion and queued animation callbacks from revealing a broken scene. Losing the WebGL context also closes the dialog. Retry reloads the same URL and creates a fresh renderer and walk.
 
@@ -53,12 +53,12 @@ The outer mesh, routes and collision code use the same east-positive x and south
 | Measured landmarks | `src/koelbel.ts`, `src/umc.ts`, `src/engineering.ts` with `src/engineeringCourt.ts`, `src/folsom.ts`, `src/dalWard.ts` (Dal Ward and Champions Center), `src/kittredge.ts`, `src/wolfLaw.ts`, `src/fiske.ts` and `src/eventsCenter.ts`. Read the [reference brief](MAIN_CAMPUS_REFERENCES.md) first. |
 | Other landmarks | `src/varsitySite.ts` defines the lake and crossing. `src/varsity.ts`, `src/sewall.ts`, `src/arts.ts` and `src/historic.ts` build individual sites. Check `src/campus.ts` for their collision rings. |
 | Building names on approach | `src/wayfinding/facing.ts` picks the building ahead. `src/wayfinding/label.ts` shows its name. |
-| Environment | `src/look.ts`, `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts` and `src/reflections.ts` |
+| Environment | `src/look.ts`, `src/terrain.ts`, `src/perimeter.ts`, `src/foothills.ts`, `src/people.ts`, `src/air.ts`, `src/breeze.ts`, `src/reflections.ts` and `src/programs.ts` |
 | Browser and offline builds | `vite.config.ts`, `scripts/offline.mjs`, `public/` and `THIRD_PARTY.md` |
 
 ### Changing a facade
 
-Read the building's ring and entrances in the processed data first. In `core/`, `footprints.ts` exposes that data without a renderer. `buildings.ts` dispatches footprints to `quad`, `eastern`, `southern`, `science`, `residences`, `central` and `labs` in order. A builder returning true owns the whole facade, including entrances. Unclaimed halls use the shared fallback.
+Read the building's ring and entrances in the processed data first. In `core/`, `footprints.ts` exposes that data without a renderer. `buildings.ts` dispatches footprints to `quad`, `eastern`, `southern`, `science`, `residences`, `central`, `labs` and `halls` in order. A builder returning true owns the whole facade, including entrances. Unclaimed halls use the shared fallback.
 
 Import the shared contract from `facade.ts` in district modules. Append geometry to its material buckets and instances. The dispatcher closes each footprint's material ranges once. `batches.ts` turns the result into shared meshes. This keeps district code independent and lets visibility trim whole buildings. A site with its own standalone renderer must stay out of the ordinary wall pass.
 
@@ -68,7 +68,7 @@ Check the doorway both from the path and while jumping away from the wall. The c
 
 Run from the repository root with the locked dependencies installed.
 
-1. `npm run check` type-checks the app, runs the district, motion, visibility, daylight and wayfinding tests, then validates core buildings, landscape and grounds. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
+1. `npm run check` runs `scripts/check.mjs`, which type-checks the app, runs every `*.test.ts` file under `src` and validates core buildings, landscape and grounds, all at once. The core check also builds district batches on a slope and inspects geometry and visibility ranges.
 2. `npm run offline` builds the static site and the portable file. It checks relative bundle paths, image bytes and embedded credits. CI runs both steps with Node 22. The single JavaScript chunk exceeds Vite's default warning threshold.
 3. For interactive changes use the existing separate Playwright WebKit installation. If needed, point `NODE_PATH` at its node_modules directory. No browser dependency is bundled with the app.
 
@@ -76,11 +76,13 @@ Run from the repository root with the locked dependencies installed.
 npm run check:browser -- "$PWD/checks.local" "dist/CU Boulder Sim.html"
 ```
 
-The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+The runner serves the production build on loopback, checks keyboard pinning, turning, walking to Norlin, arrival, cancellation, resets, map stops, doors and postcards, then opens the standalone file in a portrait touch viewport with HTTP requests blocked. Use `GUIDE_ONLY=1` for the desktop walk from the quad to the library, `SKIP_TOUR=1` to omit the extra stills, `PHONE_ONLY=1` for the portable view or `PROFILE=1` for six short route samples. Each map stop must show its own name and place. The default run uses up to four pages at once, so take the frame intervals it prints from `GUIDE_ONLY=1` instead. Run timings sequentially. Callback intervals alone cannot establish sustained frame rate on a physical device.
+
+The runner stops if `dist/` is older than the source it was built from. A portable file from another path skips this check. The runner serves on port 5187, or the next free port when another run has it.
 
 ### Verifying the expanded campus
 
-Use a separate output directory for each run. Keep the source checkout and standalone file at the same revision. The cross-campus test reads collision geometry from the loaded game and runs the checkout’s guide and motion functions in Node at a fixed 30 Hz. It does not render the whole walk. The optional per-building sweep resets to the quad before each record. The 18-leg loop preserves position and velocity between destinations.
+Use a separate output directory for each run. Keep the source checkout and standalone file at the same revision. The cross-campus test reads collision geometry from the loaded game and runs the checkout’s guide and motion functions in Node at a fixed 30 Hz. It does not render the whole walk. The optional per-building sweep resets to the quad before each record, so six threads share it. The 18-leg loop preserves position and velocity between destinations.
 
 ```sh
 CROSS_CAMPUS=1 EVERY_BUILDING=1 npm run check:browser -- "$PWD/checks.local/walks" "dist/CU Boulder Sim.html"
@@ -115,7 +117,7 @@ Run this separately after the production build using the same WebKit installatio
 RECOVERY_ONLY=1 npm run check:browser -- "$PWD/checks.local/recovery" "dist/CU Boulder Sim.html"
 ```
 
-The runner first checks the foreground canopy in a frozen 1440 × 900 quad view. If the opening camera or landscaping changes, inspect the screenshot before adjusting the upper-left sample. It then returns one 404 for each of the stylesheet, module and terrain image in separate sessions. It also simulates unavailable WebGL 2 and dispatches a context loss event with the offline map open. Each case checks disabled gameplay, a retry, a rendered avatar and a working map. A final check holds the terrain request past the retry prompt and then lets it finish. The event test leaves the host graphics device alone. GitHub Actions runs the source and packaging checks. These browser checks run locally.
+The cases run at once on separate pages. One checks the foreground canopy in a frozen 1440 × 900 quad view. If the opening camera or landscaping changes, inspect the screenshot before adjusting the upper-left sample. Others return one 404 for each of the stylesheet, module and terrain image in separate sessions. The runner also simulates unavailable WebGL 2 and dispatches a context loss event with the offline map open. Each case checks disabled gameplay, a retry, a rendered avatar and a working map. The last case holds the terrain request past the retry prompt and then lets it finish. The event test leaves the host graphics device alone. GitHub Actions runs the source and packaging checks. These browser checks run locally.
 
 ## Coordinating a change
 

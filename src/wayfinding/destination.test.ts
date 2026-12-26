@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { folsomOutline, folsomRings } from "../folsom.ts";
+import { folsomOutline } from "../folsom.ts";
 import { advance, RUN, WALK_LIMITS } from "../motion.ts";
-import { bakerThreshold, southObstacles } from "../south.ts";
-import { bridgePoint, lakeOutline, lakeRings } from "../varsitySite.ts";
+import { campusWorld as world } from "../testWorld.ts";
+import { bridgePoint, lakeOutline } from "../varsitySite.ts";
 import { coreBuildings } from "../worlds/boulder/main-campus/core/footprints.ts";
 import { bearing, destination } from "./destination.ts";
 
 const quad = { x: -100.75, z: -1.12 };
 const building = (name: string) => coreBuildings.find((b) => b.name === name)!;
 
-test("the pin stays at the selected Norlin entrance as the walker changes sides", () => {
+test("the pin picks the Norlin entrance on the side the walker stands", () => {
   const library = building("Norlin Library");
   const pin = destination(library, quad)!;
   const east = { x: 65, z: -5 };
@@ -18,7 +18,6 @@ test("the pin stays at the selected Norlin entrance as the walker changes sides"
   assert.equal(pin.x, -26.97);
   assert.ok(destination(library, east)!.x > 0);
   assert.ok(bearing(east, pin, 0).distance > 90);
-  assert.equal(pin.x, -26.97);
 });
 
 test("ignore service doors, exits and doors beyond the walking boundary", () => {
@@ -65,13 +64,6 @@ test("bearings use north-up map coordinates and clockwise angles relative to the
 });
 
 test("a walker can reach exterior pins without crossing the modeled walls or lake", () => {
-  const world = {
-    nearTrunks: [],
-    rings: [
-      ...coreBuildings.map((b) => b.ring.map(([x, z]) => ({ x, z }))),
-      ...folsomRings, ...lakeRings, bakerThreshold, ...southObstacles,
-    ],
-  };
   const places = [
     building("Guggenheim Geography"),
     building("Baker Hall"),

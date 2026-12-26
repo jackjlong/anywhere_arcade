@@ -5,9 +5,39 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
 
+const build = "dist/CU Boulder Sim.html";
+const snapshot = process.argv[3] ?? build;
+
+// Refuse a build older than its source. A file from elsewhere is a chosen
+// baseline, so leave that alone.
+function freshBuild() {
+  if (path.resolve(snapshot) !== path.resolve(build)) return;
+  const time = (file) => fs.statSync(file).mtimeMs;
+  const sources = ["src", "data/processed", "public"].flatMap((dir) =>
+    fs
+      .readdirSync(dir, { recursive: true })
+      .filter((file) => !/\.test\.ts$|\.DS_Store$/.test(file))
+      .map((file) => path.join(dir, file)),
+  );
+  sources.push("index.html", "vite.config.ts", "THIRD_PARTY.md", "scripts/offline.mjs");
+  const newer = sources.filter((file) => fs.statSync(file).isFile() && time(file) > time("dist/index.html"));
+  if (time("dist/index.html") > time(build)) newer.push("dist/index.html");
+  assert.deepEqual(newer, [], "The build is older than its source. Run npm run offline first.");
+}
+
+// Run separate pages at once, a few at a time. One failure must not hide the rest.
+async function together(jobs, most = 4) {
+  const queue = [...jobs];
+  const failures = [];
+  const work = async () => {
+    for (let job; (job = queue.shift()); ) await job().catch((error) => failures.push(error));
+  };
+  await Promise.all(Array.from({ length: most }, work));
+  if (failures.length) throw failures.length > 1 ? new AggregateError(failures) : failures[0];
+}
+
 async function verify(browser, url, output) {
-  const snapshot = process.argv[3] ?? "dist/CU Boulder Sim.html";
-  if (process.env.RECOVERY_ONLY) return require("./recovery.cjs")(browser, url, output, snapshot);
+  if (process.env.RECOVERY_ONLY) return require("./recovery.cjs")(browser, url, output, snapshot, together);
   const errors = [];
   const ready = async (page, location) => {
     page.on("pageerror", (e) => {
@@ -40,11 +70,62 @@ async function verify(browser, url, output) {
   }
   const save = (p, name) => p.screenshot({ path: path.join(output, name + ".jpg"), quality: 95 });
   const state = (p) => p.evaluate(() => window.campusSnapshot());
-  async function visit(page, x, z, yaw, pitch = 0.06) {
+  // The view is drawn on the next frame. The small map follows within 65 ms.
+  const drawn = (p) =>
+    p.evaluate(async () => {
+      const start = performance.now();
+      for (let i = 0; i < 3 || performance.now() - start < 100; i++) await new Promise(requestAnimationFrame);
+    });
+  // Being drawn is not enough: the student must stand inside the picture.
+  function standing(pose, x = pose.x, z = pose.z) {
+    const inside = pose.headNdc < 1 && pose.feetNdc > -1 && pose.headNdc > pose.feetNdc;
+    assert(pose.avatar && inside && pose.triangles > 50000, JSON.stringify(pose));
+    assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify([x, z, pose]));
+  }
+  // Pass `settle` where the lens is still easing back after a sprint.
+  async function visit(page, x, z, yaw, pitch = 0.06, settle = 0) {
     await page.evaluate((args) => window.campusVisit(...args), [x, z, yaw, pitch]);
-    await page.waitForTimeout(240);
+    await (settle ? page.waitForTimeout(settle) : drawn(page));
     const pose = await state(page);
-    assert(Math.hypot(pose.x - x, pose.z - z) < 0.02, JSON.stringify(pose));
+    standing(pose, x, z);
+    assert(Math.abs(pose.yaw - yaw) < 0.01 && Math.abs(pose.pitch - pitch) < 0.01, JSON.stringify(pose));
+    return pose;
+  }
+  // Picture name, title, x and z. The district run already has a "fiske" picture.
+  const stops = [
+    ["quad", "Norlin Quad", -100.75, -1.12],
+    ["portico", "Norlin Library", -61, -7],
+    ["old-main", "Old Main", -211, -14],
+    ["macky", "Macky Auditorium", -163, -58],
+    ["umc", "University Memorial Center", -128, 214],
+    ["baker", "Baker Hall", 262, 267],
+    ["varsity", "Varsity Lake", -280, -102.32],
+    ["sewall", "Sewall Hall", -15, -142],
+    ["folsom", "Folsom Field", 336, 56],
+    ["farrand", "Farrand Field", 316, 284],
+    ["rec", "Recreation Center", 116, -81],
+    ["c4c", "Center for Community", 496, 427.2],
+    ["engineering", "Engineering Center", 583, 151],
+    ["events", "CU Events Center", 802, 366],
+    ["kittredge", "Kittredge", 498, 653],
+    ["law", "Wolf Law", 701, 790],
+    ["creek", "Code Talker Hall", 106, -439],
+    ["east", "Aerospace", 2314, -83],
+    ["seec", "SEEC", 2366, -86],
+    ["village", "Williams Village", 1706, 1144],
+    ["cinc", "CINC", 2045, -940],
+    ["leeds", "Leeds School of Business", 632, 408],
+    ["fiske-stop", "Fiske Planetarium", 588, 567],
+  ];
+  // Pick a stop on the open map and check that it leads where it says.
+  async function goToStop(page, i, touch = false) {
+    const [, title, x, z] = stops[i];
+    const button = page.locator("#stops button").nth(i);
+    await (touch ? button.tap() : button.click());
+    await drawn(page);
+    assert.equal(await page.locator("#place").textContent(), title);
+    const pose = await state(page);
+    standing(pose, x, z);
     return pose;
   }
   if (process.env.CROSS_CAMPUS) {
@@ -53,17 +134,17 @@ async function verify(browser, url, output) {
     const ground = await page.evaluate(() => window.campusGround());
     if (process.env.EXPORT_GROUND) fs.writeFileSync(path.join(output, "scene.json"), JSON.stringify(ground));
     await page.close();
-    const { trial } = await import("./cross-campus.mjs");
-    fs.writeFileSync(path.join(output, "walk.json"), JSON.stringify(trial(ground), null, 2));
-    if (process.env.EVERY_BUILDING) {
-      const walks = trial(ground, true);
-      fs.writeFileSync(path.join(output, "buildings.json"), JSON.stringify(walks, null, 2));
-    }
+    const { loop, everyBuilding } = await import("./cross-campus.mjs");
+    const write = (name, walks) =>
+      fs.writeFileSync(path.join(output, name + ".json"), JSON.stringify(walks, null, 2));
+    const jobs = [async () => write("walk", await loop(ground))];
+    if (process.env.EVERY_BUILDING) jobs.push(async () => write("buildings", await everyBuilding(ground)));
+    await together(jobs);
     assert.deepEqual(errors, []);
     return;
   }
   if (process.env.DISTRICTS) {
-    for (const portrait of [false, true]) {
+    const both = async (portrait) => {
       const page = await browser.newPage({
         viewport: portrait ? { width: 390, height: 844 } : { width: 1440, height: 900 },
         deviceScaleFactor: portrait ? 2 : 1,
@@ -83,35 +164,11 @@ async function verify(browser, url, output) {
         await page.tap("#landmarks");
       } else await page.keyboard.press("h");
       assert(await page.isHidden("#bearing") && await page.isHidden("#radarButton"));
-      for (const [i, id] of [
-        "quad",
-        "portico",
-        "old-main",
-        "macky",
-        "umc",
-        "baker",
-        "varsity",
-        "sewall",
-        "folsom",
-        "farrand",
-        "rec",
-        "c4c",
-        "engineering",
-        "events",
-        "kittredge",
-        "law",
-        "creek",
-        "east",
-        "seec",
-        "village",
-        "cinc",
-      ].entries()) {
+      assert.equal(await page.locator("#stops button").count(), stops.length);
+      for (const [i, [id]] of stops.entries()) {
         await page.click("#map");
-        await page.locator("#stops button").nth(i).click();
+        const pose = await goToStop(page, i);
         await page.click("#walk");
-        await page.waitForTimeout(320);
-        const pose = await state(page);
-        assert(pose.avatar && pose.triangles > 1000);
         console.log(prefix + id, pose.x, pose.z, pose.y, pose.triangles);
         await save(page, prefix + id);
       }
@@ -130,7 +187,8 @@ async function verify(browser, url, output) {
       await page.keyboard.press("h");
       assert(await page.isVisible("#bearing") && await page.isVisible("#radarButton"));
       await page.close();
-    }
+    };
+    await together([() => both(false), () => both(true)]);
     assert.deepEqual(errors, []);
     return;
   }
@@ -150,7 +208,8 @@ async function verify(browser, url, output) {
     await page.waitForSelector('#destinationGuide[data-state="walking"]');
     const after = await state(page);
     for (const key of ["x", "z", "yaw", "pitch", "distance"]) assert.equal(after[key], before[key]);
-    assert(after.avatar && (await meters(page)) > 0);
+    standing(after);
+    assert((await meters(page)) > 0);
   }
   async function guideControls(page) {
     await pin(page, "Norlin Library");
@@ -202,12 +261,12 @@ async function verify(browser, url, output) {
     console.log("Pin, bearing, search preview, cancel and reset passed.");
   }
   async function norlin(page, prefix) {
-    await visit(page, -29, -1.03, Math.PI / 2);
+    await visit(page, -29, -1.03, Math.PI / 2, 0.06, 240);
     await page.keyboard.press("Space");
     await page.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.72);
     const pose = await state(page);
     console.log(prefix + "compressed jump", pose.jumpHeight, pose.headNdc, pose.feetNdc);
-    assert(pose.avatar && pose.headNdc < 1 && pose.feetNdc > -1);
+    standing(pose);
     await save(page, prefix + "door-jump");
     await page.waitForFunction(() => !window.campusSnapshot().airborne);
     for (const x of [-105, -111.1, -117.2]) {
@@ -295,11 +354,17 @@ async function verify(browser, url, output) {
     ["umc-close", -59, 245, 0, 0.38],
     ["umc-out", -61, 256, Math.PI, 0.1],
   ];
-  if (!process.env.PHONE_ONLY) {
+  // Each part of the desktop check gets its own page. `share` is one quarter of a long list.
+  async function desktop(part, share) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await ready(page, url);
+    const mine = (_, i) => i % 4 === share;
+    async function closeCamera() {
+      await page.keyboard.press("v");
+      await page.waitForFunction(() => window.campusSnapshot().distance < 4.1);
+    }
     async function approaches(districtsOnly) {
-      for (const [id, x, z, yaw, end, axis = "z"] of [
+      const doors = [
         ["university-theatre", -215.49, 32, Math.PI, 45.06],
         ["ekeley", -80.47, 101, 0, 90.37],
         ["ketchum", 105, 69.03, Math.PI / 2, 92.04, "x"],
@@ -336,7 +401,8 @@ async function verify(browser, url, output) {
               ["baker", 258.5, 250, 0, 222.26],
               ["c4c", 501.86, 426, Math.PI, 448.33],
             ]),
-      ]) {
+      ];
+      for (const [id, x, z, yaw, end, axis = "z"] of doors.filter(mine)) {
         await visit(page, x, z, yaw, 0.12);
         await page.keyboard.down("Shift");
         await page.keyboard.down("w");
@@ -388,24 +454,23 @@ async function verify(browser, url, output) {
             "case",
           ].includes(id)
         ) {
-          await visit(page, stop.x, stop.z, yaw - Math.PI);
+          await visit(page, stop.x, stop.z, yaw - Math.PI, 0.06, 240);
           await page.keyboard.press("Space");
           await page.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.72);
-          const jump = await state(page);
-          assert(jump.avatar && jump.headNdc < 1 && jump.feetNdc > -1);
+          standing(await state(page));
           await save(page, "reverse-" + id);
         }
       }
     }
-    if (process.env.APPROACHES) {
-      await page.click("#walk");
-      await approaches(true);
-      await page.close();
-      assert.deepEqual(errors, []);
-      return;
+    if (part === "doors") {
+      if (process.env.APPROACHES) await page.click("#walk");
+      else await closeCamera();
+      await approaches(!!process.env.APPROACHES);
+      return page.close();
     }
     async function tour() {
       if (await page.locator("#walk").isVisible()) await page.click("#walk");
+      await page.waitForSelector("#dragHint", { state: "hidden" });
       await page.mouse.move(1, 1);
       const detailViews = [
         ["university-theatre", -215.49, 24, 3.14, 0.25],
@@ -484,19 +549,31 @@ async function verify(browser, url, output) {
         ["north", -57, -70, -2.2, 0.09],
         ["south", -49, 31, -1.3, 0.08],
       ];
-      for (const [id, x, z, yaw, pitch] of process.env.CAMPUS
+      const views = process.env.CAMPUS
         ? detailViews
-        : process.env.DISTRICTS
-          ? districts
-          : process.env.EXTRA
-            ? additions
-            : [...poses, ...additions, ...detailViews]) {
-        await page.evaluate((args) => window.campusVisit(...args), [x, z, yaw, pitch]);
-        await page.waitForTimeout(320);
-        const pose = await state(page);
+        : process.env.EXTRA
+          ? additions
+          : [...poses, ...additions, ...detailViews];
+      for (const [id, x, z, yaw, pitch] of views.filter(mine)) {
+        const pose = await visit(page, x, z, yaw, pitch);
         console.log(id, pose.x, pose.z, pose.y, pose.draws, pose.triangles);
         await save(page, "walk-" + id);
       }
+    }
+    // Continuous run on the sidewalk south of Franklin Field. The walker
+    // must cross several tree and lighting zones without catching an edge.
+    async function avenueRun() {
+      await visit(page, 500, 39.5, Math.PI / 2, 0.095);
+      await page.keyboard.down("Shift");
+      await page.keyboard.down("w");
+      await page.waitForFunction(() => window.campusSnapshot().x < 445, null, { timeout: 30000 });
+      await save(page, "colorado-avenue");
+      await page.waitForFunction(() => window.campusSnapshot().x < 363, null, { timeout: 40000 });
+      await page.keyboard.up("w");
+      await page.keyboard.up("Shift");
+      const avenue = await state(page);
+      assert(Math.abs(avenue.z - 39.5) < 1.5 && avenue.x < 363);
+      console.log("Colorado Avenue run", avenue.x, avenue.z, avenue.speed);
     }
     if (process.env.DETAIL) {
       await page.click("#walk");
@@ -518,9 +595,7 @@ async function verify(browser, url, output) {
         }
         await save(page, id);
       }
-      await page.close();
-      assert.deepEqual(errors, []);
-      return;
+      return page.close();
     }
     if (process.env.PROFILE || process.env.UMC || process.env.QUAD) {
       await page.click("#walk");
@@ -537,7 +612,7 @@ async function verify(browser, url, output) {
               ["mall", -53, 272, 0.26, 0.155],
             ];
       for (const [id, x, z, yaw, pitch] of routes) {
-        const pose = await visit(page, x, z, yaw, pitch);
+        const pose = await visit(page, x, z, yaw, pitch, 240);
         await save(page, "profile-" + id);
         await page.keyboard.down("Shift");
         await page.keyboard.down("w");
@@ -584,19 +659,24 @@ async function verify(browser, url, output) {
           }),
         );
       }
-      await page.close();
-      assert.deepEqual(errors, []);
-      return;
+      return page.close();
     }
-    if (process.env.TOUR || process.env.EXTRA) {
+    if (part === "tour") {
       await tour();
-      await page.close();
-      assert.deepEqual(errors, []);
-      return;
+      return page.close();
+    }
+    if (part === "avenue") {
+      await closeCamera();
+      await avenueRun();
+      await page.goto(url + "?shot=west");
+      await page.waitForFunction(() => window.__campusReady);
+      await save(page, "west");
+      return page.close();
     }
     const initial = await state(page);
     console.log("Start", initial);
-    assert(initial.avatar && initial.x === -100.75 && initial.triangles > 1000);
+    standing(initial, -100.75, -1.12);
+    assert(initial.x === -100.75);
     assert.equal(await page.title(), "CU Boulder Sim");
     assert.match(await page.locator(".brand").textContent(), /CU Boulder Sim/);
     assert.equal(await page.locator(".brand small").textContent(), "By Jack Long");
@@ -649,11 +729,7 @@ async function verify(browser, url, output) {
     await save(page, "door");
     await page.waitForSelector("#destinationGuide", { state: "hidden", timeout: 6000 });
     console.log("Norlin walk, distance and arrival passed.");
-    if (process.env.GUIDE_ONLY) {
-      await page.close();
-      assert.deepEqual(errors, []);
-      return;
-    }
+    if (process.env.GUIDE_ONLY) return page.close();
     await page.keyboard.press("m");
     await page.waitForSelector("#plan");
     await save(page, "map");
@@ -718,26 +794,10 @@ async function verify(browser, url, output) {
       assert(result.includes(name), term + " matched " + result);
     }
     await page.fill("#lookup", "");
-    const stops = [
-      "quad",
-      "portico",
-      "old-main",
-      "macky",
-      "umc",
-      "baker",
-      "varsity",
-      "sewall",
-      "folsom",
-      "farrand",
-      "rec",
-      "c4c",
-      "engineering","events","kittredge","law","creek","east","seec","village","cinc",
-    ];
-    for (const [i, id] of stops.entries()) {
+    assert.equal(await page.locator("#stops button").count(), stops.length);
+    for (const [i, [id]] of stops.entries()) {
       if (i) await page.click("#map");
-      await page.locator("#stops button").nth(i).click();
-      await page.waitForTimeout(350);
-      assert((await state(page)).avatar);
+      await goToStop(page, i);
       await save(page, id);
       console.log(id, await page.locator("#place").textContent());
     }
@@ -795,87 +855,82 @@ async function verify(browser, url, output) {
     const barrier = await state(page);
     assert(barrier.z > 34.8 && barrier.z < 35.5);
     console.log("Stadium stop", barrier.x, barrier.z);
-    await approaches(false);
-    // Continuous run on the sidewalk south of Franklin Field. The walker
-    // must cross several tree and lighting zones without catching an edge.
-    await visit(page, 500, 39.5, Math.PI / 2, 0.095);
-    await page.keyboard.down("Shift");
-    await page.keyboard.down("w");
-    await page.waitForFunction(() => window.campusSnapshot().x < 445, null, { timeout: 30000 });
-    await save(page, "colorado-avenue");
-    await page.waitForFunction(() => window.campusSnapshot().x < 363, null, { timeout: 40000 });
-    await page.keyboard.up("w");
-    await page.keyboard.up("Shift");
-    const avenue = await state(page);
-    assert(Math.abs(avenue.z - 39.5) < 1.5 && avenue.x < 363);
-    console.log("Colorado Avenue run", avenue.x, avenue.z, avenue.speed);
-    await page.keyboard.press("r");
-    if (!process.env.SKIP_TOUR) await tour();
-    await page.goto(url + "?shot=west");
-    await page.waitForFunction(() => window.__campusReady);
-    await save(page, "west");
     await page.close();
     console.log("Desk movement, zoom, jump, collision, map search and postcard passed.");
   }
-  assert(fs.existsSync(snapshot));
-  const phone = await browser.newPage({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  await phone.route(/^https?:/, (route) => route.abort());
-  phone.on("request", (r) => {
-    if (/^https?:/.test(r.url())) errors.push(r.url());
-  });
-  await ready(phone, pathToFileURL(path.resolve(snapshot)).href);
-  assert.equal(await phone.title(), "CU Boulder Sim");
-  await save(phone, "phone");
-  await phone.tap("#walk");
-  await phone.tap("#jump");
-  await phone.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.42);
-  await save(phone, "phone-jump");
-  await phone.waitForFunction(() => !window.campusSnapshot().airborne);
-  await pin(phone, "CASE", true);
-  await save(phone, "phone-guide");
-  await phone.tap("#clearDestination");
-  assert(await phone.isHidden("#destinationGuide"));
-  await pin(phone, "Norlin Library", true);
-  await phone.keyboard.down("w");
-  await phone.waitForFunction(() => window.campusSnapshot().x > -98);
-  await phone.keyboard.up("w");
-  assert((await meters(phone)) < 73);
-  await phone.tap("#map");
-  await save(phone, "phone-map");
-  const fit = await phone.locator("#panel").evaluate((e) => [e.scrollHeight, e.clientHeight]);
-  console.log("Portrait map content, available", fit);
-  assert(fit[0] <= fit[1] + 1);
-  assert.equal(await phone.locator("#stops button").count(), 23);
-  await phone.locator("#stops button").nth(1).tap();
-  assert.equal((await state(phone)).x, -61);
-  assert(await phone.locator("#destinationGuide").evaluate((el) => el.hidden));
-  console.log("Offline touch pin, cancel, movement and quick jump passed.");
-  await phone.keyboard.down("w");
-  await phone.waitForFunction(() => window.campusSnapshot().x > -60);
-  await phone.keyboard.up("w");
-  await norlin(phone, "phone-");
-  for (const [i, id] of ["varsity", "sewall", "folsom", "farrand", "rec", "c4c"].entries()) {
+  async function phoneCheck() {
+    assert(fs.existsSync(snapshot));
+    const phone = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await phone.route(/^https?:/, (route) => route.abort());
+    phone.on("request", (r) => {
+      if (/^https?:/.test(r.url())) errors.push(r.url());
+    });
+    await ready(phone, pathToFileURL(path.resolve(snapshot)).href);
+    assert.equal(await phone.title(), "CU Boulder Sim");
+    await save(phone, "phone");
+    await phone.tap("#walk");
+    await phone.tap("#jump");
+    await phone.waitForFunction(() => window.campusSnapshot().jumpHeight > 0.42);
+    await save(phone, "phone-jump");
+    await phone.waitForFunction(() => !window.campusSnapshot().airborne);
+    await pin(phone, "CASE", true);
+    await save(phone, "phone-guide");
+    await phone.tap("#clearDestination");
+    assert(await phone.isHidden("#destinationGuide"));
+    await pin(phone, "Norlin Library", true);
+    await phone.keyboard.down("w");
+    await phone.waitForFunction(() => window.campusSnapshot().x > -98);
+    await phone.keyboard.up("w");
+    assert((await meters(phone)) < 73);
     await phone.tap("#map");
-    await phone
-      .locator("#stops button")
-      .nth(6 + i)
-      .tap();
-    await phone.waitForTimeout(350);
-    await save(phone, "phone-" + id);
+    await save(phone, "phone-map");
+    const fit = await phone.locator("#panel").evaluate((e) => [e.scrollHeight, e.clientHeight]);
+    console.log("Portrait map content, available", fit);
+    assert(fit[0] <= fit[1] + 1);
+    assert.equal(await phone.locator("#stops button").count(), stops.length);
+    await goToStop(phone, 1, true);
+    assert.equal((await state(phone)).x, -61);
+    assert(await phone.locator("#destinationGuide").evaluate((el) => el.hidden));
+    console.log("Offline touch pin, cancel, movement and quick jump passed.");
+    await phone.keyboard.down("w");
+    await phone.waitForFunction(() => window.campusSnapshot().x > -60);
+    await phone.keyboard.up("w");
+    await norlin(phone, "phone-");
+    for (let i = 6; i < 12; i++) {
+      await phone.tap("#map");
+      await goToStop(phone, i, true);
+      await save(phone, "phone-" + stops[i][0]);
+    }
+    await phone.close();
+    console.log("Offline phone controls and movement passed.");
   }
-  await phone.close();
-  console.log("Offline phone controls and movement passed.");
+  const quarters = (part) => [0, 1, 2, 3].map((share) => () => desktop(part, share));
+  const { env } = process;
+  const jobs = [];
+  if (env.PHONE_ONLY) jobs.push(phoneCheck);
+  else if (env.APPROACHES) jobs.push(...quarters("doors"));
+  else if (env.DETAIL || env.PROFILE || env.UMC || env.QUAD) jobs.push(desktop);
+  else if (env.TOUR || env.EXTRA) jobs.push(...quarters("tour"));
+  else if (env.GUIDE_ONLY) jobs.push(desktop);
+  else {
+    jobs.push(desktop, ...quarters("doors"), () => desktop("avenue"));
+    if (!env.SKIP_TOUR) jobs.push(...quarters("tour"));
+    jobs.push(phoneCheck);
+  }
+  await together(jobs);
   assert.deepEqual(errors, []);
 }
 
 (async () => {
   const output = path.resolve(process.argv[2] || "checks.local");
   fs.mkdirSync(output, { recursive: true });
+  freshBuild();
   const { preview } = await import("vite");
+  // Vite takes the next free port when another run holds this one.
   const server = await preview({ preview: { host: "127.0.0.1", port: 5187, open: false } });
   let browser;
   try {

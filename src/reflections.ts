@@ -7,20 +7,17 @@ import {
 } from "three";
 import type { CampusWorld } from "./campus.ts";
 
-/** Capture the quad once from the west-facing windows. All the panes sample
+/** The quad seen once from the west-facing windows. All the panes sample
  * this shared, stationary view along the camera's reflected ray. */
-export function captureQuad(renderer: WebGLRenderer, campus: CampusWorld) {
-  const glass = campus.scene.getObjectByName("norlin-glass") as Mesh | undefined;
-  if (!glass) return;
+export function quadView(renderer: WebGLRenderer, campus: CampusWorld) {
+  const glass = campus.scene.getObjectByName("norlin-glass") as Mesh;
   const material = glass.material as MeshStandardMaterial;
   const target = new WebGLRenderTarget(768, 512);
   const probe = new PerspectiveCamera(106, 1.5, 0.3, 14500);
   probe.position.set(-36.7, campus.elevationAt(-37, -1) + 4.2, -1);
   probe.rotation.y = Math.PI / 2;
-  renderer.setRenderTarget(target);
-  renderer.render(campus.scene, probe);
-  renderer.setRenderTarget(null);
-  material.onBeforeCompile = (shader) => {
+  const plain = material.onBeforeCompile;
+  const mirrored: typeof plain = (shader) => {
     shader.uniforms.quadView = { value: target.texture };
     shader.fragmentShader =
       "uniform sampler2D quadView;\n" +
@@ -37,5 +34,16 @@ export function captureQuad(renderer: WebGLRenderer, campus: CampusWorld) {
       `,
       );
   };
-  material.needsUpdate = true;
+  /** The picture cannot sample itself, so the glass is plain until it is taken. */
+  function reflect(on: boolean) {
+    material.onBeforeCompile = on ? mirrored : plain;
+    material.needsUpdate = true;
+  }
+  function capture() {
+    renderer.setRenderTarget(target);
+    renderer.render(campus.scene, probe);
+    renderer.setRenderTarget(null);
+    reflect(true);
+  }
+  return { glass, target, reflect, capture };
 }

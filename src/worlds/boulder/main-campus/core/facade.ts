@@ -45,7 +45,6 @@ export interface Facade extends FacadeBatches {
   ring: Pt[];
   y0: number;
   datum: number;
-  levels: number;
   hallEave: number;
   mains: Pt[];
   elevationAt: (x: number, z: number) => number;
@@ -138,6 +137,16 @@ function addBox(bucket: Bucket, origin: Vec, x: Vec, y: Vec, z: Vec) {
   bucket.face([v[3], v[2], v[6], v[7]], y);
   bucket.face([v[0], v[3], v[7], v[4]], scale(x, -1));
   bucket.face([v[1], v[2], v[6], v[5]], x);
+}
+
+/** A box square to the axes, from its low corner and size. */
+export function cornerBox(b: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
+  addBox(b, { x, y, z }, { x: w, y: 0, z: 0 }, { x: 0, y: h, z: 0 }, { x: 0, y: 0, z: d });
+}
+
+/** The same box from its centre. */
+export function centredBox(b: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
+  cornerBox(b, x - w / 2, y - h / 2, z - d / 2, w, h, d);
 }
 
 function scale(v: Vec, s: number): Vec {
@@ -433,7 +442,6 @@ function addOpenings(
   doors: Pt[],
   recesses: Bay[],
   glass: Bay[],
-  depthScale = 1,
   yStart = y0 + 1.25,
   frames?: Bay[],
   type: "standard" | "paired" | "gallery" = "standard",
@@ -455,7 +463,7 @@ function addOpenings(
     const oz = -iz;
     // Socket into a narrow limestone surround. The glass is a single plane
     // just inside the projection of the sill, including on east-facing walls.
-    const depth = 0.115 * depthScale;
+    const depth = 0.115;
     const outward = depth * 0.37;
     const margin = len > 8 ? 1.15 : 0.58;
     const paired = type === "paired" && len > 8;
@@ -684,9 +692,7 @@ export {
   pushBay,
   addOpenings,
   addDoors,
-  scale,
   Bucket,
   type Pt,
-  type Vec,
   type Bay,
 };

@@ -34,6 +34,17 @@ export type Wall = (
   d1: number,
 ) => void;
 
+/** Borrow a material from the core campus buildings, which are built first. */
+export function campusMaterial(buildings: Group, name: string) {
+  const source = buildings.getObjectByName(name);
+  if (!(source instanceof Mesh)) throw new Error("Missing campus material source " + name);
+  return (source as Mesh<BufferGeometry, MeshStandardMaterial>).material;
+}
+
+/** Always a new material: look.ts recolours each one once. */
+export const finish = (color: number, roughness: number, metalness = 0) =>
+  new MeshStandardMaterial({ color, roughness, metalness });
+
 export function surface(polygons: P3[][], finish: "sandstone" | "tile") {
   const positions = polygons.flatMap((ring) =>
     ring.slice(2).flatMap((c, i) => {
@@ -61,7 +72,7 @@ export function extruded(points: P2[], depth: number, holes: P2[][] = []) {
   return new ExtrudeGeometry(shape, {
     bevelEnabled: false,
     depth,
-  }).toNonIndexed();
+  });
 }
 
 /** A solid whose north and south faces have the given x,y outline. */
@@ -218,10 +229,9 @@ export function masonryKit(
     );
   };
 
-  // Facade coordinates: `a` runs along the wall and `d` stands out from it.
   const onWall =
-    (side: Side, plane: number) =>
-    (m: MeshStandardMaterial, a0: number, a1: number, y0: number, y1: number, d0: number, d1: number) => {
+    (side: Side, plane: number): Wall =>
+    (m, a0, a1, y0, y1, d0, d1) => {
       const out = side === "S" || side === "E" ? 1 : -1;
       const p0 = plane + out * d0;
       const p1 = plane + out * d1;

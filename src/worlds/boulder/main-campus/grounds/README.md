@@ -35,9 +35,9 @@ Processed data is in `data/processed/boulder/main-campus/grounds/`.
 
 On 16 December 2026 the centerlines were 37.53 km of paths (footways, sidewalks, crossings, steps), 15.24 km of streets (including service drives, driveways, and parking aisles), 5.86 km of cycleways, and 0.12 km of arterial links. 99.7% of that length is one connected network. Parking aisles stay in, tagged `service=parking_aisle`, so lot circulation is not a hole.
 
-`width_m` is the OSM `width` tag when it exists (`width_source: "osm"`). Otherwise it comes from `lanes` or a class default (`"lanes"` or `"default"`). Defaults are ribbon widths for a mesh, not a survey. Missing surfaces default to concrete on walks and asphalt on streets, which is what the tagged majority of this campus is.
+`width_m` is the OSM `width` tag when it exists (`width_source: "osm"`). Otherwise it comes from `lanes` or a class default (`"lanes"` or `"default"`). Defaults are drawing widths, not a survey. Missing surfaces default to concrete on walks and asphalt on streets, which is what the tagged majority of this campus is.
 
-Athletic pitches and courts, including the Folsom Field turf, are not quads and are not in `greens.geojson`. The walks and streets around them are. Mesh builders lift walks a few centimeters above the lawns so the paths read; the GeoJSON elevation is unchanged.
+Athletic pitches and courts, including the Folsom Field turf, are not quads and are not in `greens.geojson`. The walks and streets around them are.
 
 ## What a student should recognize
 
@@ -50,7 +50,7 @@ python3 src/worlds/boulder/main-campus/grounds/build_grounds.py
 node --experimental-strip-types src/worlds/boulder/main-campus/grounds/validate.ts
 ```
 
-The build reads the OSM map extract and a 3DEP GeoTIFF. `buildGroundMeshes` and `buildGroundGroup` in `index.ts` turn the GeoJSON into ribbons and quad meshes. Pass the `three` module into `buildGroundGroup`; this folder does not import it.
+The build reads the OSM map extract and a 3DEP GeoTIFF. `src/terrain.ts` paints the result onto the ground.
 
 ## License
 

@@ -1,4 +1,5 @@
 import {
+  centredBox as box,
   addBox,
   addHip,
   addPyramid,
@@ -42,15 +43,6 @@ export function central(f: Facade): boolean {
   return true;
 }
 
-function box(b: Bucket, x: number, y: number, z: number, w: number, h: number, d: number) {
-  addBox(
-    b,
-    { x: x - w / 2, y: y - h / 2, z: z - d / 2 },
-    { x: w, y: 0, z: 0 },
-    { x: 0, y: h, z: 0 },
-    { x: 0, y: 0, z: d },
-  );
-}
 function roof(b: Bucket, x: number, z: number, w: number, d: number, y: number, h: number, pyramid = false) {
   const ring = [
     { x: x - w / 2, z: z - d / 2 },
@@ -157,7 +149,6 @@ function shell(f: Facade, material: Bucket, eave: number, custom: number[], skip
         f.building.entrances,
         f.recesses,
         f.glass,
-        1,
         f.datum + 1.06,
         f.frames,
         "standard",

@@ -1,6 +1,7 @@
 import { surfaces, districtWalls, banks, rails, ringOf } from "./districts.ts";
+import { nearSet, ringSet } from "./rings.ts";
 import { campusDaylight } from "./daylight.ts";
-import { applyLook, installLook, reach } from "./look.ts";
+import { applyLook, installLook, massingReach } from "./look.ts";
 import { farCanopy } from "./worlds/boulder/main-campus/landscape/farCanopy.ts";
 import { createHistoric, historicRings } from "./historic.ts";
 import { createArts } from "./arts.ts";
@@ -16,9 +17,10 @@ import {
   dynamicVisibility,
   instanceVisibility,
 } from "./visibility.ts";
-import type { Camera, Frustum } from "three";
+import type { Camera, Frustum, LoadingManager } from "three";
 import { publicCourts, fieldThresholds } from "./courts.ts";
 import { createVarsity } from "./varsity.ts";
+import { bridgeWalk, excludesTree, lakeRings } from "./varsitySite.ts";
 import { createFolsom, folsomRings, gradeFolsom } from "./folsom.ts";
 import { createKoelbel, gradeLeeds } from "./koelbel.ts";
 import { createEngineering } from "./engineering.ts";
@@ -32,20 +34,18 @@ import { mergeStatic } from "./landmarkMesh.ts";
 import { createSewall, sewallRings, sewallObstacles, sewallField } from "./sewall.ts";
 import farrand from "../data/processed/boulder/main-campus/core/farrand.json" with { type: "json" };
 import { createBicycles } from "./bicycles.ts";
-import { mackyWalk, mackyRails } from "./worlds/boulder/main-campus/core/quad.ts";
+import { mackyWalk, mackyRails, mackyTurrets } from "./worlds/boulder/main-campus/core/quad.ts";
 import { regentPlanters, regentWalk } from "./worlds/boulder/main-campus/core/halls.ts";
 import { oldMainDetails } from "./oldMain.ts";
 import { addFoothills } from "./foothills.ts";
 import { terraceFurniture } from "./terrace.ts";
 import {
-  LoadingManager,
   TextureLoader,
   InstancedMesh,
   Color,
   DirectionalLight,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
   PCFSoftShadowMap,
   PMREMGenerator,
   Scene,
@@ -53,13 +53,14 @@ import {
   SphereGeometry,
   WebGLRenderer,
   BackSide,
+  BufferGeometry,
   Box3,
   Vector3,
   CustomToneMapping,
   SRGBColorSpace,
 } from "three";
 
-import { fromCoordinate } from "./worlds/boulder/main-campus/grounds/index.ts";
+import { fromCoordinate } from "./worlds/boulder/main-campus/grounds/coordinates.ts";
 import type {
   GeoCollection,
   GreenProps,
@@ -74,23 +75,19 @@ import {
   type CanopyTier,
 } from "./worlds/boulder/main-campus/landscape/createLandscape.ts";
 import {
-  greens,
   mappedTrees,
   placeCampusTrees,
   treeZones,
 } from "./worlds/boulder/main-campus/landscape/index.ts";
 import type { TreeInstance } from "./worlds/boulder/main-campus/landscape/types.ts";
-import {
-  coreBuildings,
-  createCoreBuildings,
-  mackyTurrets,
-} from "./worlds/boulder/main-campus/core/buildings.ts";
+import { createCoreBuildings } from "./worlds/boulder/main-campus/core/buildings.ts";
+import { coreBuildings } from "./worlds/boulder/main-campus/core/footprints.ts";
 import { interpolateCells, continuousHeight, campusSurface, groundsMap, lawnBlades } from "./terrain.ts";
 import { norlinWalkway } from "./worlds/boulder/main-campus/core/norlin.ts";
 import { createUmc, umcThreshold } from "./umc.ts";
 
 /** Full population radius. Selected distant crowns frame the longer sightlines. */
-export const TREE_RADIUS_M = 190;
+const TREE_RADIUS_M = 190;
 /** How far windows and small building parts are drawn, in metres. */
 const DETAIL_RADIUS_M = 720;
 
@@ -98,8 +95,9 @@ const DETAIL_RADIUS_M = 720;
 export const SPAWN = { x: -100.75, z: -1.12 };
 
 export const roads = JSON.parse(roadsRaw) as GeoCollection<LineProps>;
+const greens = JSON.parse(greensRaw) as GeoCollection<GreenProps>;
 
-export interface NearTrunk {
+interface NearTrunk {
   x: number;
   z: number;
   r: number;
@@ -120,7 +118,7 @@ export interface CampusWorld {
   walks: number[][][];
 }
 
-export function createCampus(renderer: WebGLRenderer, manager = new LoadingManager()): CampusWorld {
+export function createCampus(renderer: WebGLRenderer, manager: LoadingManager): CampusWorld {
   renderer.outputColorSpace = SRGBColorSpace;
   // The curve in look.ts keeps each surface on its palette hue. Filmic
   // curves mute the reds and crush the shade.
@@ -133,14 +131,12 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const scene = new Scene();
   const hillsInView = addFoothills(scene, manager, (x, z) => elevationAt(x, z));
   const loader = new TextureLoader(manager);
-  const sky = loader.load("./textures/sky.webp");
-  sky.colorSpace = SRGBColorSpace;
   scene.environment = outdoorEnvironment(renderer);
   scene.environmentIntensity = 0.46;
 
   const mobile = Math.min(window.innerWidth, window.innerHeight) < 760;
   // Ground and buildings run out into the haze. Phones stop sooner.
-  const massing = reach(mobile).massing;
+  const massing = massingReach(mobile);
   const sun = new DirectionalLight(0xffdfb5, 3.5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1536 : 3072, mobile ? 1536 : 3072);
@@ -158,14 +154,14 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   scene.add(sun);
   scene.add(sun.target);
 
-  const daylight = campusDaylight(scene, renderer, sky, sun);
+  const daylight = campusDaylight(scene, renderer, sun);
 
   const lake = createVarsity(gradeLeeds(gradeEngineering(gradeFolsom(buildElevation()))));
   const elevationAt = lake.terrain;
   scene.add(lake.group);
   const terrace = norlinWalkway(elevationAt);
   const fields = [sewallField, farrand.ring, franklinField.ring];
-  const ground = groundsMap(roads, JSON.parse(plazasRaw) as GeoCollection<PlazaProps>, mobile, fields);
+  const ground = groundsMap(roads, JSON.parse(plazasRaw) as GeoCollection<PlazaProps>, greens, mobile, fields);
   const rings = coreBuildings.map((building) => building.ring.map(([x, z]) => ({ x, z })));
   rings.push(
     ...sewallRings,
@@ -192,9 +188,12 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const bikes = createBicycles(elevationAt);
   scene.add(bikes.group);
   rings.push(...bikes.rings);
+  const built = ringSet(rings);
+  const onPitch = ringSet(pitches);
+  const inFringe = ringSet(fringeFootprints);
   const trees = placeCampusTrees(treeZones, mappedTrees)
-    .filter((tree) => !rings.some((ring) => inside(tree.x, tree.z, ring)))
-    .filter(({ x, z }) => !lake.excludesTree(x, z) && !pitches.some((ring) => inside(x, z, ring)))
+    .filter((tree) => !built(tree.x, tree.z))
+    .filter(({ x, z }) => !excludesTree(x, z) && !onPitch(x, z))
     .filter((tree) => !blocksFacade(tree))
     .filter(
       (tree) =>
@@ -207,6 +206,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     .map((tree) => ({ ...tree, crown: tree.crown * (tree.form === "broadleaf" ? 1.38 : 1.1) }));
   // Streets on the Hill and the north fringe lie beyond the tree survey.
   // Stagger the planting, preserving sidewalks and a buffer at walls.
+  const planted = nearSet(trees);
   let seed = 59177;
   const scatter = () => (seed = Math.imul(seed, 48271) >>> 0) / 4294967296;
   for (let i = 0; i < 1700; i++) {
@@ -215,21 +215,11 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     const hill = z > 158 && x < Math.min(40, z * 0.95 - 412);
     const fringe = z < -216 || (z > 430 && x < 410) || (x > 535 && z > 45);
     if (!hill && !fringe) continue;
-    if (fringeFootprints.some((ring) => inside(x, z, ring))) continue;
+    if (inFringe(x, z)) continue;
     if (x < -366 && Math.abs(z + 140) < 7) continue;
     if (x > 520 && (Math.abs(z - 322) < 8 || (z > 51 && z < 69))) continue;
-    if (ground.onPaving(x, z) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 90)) continue;
-    if (
-      rings.some(
-        (r) =>
-          inside(x, z, r) ||
-          inside(x - 3, z, r) ||
-          inside(x + 3, z, r) ||
-          inside(x, z - 3, r) ||
-          inside(x, z + 3, r),
-      )
-    )
-      continue;
+    if (ground.onPaving(x, z) || planted.near(x, z, 90)) continue;
+    if (built(x, z, 3)) continue;
     const pine = scatter() < 0.22;
     const height = 9 + scatter() * 9;
     const tree: TreeInstance = {
@@ -241,7 +231,10 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       mapped: false,
       form: pine ? "conifer" : "broadleaf",
     };
-    if (!blocksFacade(tree)) trees.push(tree);
+    if (!blocksFacade(tree)) {
+      trees.push(tree);
+      planted.add(tree);
+    }
   }
   // Street trees on the east verge of Franklin Field, clear of the turf.
   for (let i = 0; i < 14; i++) {
@@ -278,7 +271,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   for (let i = 0; i < 64; i++) {
     const x = 49 + i * 7.4,
       z = -288 - scatter() * 33;
-    if (ground.onPaving(x, z) || fringeFootprints.some((r) => inside(x, z, r))) continue;
+    if (ground.onPaving(x, z) || inFringe(x, z)) continue;
     trees.push({
       x,
       z,
@@ -291,7 +284,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   }
   trees.push(...perimeterTrees);
   const entranceTrees = new Set<TreeInstance>();
-  // Specimen trees frame the west terrace and the edges of the UMC court.
+  // Specimen trees frame Norlin's west terrace and quad, C4C, Baker and Macky.
   for (const [x, z, height, crown, pine] of [
     [482, 428, 10, 3.6, 0],
     [521, 427, 12, 4.4, 0],
@@ -328,7 +321,7 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   trees.push(...ground.extraTrees.filter((tree) => !blocksFacade(tree)));
   rings.push(...districtWalls);
   // The same continuous surface carries both lawns and paths here.
-  const landscape = createMainCampusLandscape({ greens, trees, elevationAt, includeLawn: false });
+  const landscape = createMainCampusLandscape({ trees });
   scene.add(landscape);
   const furniture = terraceFurniture(elevationAt);
   scene.add(furniture.group);
@@ -355,9 +348,9 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     createSouth(elevationAt, buildings),
     createSewall(elevationAt, buildings),
     createFolsom(elevationAt, buildings),
-    createKoelbel(elevationAt, buildings).group,
-    createEngineering(elevationAt, buildings).group,
-    createDalWard(elevationAt, buildings).group,
+    createKoelbel(elevationAt, buildings),
+    createEngineering(elevationAt, buildings),
+    createDalWard(buildings),
     createEventsCenter(elevationAt, buildings),
     createFiske(elevationAt, buildings),
     createKittredge(elevationAt, buildings),
@@ -380,13 +373,11 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   ]);
 
   const nearTrunks: NearTrunk[] = [];
-  const color = new Color();
-  const matrix = new Matrix4();
 
   const tiers = landscape.userData.tiers as CanopyTier[];
   const treesInView = tiers.flatMap(({ mesh }) => [
     dynamicVisibility(mesh, 0.6),
-    dynamicVisibility(farTier(mesh), 0.6),
+    dynamicVisibility(mesh.userData.far as InstancedMesh, 0.6),
   ]);
   const terrainInView = terrainVisibility(field.geometry);
   const masonry = [...buildings.children, ...field.children].flatMap((child) => {
@@ -424,12 +415,21 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   ]);
   terraceGroup.getObjectByName("norlin-sandstone")!.renderOrder = -2;
   const sunlight = new Vector3();
+  // True while the camera, trees and light stay where the last pass saw them.
+  let settled = false;
   function cull(camera: Camera, clear = false) {
-    view.reach = clear ? Infinity : massing;
+    const limit = clear ? Infinity : massing;
+    if (limit !== view.reach) settled = false;
+    view.reach = limit;
     // Turning or resizing while standing still can reveal new shadows
     // before the next scheduled refresh. The initial probe keeps all casters.
     sunlight.subVectors(sun.target.position, sun.position);
-    if (view.update(camera, sunlight)) sun.shadow.needsUpdate = true;
+    if (view.update(camera, sunlight)) {
+      sun.shadow.needsUpdate = true;
+      settled = false;
+    }
+    if (settled) return view;
+    settled = true;
     cullLandmarks(view, sun.shadow.getFrustum());
     for (const batch of treesInView) batch.cull(view);
     grass.update(view, camera.position);
@@ -450,34 +450,48 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   const horizonTrees = farCanopy(trees, elevationAt, (tree) => range.get(tree)!, massing);
   scene.add(horizonTrees.group);
   instanceBatches.push(...horizonTrees.filters);
+  // Trees never move, so keep the place and tint of each one near the walker.
+  // x, z and range for each tree, flat so the scan of all of them is quick.
+  const spots = new Float64Array(trees.flatMap((tree) => [tree.x, tree.z, range.get(tree)!]));
+  type Pose = { matrix: Matrix4; tint: Color } | null;
+  const poses: (Pose[] | undefined)[] = trees.map(() => undefined);
+  const poseOf = (tree: TreeInstance): Pose[] =>
+    tiers.map(({ accepts, place, tint }) => {
+      if (!accepts(tree)) return null;
+      const matrix = new Matrix4();
+      place(tree, matrix, elevationAt(tree.x, tree.z) + 0.03);
+      return { matrix, tint: new Color(tint(tree)) };
+    });
   const compact = (x: number, z: number) => {
+    settled = false;
     horizonTrees.compact(x, z);
-    const near: TreeInstance[] = [];
-    for (const tree of trees) {
-      const dx = tree.x - x;
-      const dz = tree.z - z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 <= range.get(tree)! ** 2) near.push(tree);
+    const near: number[] = [];
+    for (let i = 0; i < trees.length; i++) {
+      const dx = spots[i * 3] - x;
+      const dz = spots[i * 3 + 1] - z;
+      if (dx * dx + dz * dz <= spots[i * 3 + 2] ** 2) {
+        near.push(i);
+        poses[i] ??= poseOf(trees[i]);
+      } else poses[i] = undefined;
     }
     nearTrunks.length = 0;
     const shadow2 = 72 * 72;
-    for (const tier of tiers) {
-      const far = farTier(tier.mesh);
+    for (const [t, tier] of tiers.entries()) {
+      const far = tier.mesh.userData.far as InstancedMesh;
       let nearCount = 0;
       let farCount = 0;
-      for (const tree of near) {
-        if (!tier.accepts(tree)) continue;
-        const groundY = elevationAt(tree.x, tree.z) + 0.03;
-        tier.place(tree, matrix, groundY);
+      for (const i of near) {
+        const pose = poses[i]![t];
+        if (!pose) continue;
+        const tree = trees[i];
         const dx = tree.x - x;
         const dz = tree.z - z;
         const casting = dx * dx + dz * dz <= shadow2 || entranceTrees.has(tree);
         const mesh = casting ? tier.mesh : far;
         const index = casting ? nearCount : farCount;
-        mesh.setMatrixAt(index, matrix);
-        mesh.geometry.getAttribute("treeRange").setX(index, range.get(tree)!);
-        color.setStyle(tier.tint(tree));
-        mesh.setColorAt(index, color);
+        mesh.setMatrixAt(index, pose.matrix);
+        mesh.geometry.getAttribute("treeRange").setX(index, spots[i * 3 + 2]);
+        mesh.setColorAt(index, pose.tint);
         if (casting) nearCount += 1;
         else farCount += 1;
       }
@@ -485,25 +499,27 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
       far.count = farCount;
     }
     for (const batch of treesInView) batch.refresh();
-    for (const tree of near) {
+    for (const i of near) {
+      const tree = trees[i];
       if ((tree.x - x) ** 2 + (tree.z - z) ** 2 > 32 * 32) continue;
-      if (tree.form !== "broadleaf" && tree.form !== "conifer") continue;
       nearTrunks.push({ x: tree.x, z: tree.z, r: Math.max(0.18, tree.trunk) });
     }
   };
+
+  separateBindings(scene);
 
   return {
     scene,
     sun,
     daylight,
-    elevationAt: courtWalk(oldMain.walk(mackyWalk(regentWalk(lake.walk(terrace.elevationAt))))),
+    elevationAt: courtWalk(oldMain.walk(mackyWalk(regentWalk(bridgeWalk(terrace.elevationAt))))),
     // The camera can swing over the low stair rails and bridge parapets.
     cameraRings: [...rings, ...courts.tall, ...southLamps],
     rings: [
       ...rings,
       ...banks,
       ...rails.map(ringOf),
-      ...lake.rings,
+      ...lakeRings,
       ...oldMain.rings,
       ...mackyRails,
       ...regentPlanters,
@@ -516,7 +532,6 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
     cull,
     nearTrunks,
     trunks: trees
-      .filter((t) => t.form === "broadleaf" || t.form === "conifer")
       .map(({ x, z, trunk }) => ({ x, z, r: Math.max(0.18, trunk) })),
     walks: [
       ...roads.features
@@ -528,7 +543,8 @@ export function createCampus(renderer: WebGLRenderer, manager = new LoadingManag
   };
 }
 
-/** Procedural crowns in front of the three facades, and on the lawn sightlines, come out. */
+/** True where a tree would block a facade, entrance, walk or lawn sightline.
+ * Rules after the mapped check spare surveyed trees. */
 function blocksFacade(tree: TreeInstance): boolean {
   // The limestone bay and balcony on the UMC west front.
   if (tree.x > -145 && tree.x < -98 && tree.z > 195 && tree.z < 235) return true;
@@ -626,18 +642,25 @@ function blocksFacade(tree: TreeInstance): boolean {
   return false;
 }
 
-function farTier(mesh: InstancedMesh): InstancedMesh {
-  const existing = mesh.userData.far as InstancedMesh | undefined;
-  if (existing) return existing;
-  const far = new InstancedMesh(mesh.geometry, mesh.material, mesh.instanceMatrix.count);
-  far.name = `${mesh.name}-far`;
-  far.castShadow = false;
-  far.receiveShadow = true;
-  far.frustumCulled = false;
-  far.count = 0;
-  mesh.parent?.add(far);
-  mesh.userData.far = far;
-  return far;
+/** three keeps attribute bindings per geometry, so instanced meshes sharing one
+ * rebind everything at each draw. Give each its own object over the same buffers. */
+function separateBindings(scene: Scene) {
+  const taken = new Set<BufferGeometry>();
+  scene.traverse((child) => {
+    if (!(child instanceof InstancedMesh)) return;
+    const shared = child.geometry as BufferGeometry;
+    if (!taken.has(shared)) {
+      taken.add(shared);
+      return;
+    }
+    const own = new BufferGeometry();
+    own.setIndex(shared.index);
+    for (const [name, attribute] of Object.entries(shared.attributes)) own.setAttribute(name, attribute);
+    own.groups = shared.groups;
+    own.boundingBox = shared.boundingBox;
+    own.boundingSphere = shared.boundingSphere;
+    child.geometry = own;
+  });
 }
 
 function outdoorEnvironment(renderer: WebGLRenderer) {
@@ -681,10 +704,8 @@ function buildElevation(): (x: number, z: number) => number {
       add(point.x, point.y, point.z);
     }
   }
-  const greens = JSON.parse(greensRaw) as GeoCollection<GreenProps>;
   for (const feature of greens.features) {
     const ring = (feature.geometry.coordinates as number[][][])[0];
-    if (!ring) continue;
     for (const position of ring) {
       const point = fromCoordinate(position);
       add(point.x, point.y, point.z);
@@ -693,14 +714,4 @@ function buildElevation(): (x: number, z: number) => number {
   const height = new Map<string, number>();
   for (const [key, slot] of grid) height.set(key, slot.sum / slot.n);
   return continuousHeight(interpolateCells(height, cell), cell);
-}
-
-function inside(x: number, z: number, ring: { x: number; z: number }[]): boolean {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i];
-    const b = ring[j];
-    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) hit = !hit;
-  }
-  return hit;
 }

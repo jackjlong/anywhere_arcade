@@ -1,4 +1,5 @@
 import {
+  cornerBox,
   addBox,
   addCornice,
   addDoors,
@@ -23,7 +24,6 @@ type Rhythm = {
   h: number;
   sill: number;
   floor: number;
-  paired?: boolean;
 };
 
 type Spec = {
@@ -32,7 +32,6 @@ type Spec = {
   rise: number;
   wall?: "walls" | "buff" | "rose";
   roof?: "tile" | "slate";
-  parapet?: boolean;
   gable?: boolean;
   rhythm: Rhythm;
   skip?: (x: number, z: number) => boolean;
@@ -62,7 +61,7 @@ interface Front {
 // Information Science, University Club, Ramírez and the Admin Center is a guess
 // where a mapped walk ends. The other `door` rows are guesses at the middle of
 // the longest wall.
-export const fronts: Front[] = [
+const fronts: Front[] = [
   { hall: "Carlson Gymnasium", x: 178.08, z: -84.97, out: [-1, 0], width: 10.6, rise: 2.15, landing: 1.3, tread: 0.4, cheeks: false },
   { hall: "Department of Economics", x: -305.3, z: 107.8, out: [1, 0], width: 4.4, rise: 0.45, landing: 1.7, look: "portal" },
   { hall: "Department of Economics", x: -305.5, z: 80.7, out: [1, 0], width: 4.4, rise: 1.1, landing: 1.7, look: "portal" },
@@ -93,7 +92,7 @@ export const fronts: Front[] = [
 
 type WingCut = { axis: "x" | "z"; side: "le" | "ge"; cut: number; drop: number };
 
-// Remaining Main Campus halls that still fall through to the generic shell.
+// Main Campus halls without their own district file.
 // Footprints stay on the OSM rings. Heights, bay counts and trim are photo estimates.
 // Photographs are references, never textures.
 export function halls(facade: Facade): boolean {
@@ -194,6 +193,12 @@ export function halls(facade: Facade): boolean {
     default:
       return false;
   }
+  finishDoors(f);
+  return true;
+}
+
+/** Front steps, then the doors standing at their own sills. */
+export function finishDoors(f: Facade) {
   for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
   addDoors(
     f.doors,
@@ -204,7 +209,6 @@ export function halls(facade: Facade): boolean {
     f.glass,
     (x, z) => sillAt(f, x, z),
   );
-  return true;
 }
 
 function bounds(ring: Pt[]) {
@@ -251,7 +255,7 @@ function longestEdge(ring: Pt[]): Edge {
   return edges(ring).sort((a, b) => b.len - a.len)[0];
 }
 
-function faceNear(ring: Pt[], x: number, z: number, minLen = 6): Edge | undefined {
+function faceNear(ring: Pt[], x: number, z: number, minLen: number): Edge | undefined {
   return edges(ring)
     .filter((e) => e.len >= minLen)
     .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
@@ -262,12 +266,8 @@ function clipWing(ring: Pt[], cut: WingCut, wing: boolean): Pt[] {
   return cut.axis === "x" ? clipX(ring, cut.cut, side) : clipZ(ring, cut.cut, side);
 }
 
-function cover(f: Facade, eave: number, rise: number, spec: Pick<Spec, "parapet" | "gable" | "roof"> = {}, ring = f.ring) {
+function cover(f: Facade, eave: number, rise: number, spec: Pick<Spec, "gable" | "roof"> = {}, ring = f.ring) {
   const tiles = roofOf(f, spec.roof);
-  if (spec.parapet) {
-    addCornice(f.trim, ring, eave + 0.55);
-    return;
-  }
   if (spec.gable) {
     addSouthGable(tiles, ring, eave, rise, 0.48);
     return;
@@ -290,7 +290,7 @@ function cover(f: Facade, eave: number, rise: number, spec: Pick<Spec, "parapet"
   }
 }
 
-function punch(f: Facade, spec: Spec, top: number, ring = f.ring) {
+function punch(f: Facade, spec: Pick<Spec, "stories" | "rhythm" | "skip">, top: number, ring = f.ring) {
   const { rhythm } = spec;
   for (const [i, a] of ring.entries()) {
     const b = ring[(i + 1) % ring.length];
@@ -316,15 +316,9 @@ function punch(f: Facade, spec: Spec, top: number, ring = f.ring) {
         const sill = rhythm.sill + floor * rhythm.floor;
         if (sill + rhythm.h > top - f.datum - 0.35) continue;
         if (sill < ground + 0.2 || sill < over) continue;
-        if (rhythm.paired) {
-          g.light(u - 0.62, sill, rhythm.w, rhythm.h);
-          g.light(u + 0.62, sill, rhythm.w, rhythm.h);
-          g.course(f.trim, u, sill - 0.12, 0.11, rhythm.w * 2 + 1.45, 0.13, 0.24);
-        } else {
-          g.light(u, sill, rhythm.w, rhythm.h);
-          g.course(f.trim, u, sill - 0.11, 0.1, rhythm.w + 0.28, 0.12, 0.22);
-          g.course(f.trim, u, sill + rhythm.h + 0.08, 0.09, rhythm.w + 0.32, 0.14, 0.2);
-        }
+        g.light(u, sill, rhythm.w, rhythm.h);
+        g.course(f.trim, u, sill - 0.11, 0.1, rhythm.w + 0.28, 0.12, 0.22);
+        g.course(f.trim, u, sill + rhythm.h + 0.08, 0.09, rhythm.w + 0.32, 0.14, 0.2);
       }
     }
   }
@@ -332,7 +326,7 @@ function punch(f: Facade, spec: Spec, top: number, ring = f.ring) {
 
 function academic(f: Facade, spec: Spec) {
   const top = f.datum + spec.eave;
-  addWalls(wallOf(f, spec.wall), f.ring, f.y0 - 0.7, spec.parapet ? top + 0.7 : top);
+  addWalls(wallOf(f, spec.wall), f.ring, f.y0 - 0.7, top);
   addCornice(f.trim, f.ring, top);
   cover(f, top, spec.rise, spec);
   punch(f, spec, top);
@@ -350,11 +344,11 @@ function stack(f: Facade, x: number, z: number, eave: number, arched: boolean, w
   roof(f, x, z, 1.38, 1.08, eave + h, 0.42);
 }
 
-function quoins(f: Facade, eave: number, wall: Bucket = f.trim) {
+function quoins(f: Facade, eave: number) {
   const box = bounds(f.ring);
   for (const x of [box.minX, box.maxX])
     for (const z of [box.minZ, box.maxZ])
-      addBox(wall, { x: x - 0.24, y: f.datum - 0.1, z: z - 0.24 }, { x: 0.48, y: 0, z: 0 }, { x: 0, y: eave - 0.2, z: 0 }, { x: 0, y: 0, z: 0.48 });
+      addBox(f.trim, { x: x - 0.24, y: f.datum - 0.1, z: z - 0.24 }, { x: 0.48, y: 0, z: 0 }, { x: 0, y: eave - 0.2, z: 0 }, { x: 0, y: 0, z: 0.48 });
 }
 
 // The dormitories east of the Rec Center share one plan in the photographs: a
@@ -378,13 +372,13 @@ function residence(f: Facade, spec: { stories: number; eave: number; spacing: nu
   }
   punch(
     f,
-    { stories, eave: spec.eave, rise: 0, rhythm: { spacing, w: 1.08, h: stories > 2 ? 1.62 : 1.78, sill: 0.92, floor: 3.08 } },
+    { stories, rhythm: { spacing, w: 1.08, h: stories > 2 ? 1.62 : 1.78, sill: 0.92, floor: 3.08 } },
     top,
     main,
   );
   const tall = low - f.datum - 3.25;
-  punch(f, { stories: 1, eave: low - f.datum, rise: 0, rhythm: { spacing: 4.4, w: 1.9, h: 2.3, sill: tall, floor: 3 } }, low, wing);
-  punch(f, { stories: 1, eave: low - f.datum, rise: 0, rhythm: { spacing: 4.4, w: 1.5, h: 0.5, sill: 0.3, floor: 3 } }, low, wing);
+  punch(f, { stories: 1, rhythm: { spacing: 4.4, w: 1.9, h: 2.3, sill: tall, floor: 3 } }, low, wing);
+  punch(f, { stories: 1, rhythm: { spacing: 4.4, w: 1.5, h: 0.5, sill: 0.3, floor: 3 } }, low, wing);
 
   // The attic storey starts at the wing and runs back over the main block.
   const box = bounds(main);
@@ -431,7 +425,7 @@ function arch(f: Facade, x: number, z: number, ax: number, az: number, y: number
   const n = g.point(0, 0, 1);
   const o = g.point(0, 0, 0);
   const outward = { x: n.x - o.x, y: 0, z: n.z - o.z };
-  const steps = r > 1.4 ? 12 : 8;
+  const steps = 8;
   for (let i = 0; i < steps; i++) {
     const a = (i * Math.PI) / steps,
       b = ((i + 1) * Math.PI) / steps;
@@ -441,12 +435,12 @@ function arch(f: Facade, x: number, z: number, ax: number, az: number, y: number
   }
 }
 
-function frontAt(f: Facade, x: number, z: number, reach = 1.4) {
-  return fronts.find((s) => s.hall === f.building.name && Math.hypot(s.x - x, s.z - z) < reach);
+function frontAt(f: Facade, x: number, z: number) {
+  return fronts.find((s) => s.hall === f.building.name && Math.hypot(s.x - x, s.z - z) < 1.4);
 }
 
 /** Door sill height: the landing where there are steps, otherwise the ground. */
-export function sillAt(f: Facade, x: number, z: number) {
+function sillAt(f: Facade, x: number, z: number) {
   const s = frontAt(f, x, z);
   return s ? flight(s, f.elevationAt).sill : f.elevationAt(x, z);
 }
@@ -476,7 +470,7 @@ function flight(s: Front, ground: Facade["elevationAt"]) {
   return { sill, foot: at(run), landing, tread, count, run };
 }
 
-export function frontSteps(f: Facade, s: Front) {
+function frontSteps(f: Facade, s: Front) {
   const { sill, foot, landing, tread, count, run } = flight(s, f.elevationAt);
   const g = elevation(f, s.x, s.z, sill, -s.out[1], s.out[0]);
   // The lowest ground under the flight keeps every block buried on a slope.
@@ -629,7 +623,7 @@ function denison(f: Facade) {
   addWalls(f.buff, f.ring, f.y0 - 0.7, eave + 0.85);
   addCornice(f.trim, f.ring, eave);
   addCornice(f.trim, f.ring, eave + 0.62);
-  punch(f, { stories: 2, eave: 8.85, rise: 0, parapet: true, rhythm: { spacing: 2.85, w: 0.92, h: 2.15, sill: 1.12, floor: 3.48 } }, eave);
+  punch(f, { stories: 2, rhythm: { spacing: 2.85, w: 0.92, h: 2.15, sill: 1.12, floor: 3.48 } }, eave);
   const east = edges(f.ring)
     .filter((e) => e.x > -210 && e.len > 8)
     .sort((a, b) => b.len - a.len)[0];
@@ -734,7 +728,7 @@ function economics(f: Facade) {
   stack(f, -314.1, 96.2, f.datum + 11.55, true);
   stack(f, -314.1, 110.4, f.datum + 11.55, true);
   const wing = clipZ(f.ring, 108.2, "ge");
-  if (wing.length >= 3) addHip(f.tile, wing, f.datum + 8.35, 2.15, 0.5);
+  addHip(f.tile, wing, f.datum + 8.35, 2.15, 0.5);
 }
 
 function curtis(f: Facade) {
@@ -773,8 +767,6 @@ function clareSmall(f: Facade) {
     { ...f, datum: base - 4.9 },
     {
       stories: 3,
-      eave: eave + 4.9,
-      rise: 0,
       rhythm: { spacing: 3.45, w: 1.3, h: 2.4, sill: 3.2, floor: 4.9 },
       skip: (x, z) => (z > -193 && x > 39) || (x < 40 && z > -195),
     },
@@ -784,7 +776,6 @@ function clareSmall(f: Facade) {
   // Local u runs west, so the bays east of the door are negative.
   const bays = [5, 8.4, 11.8, ...Array.from({ length: 13 }, (_, i) => -5 - i * 3.4)];
   for (const u of bays) {
-    if (door.x - u > 98.6) continue;
     const grade = f.elevationAt(door.x - u, -191.4) - base;
     g.course(f.trim, u, 2.75, 0.1, 1.78, 8.75, 0.12);
     g.light(u, 3.2, 1.35, 2.3);
@@ -853,7 +844,7 @@ function armory(f: Facade) {
   addWalls(f.walls, f.ring, f.y0 - 0.7, eave + 1.15);
   addCornice(f.trim, f.ring, eave);
   addWalls(f.trim, f.ring, eave + 0.55, eave + 1.15, 0.32);
-  punch(f, { stories: 3, eave: 11.65, rise: 0, parapet: true, rhythm: { spacing: 3.15, w: 0.92, h: 2.05, sill: 1.22, floor: 3.28 }, skip: (x, z) => z > -236 && x < -258 }, eave);
+  punch(f, { stories: 3, rhythm: { spacing: 3.15, w: 0.92, h: 2.05, sill: 1.22, floor: 3.28 }, skip: (x, z) => z > -236 && x < -258 }, eave);
   const south = edges(f.ring)
     .filter((e) => e.z > -232 && e.len > 8)
     .sort((a, b) => b.len - a.len)[0] ?? longestEdge(f.ring);
@@ -865,13 +856,7 @@ function armory(f: Facade) {
     [1.4, 1.85],
     [2.6, 2.55],
   ] as const) {
-    addBox(
-      f.walls,
-      { x: (box.minX + box.maxX) / 2 - 2.55, y: eave + 1.15, z: box.maxZ - dz },
-      { x: 5.1, y: 0, z: 0 },
-      { x: 0, y: h, z: 0 },
-      { x: 0, y: 0, z: 0.42 },
-    );
+    cornerBox(f.walls, (box.minX + box.maxX) / 2 - 2.55, eave + 1.15, box.maxZ - dz, 5.1, h, 0.42);
   }
 }
 
@@ -888,7 +873,7 @@ function mathematics(f: Facade) {
     addHip(f.tile, curve, f.datum + 10.55, 1.15, 0.48);
     punch(
       f,
-      { stories: 3, eave: 10.55, rise: 1.15, rhythm: { spacing: 3.15, w: 1.05, h: 1.22, sill: 1.15, floor: 3.15 } },
+      { stories: 3, rhythm: { spacing: 3.15, w: 1.05, h: 1.22, sill: 1.15, floor: 3.15 } },
       f.datum + 10.55,
       curve,
     );
@@ -938,8 +923,6 @@ function eaton(f: Facade) {
     f,
     {
       stories: 2,
-      eave: pent,
-      rise: 0,
       rhythm: { spacing: 2.95, w: 1.1, h: 1.8, sill: 1.5, floor: 3.45 },
       skip: (x, z) => x > -67.5 || (z > -44 && x > -84),
     },
@@ -1082,7 +1065,7 @@ function cottage(f: Facade) {
   addSouthGable(f.slate, clipX(f.ring, (box.minX + box.maxX) / 2, "le"), eave, 2.85, 0.42);
   punch(
     f,
-    { stories: 2, eave: 7.15, rise: 3.15, rhythm: { spacing: 2.55, w: 0.88, h: 1.85, sill: 0.95, floor: 3.05 } },
+    { stories: 2, rhythm: { spacing: 2.55, w: 0.88, h: 1.85, sill: 0.95, floor: 3.05 } },
     eave,
   );
   for (const face of edges(f.ring).filter((e) => e.len > 5.4)) {
@@ -1091,7 +1074,7 @@ function cottage(f: Facade) {
     g.course(f.trim, 0, 3.12, 1.8, face.len - 0.4, 0.16, 1.8);
     g.course(f.slate, 0, 3.22, 1.9, face.len - 0.2, 0.12, 1.95);
     for (let i = 0; i < posts; i++) {
-      const u = (i - (posts - 1) / 2) * ((face.len - 1.1) / Math.max(1, posts - 1));
+      const u = (i - (posts - 1) / 2) * ((face.len - 1.1) / (posts - 1));
       g.course(f.trim, u, 0.42, 1.72, 0.18, 2.7, 0.18);
     }
     // The floor and rail stop where the front steps come up.
@@ -1109,13 +1092,7 @@ function cottage(f: Facade) {
   }
   stack(f, -339.4, 54.8, eave, false, f.rose);
   stack(f, -335.6, 61.2, eave, false, f.rose);
-  addBox(
-    f.rose,
-    { x: -338.2, y: eave - 0.1, z: 56.8 },
-    { x: 1.1, y: 0, z: 0 },
-    { x: 0, y: 3.85, z: 0 },
-    { x: 0, y: 0, z: 0.8 },
-  );
+  cornerBox(f.rose, -338.2, eave - 0.1, 56.8, 1.1, 3.85, 0.8);
 }
 
 function duaneD(f: Facade) {
@@ -1137,16 +1114,7 @@ function duaneD(f: Facade) {
     g.light(i * 3.05, 4.65, 1.28, 1.95);
     g.light(i * 3.05, 8.05, 1.28, 1.85);
   }
-  const alongX = Math.abs(north.ax) > Math.abs(north.az);
-  roof(
-    f,
-    north.x + north.az * 1.1,
-    north.z - north.ax * 1.1,
-    alongX ? north.len + 1.1 : 3.2,
-    alongX ? 3.2 : north.len + 1.1,
-    f.datum + 4.15,
-    1.35,
-  );
+  roof(f, north.x + north.az * 1.1, north.z - north.ax * 1.1, north.len + 1.1, 3.2, f.datum + 4.15, 1.35);
 }
 
 function wardenburg(f: Facade) {

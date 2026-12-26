@@ -4,7 +4,9 @@ import { eastSkyline, paintPerimeter, paintCrossing, perimeterRoads } from "./pe
 import { paintBridgeAprons } from "./varsitySite.ts";
 import { breezeTime, breezeVertex } from "./breeze.ts";
 import { glsl, palette } from "./look.ts";
+import { vertexNormals } from "./normals.ts";
 import {
+  BufferAttribute,
   BufferGeometry,
   DataTexture,
   DoubleSide,
@@ -24,36 +26,8 @@ import {
   type Vector3,
 } from "three";
 import type { GeoCollection, GreenProps, LineProps, PlazaProps } from "./worlds/boulder/main-campus/grounds/types.ts";
-import { materialForSurface } from "./worlds/boulder/main-campus/grounds/materials.ts";
+import { surfaceColor } from "./worlds/boulder/main-campus/grounds/materials.ts";
 import type { TreeInstance } from "./worlds/boulder/main-campus/landscape/types.ts";
-
-let surveyedLawns: GeoCollection<GreenProps> | undefined;
-
-// Node checks import this module without Vite's `?raw` loader. Keep the
-// surveyed lawn extract lazy so those tests can still load terrain.ts.
-function loadSurveyedLawns(): GeoCollection<GreenProps> {
-  if (surveyedLawns) return surveyedLawns;
-  if (typeof process !== "undefined" && process.versions?.node) {
-    const fs = process.getBuiltinModule("node:fs");
-    const { fileURLToPath } = process.getBuiltinModule("node:url");
-    // Keep this path out of Vite's asset URL rewrite so the offline pack
-    // does not emit a second greens file beside the inlined extract.
-    const file = fileURLToPath(import.meta.url).replace(
-      /\/src\/terrain\.ts$/,
-      "/data/processed/boulder/main-campus/grounds/greens.geojson",
-    );
-    surveyedLawns = JSON.parse(fs.readFileSync(file, "utf8")) as GeoCollection<GreenProps>;
-    return surveyedLawns;
-  }
-  const modules = import.meta.glob<string>(
-    "../data/processed/boulder/main-campus/grounds/greens.geojson",
-    { query: "?raw", import: "default", eager: true },
-  );
-  const raw = Object.values(modules)[0];
-  if (!raw) throw new Error("Missing surveyed lawn extract");
-  surveyedLawns = JSON.parse(raw) as GeoCollection<GreenProps>;
-  return surveyedLawns;
-}
 
 type Elevation = (x: number, z: number) => number;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -189,14 +163,14 @@ export function interpolateCells(samples: Map<string, number>, cell: number): El
   return (x, z) => heights[index(x, x0) + size * index(z, z0)];
 }
 
-function pathLength(line: number[][]) {
+export function pathLength(line: number[][]) {
   let length = 0;
   for (let i = 1; i < line.length; i++)
     length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
   return length;
 }
 
-function osmNumber(id: string) {
+export function osmNumber(id: string) {
   return Number(id.slice(4));
 }
 
@@ -219,7 +193,7 @@ function distToPolyline(x: number, z: number, line: number[][]) {
 // Keep only the off-campus tail of a district continuation. The surveyed
 // clip already owns the Main Campus vertices, and several district copies
 // drift several metres off that clip.
-function continuationTails(line: number[][], surveys: number[][][]) {
+export function continuationTails(line: number[][], surveys: number[][][]) {
   const tails: number[][][] = [];
   let current: number[][] = [];
   const far = (x: number, z: number) => surveys.every((survey) => distToPolyline(x, z, survey) > 1.25);
@@ -261,6 +235,7 @@ function paintCampusDistricts(
   surveyWidth: Map<number, number>,
   surveyLines: Map<number, number[][][]>,
   plazaIds: Set<number>,
+  greens: GeoCollection<GreenProps>,
 ) {
   const trace = (line: number[][]) => {
     ctx.beginPath();
@@ -281,7 +256,7 @@ function paintCampusDistricts(
   // turf keeps the OSM green rings. Field rings stay with the athletic
   // fill painted afterward. Walks paint last.
   ctx.fillStyle = "#0000ff";
-  for (const { geometry, properties } of loadSurveyedLawns().features) {
+  for (const { geometry, properties } of greens.features) {
     if (properties.kind === "field") continue;
     trace((geometry.coordinates as number[][][])[0]);
     ctx.fill();
@@ -318,9 +293,9 @@ function paintSurveyedWalks(
   ctx: CanvasRenderingContext2D,
   roads: GeoCollection<LineProps>,
   plazas: GeoCollection<PlazaProps>,
-  extended: Set<string>,
+  owned: Set<number>,
   paint: (surface: string, kind: string) => string,
-  skipExtended: boolean,
+  skipOwned: boolean,
 ) {
   const trace = (line: number[][]) => {
     ctx.beginPath();
@@ -332,7 +307,7 @@ function paintSurveyedWalks(
       p.tunnel ||
       p.osm_id === "way/46198142" ||
       p.footway === "crossing" ||
-      (skipExtended && extended.has(p.osm_id))
+      (skipOwned && owned.has(osmNumber(p.osm_id)))
     )
       continue;
     trace(geometry.coordinates as number[][]);
@@ -346,7 +321,7 @@ function paintSurveyedWalks(
     ctx.fill();
   }
   for (const { geometry, properties: p } of roads.features) {
-    if (p.tunnel || p.footway !== "crossing" || (skipExtended && extended.has(p.osm_id))) continue;
+    if (p.tunnel || p.footway !== "crossing" || (skipOwned && owned.has(osmNumber(p.osm_id)))) continue;
     trace(geometry.coordinates as number[][]);
     paintCrossing(ctx, p.width_m);
   }
@@ -433,6 +408,7 @@ function paintEntranceAprons(ctx: CanvasRenderingContext2D) {
 export function groundsMap(
   roads: GeoCollection<LineProps>,
   plazas: GeoCollection<PlazaProps>,
+  greens: GeoCollection<GreenProps>,
   mobile: boolean,
   fields: number[][][],
 ) {
@@ -450,16 +426,13 @@ export function groundsMap(
     for (const [x, z] of line) ctx.lineTo(x, z);
   }
   function paint(surface: string, kind: string) {
-    const material = materialForSurface(surface, kind);
-    return "rgb(255," + parseInt(material.color.slice(3, 5), 16) + ",255)";
+    return "rgb(255," + parseInt(surfaceColor(surface, kind).slice(3, 5), 16) + ",255)";
   }
   // A small green-channel offset marks the shorter, broadly striped
   // field turf. Draw paths last so the field cannot cover paving.
   paintAthleticFields(ctx, fields);
   // The perimeter includes full versions of several campus-clipped ways.
-  const extended = new Set(perimeterRoads.map(({ id }) => "way/" + id));
-  const owned = new Set<number>();
-  for (const { id } of perimeterRoads) if (id > 0) owned.add(id);
+  const owned = new Set(perimeterRoads.map(({ id }) => id));
   const groundsLength = new Map<number, number>();
   const surveyWidth = new Map<number, number>();
   const surveyLines = new Map<number, number[][][]>();
@@ -471,7 +444,6 @@ export function groundsMap(
     const parts = surveyLines.get(id) ?? [];
     parts.push(line);
     surveyLines.set(id, parts);
-    if (p.osm_id !== "way/46198142") owned.add(id);
   }
   const plazaIds = new Set<number>();
   for (const { properties } of plazas.features) plazaIds.add(osmNumber(properties.osm_id));
@@ -480,10 +452,10 @@ export function groundsMap(
     const grounds = groundsLength.get(street.id);
     if (grounds != null && pathLength(street.line) > grounds + 2) continuations.add(street.id);
   }
-  paintCampusDistricts(ctx, owned, continuations, surveyWidth, surveyLines, plazaIds);
+  paintCampusDistricts(ctx, owned, continuations, surveyWidth, surveyLines, plazaIds, greens);
   paintAthleticFields(ctx, fields);
   paintPerimeter(ctx, trace);
-  paintSurveyedWalks(ctx, roads, plazas, extended, paint, true);
+  paintSurveyedWalks(ctx, roads, plazas, owned, paint, true);
   for (const { line, width, kind } of perimeterRoads) {
     if (kind !== "crossing") continue;
     trace(line);
@@ -492,13 +464,16 @@ export function groundsMap(
   ctx.fillStyle = paint("concrete", "path");
   paintBridgeAprons(ctx);
   paintEntranceAprons(ctx);
-  const bitmap = ctx.getImageData(0, 0, size, size).data;
+  let bitmap: Uint8ClampedArray | null = ctx.getImageData(0, 0, size, size).data;
   function onPaving(x: number, z: number) {
+    if (!bitmap) throw new Error("onPaving called after finish released the ground bitmap");
     if (x < left || z < top || x >= left + span || z >= top + span) return false;
     const i = Math.floor((z - top) * scale) * size + Math.floor((x - left) * scale);
     return bitmap[4 * i] > 96;
   }
   function finish(trees: TreeInstance[], rings: { x: number; z: number }[][]) {
+    // Every tree is placed by now. This is 67 MB at full size.
+    bitmap = null;
     ctx.globalCompositeOperation = "multiply";
     for (const { x, z, crown } of trees) {
       if (x < left || z < top || x >= left + span || z >= top + span) continue;
@@ -534,10 +509,10 @@ export function groundsMap(
   // East Main Campus, including Leeds and the Engineering passage, sits
   // outside the inner 3 m canvas. Paint the same surveyed walks, plazas
   // and lawns there so those entries keep OSM width and geometry.
-  paintCampusDistricts(far, owned, continuations, surveyWidth, surveyLines, plazaIds);
+  paintCampusDistricts(far, owned, continuations, surveyWidth, surveyLines, plazaIds, greens);
   // East Main Campus has no perimeter pass, so surveyed walks keep the
   // full clip here, including ways the inner canvas leaves to perimeter.
-  paintSurveyedWalks(far, roads, plazas, extended, paint, false);
+  paintSurveyedWalks(far, roads, plazas, owned, paint, false);
   far.fillStyle = paint("concrete", "path");
   paintEntranceAprons(far);
   const clean = far.getImageData(0, 0, width, depth);
@@ -556,8 +531,7 @@ export function groundsMap(
   return { onPaving, finish, outer, extraTrees };
 }
 
-// Ease the west lawn into the adjoining walks. Use world coordinates so
-// both the continuous turf and the moving patch of blades share the edge.
+// Ease the taller west lawn blades into the adjoining walks, in world coordinates.
 const quadLawn = /* glsl */ `
   float quadLawn(vec2 p) {
     vec2 edge = smoothstep(vec2(69., 21.), vec2(83., 32.), abs(p - vec2(-120., -1.)));
@@ -591,17 +565,30 @@ function vertex(i: number, n: number, origin: number, start: number) {
 }
 
 export function campusSurface(elevationAt: Elevation, mask: Texture, loader: TextureLoader, outer: Texture) {
-  const grid = new PlaneGeometry(width, depth, cols, rows);
-  grid.rotateX(-Math.PI / 2);
-  const points = grid.getAttribute("position"),
-    uv = grid.getAttribute("uv");
-  for (let i = 0; i < points.count; i++) {
-    const x = vertex(i % (cols + 1), cols, extent.left, left),
-      z = vertex(Math.floor(i / (cols + 1)), rows, extent.top, top);
-    points.setXYZ(i, x, elevationAt(x, z), z);
-    uv.setXY(i, (x - left) / span, 1 - (z - top) / span);
+  // Fill the buffers of a plane this size directly. Its own values would all be replaced.
+  const grid = new PlaneGeometry(width, depth);
+  Object.assign(grid.parameters, { widthSegments: cols, heightSegments: rows });
+  const stride = cols + 1;
+  const points = new Float32Array(stride * (rows + 1) * 3),
+    uv = new Float32Array(stride * (rows + 1) * 2),
+    indices = new Uint32Array(cols * rows * 6);
+  for (let i = 0, k = 0; i < stride * (rows + 1); i++) {
+    const col = i % stride,
+      row = Math.floor(i / stride);
+    const x = vertex(col, cols, extent.left, left),
+      z = vertex(row, rows, extent.top, top);
+    points[3 * i] = x;
+    points[3 * i + 1] = elevationAt(x, z);
+    points[3 * i + 2] = z;
+    uv[2 * i] = (x - left) / span;
+    uv[2 * i + 1] = 1 - (z - top) / span;
+    if (col === cols || row === rows) continue;
+    for (const corner of [i, i + stride, i + 1, i + stride, i + stride + 1, i + 1]) indices[k++] = corner;
   }
-  grid.computeVertexNormals();
+  grid.setAttribute("position", new BufferAttribute(points, 3));
+  grid.setAttribute("uv", new BufferAttribute(uv, 2));
+  grid.setIndex(new BufferAttribute(indices, 1));
+  vertexNormals(grid);
   const tile = (id: string) => {
     const texture = loader.load("./textures/" + id + ".webp");
     texture.wrapS = texture.wrapT = RepeatWrapping;

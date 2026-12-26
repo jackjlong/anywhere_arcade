@@ -1,8 +1,8 @@
-import { addWalls, elevation, roof, addBox, addDoors, type Bucket, type Facade } from "./facade.ts";
-import { frontSteps, fronts, sillAt } from "./halls.ts";
+import { cornerBox, addWalls, elevation, roof, addBox, type Bucket, type Facade } from "./facade.ts";
+import { finishDoors } from "./halls.ts";
 
-// Use the mapped shell shared by the map and walker. The short service
-// connection between JILA and Duane sits on an internal party wall.
+// The short service connection between JILA and Duane sits on an
+// internal party wall.
 export function labs(f: Facade): boolean {
   switch (f.building.name) {
     case "Benson Earth Sciences":
@@ -23,27 +23,12 @@ export function labs(f: Facade): boolean {
     default:
       return false;
   }
-  for (const s of fronts) if (s.hall === f.building.name) frontSteps(f, s);
-  addDoors(
-    f.doors,
-    f.ring,
-    f.datum,
-    f.building.entrances.filter((e) => e.kind !== "service"),
-    f.trim,
-    f.glass,
-    (x, z) => sillAt(f, x, z),
-  );
+  finishDoors(f);
   return true;
 }
 
 function block(b: Bucket, x: number, z: number, y: number, w: number, d: number, h: number) {
-  addBox(
-    b,
-    { x: x - w / 2, y, z: z - d / 2 },
-    { x: w, y: 0, z: 0 },
-    { x: 0, y: h, z: 0 },
-    { x: 0, y: 0, z: d },
-  );
+  cornerBox(b, x - w / 2, y, z - d / 2, w, h, d);
 }
 
 // Set out each run along its actual OSM slope. The grade can change by
@@ -174,7 +159,7 @@ function benson(f: Facade) {
     }
   }
   for (const x of [436.2, 445.4]) globe(f, x);
-  windows(f, base, 4, (x, z) => (z < 64.63 && x < 451) || (x > 437.32 && x < 444.91 && z > 91.7));
+  windows(f, base, 4, (x, z) => z < 64.63 && x < 451);
 }
 
 // Gold faces the bronze buffalo. Small, evenly punched windows below
@@ -390,7 +375,7 @@ function jila(f: Facade) {
     y,
     4,
     (x, z) =>
-      (x > 197.39 && z < 148) || z > 216.9 || (x < 172 && z > 188) || (x < 185 && x > 184.9 && z > 217) || z < 90.78,
+      (x > 197.39 && z < 148) || z > 216.9 || (x < 172 && z > 188) || z < 90.78,
   );
 }
 

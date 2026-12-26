@@ -1,10 +1,10 @@
 import type { MappedTreeCollection, TreeInstance, ZoneCollection } from "./types.ts"
 
-const DEFAULT_SEED = 20261216
+const seed = 20261216
 
 interface RingPoly {
-  outer: number[][]
-  holes: number[][][]
+  outer: Edges
+  holes: Edges[]
   spacing: number
   conifer: number
   minX: number
@@ -28,24 +28,39 @@ function hash(a: number, b: number, c: number, seed: number): number {
   return mix(n)
 }
 
-function ringOpen(ring: number[][]): number[][] {
-  if (ring.length > 1) {
-    const a = ring[0]
-    const b = ring[ring.length - 1]
-    if (a[0] === b[0] && a[1] === b[1]) return ring.slice(0, -1)
-  }
-  return ring
+/** Ring edges sorted into z bands, so a test only visits edges that can cross. */
+interface Edges {
+  z0: number
+  z1: number
+  scale: number
+  bands: Float64Array[]
 }
 
-function pointInRing(x: number, z: number, ring: number[][]): boolean {
+function edgesOf(ring: number[][]): Edges {
+  const [, z0, , z1] = bbox(ring)
+  const count = Math.max(1, ring.length >> 2)
+  const scale = z1 > z0 ? count / (z1 - z0) : 0
+  const band = (z: number) => Math.min(count - 1, Math.floor((z - z0) * scale))
+  const lists: number[][] = Array.from({ length: count }, () => [])
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i]
+    const [xj, zj] = ring[j]
+    if (zi === zj) continue
+    for (let b = band(Math.min(zi, zj)); b <= band(Math.max(zi, zj)); b++) lists[b].push(xi, zi, xj, zj)
+  }
+  return { z0, z1, scale, bands: lists.map((list) => new Float64Array(list)) }
+}
+
+function pointInRing(x: number, z: number, ring: Edges): boolean {
+  if (z < ring.z0 || z >= ring.z1) return false
   let inside = false
-  const n = ring.length
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = ring[i][0]
-    const zi = ring[i][1]
-    const xj = ring[j][0]
-    const zj = ring[j][1]
+  const edges = ring.bands[Math.min(ring.bands.length - 1, Math.floor((z - ring.z0) * ring.scale))]
+  for (let k = 0; k < edges.length; k += 4) {
+    const zi = edges[k + 1]
+    const zj = edges[k + 3]
     if (zi > z !== zj > z) {
+      const xi = edges[k]
+      const xj = edges[k + 2]
       const xInt = ((xj - xi) * (z - zi)) / (zj - zi) + xi
       if (x < xInt) inside = !inside
     }
@@ -80,15 +95,14 @@ function explode(zones: ZoneCollection): RingPoly[] {
   const polys: RingPoly[] = []
   for (const feature of zones.features) {
     const spacing = feature.properties.spacing
-    const conifer = feature.properties.conifer ?? 0.12
     const polygons =
       feature.geometry.type === "Polygon" ? [feature.geometry.coordinates] : feature.geometry.coordinates
     for (const rings of polygons) {
       if (!rings.length) continue
-      const outer = ringOpen(rings[0])
-      const holes = rings.slice(1).map(ringOpen)
+      const outer = rings[0]
+      const holes = rings.slice(1)
       const [minX, minZ, maxX, maxZ] = bbox(outer)
-      polys.push({ outer, holes, spacing, conifer, minX, minZ, maxX, maxZ })
+      polys.push({ outer: edgesOf(outer), holes: holes.map(edgesOf), spacing, conifer: feature.properties.conifer, minX, minZ, maxX, maxZ })
     }
   }
   return polys
@@ -112,10 +126,10 @@ function sizeFor(form: "broadleaf" | "conifer", roll: number, roll2: number): Pi
 
 class Near {
   private readonly cell = 3
-  private readonly buckets = new Map<string, TreeInstance[]>()
+  private readonly buckets = new Map<number, TreeInstance[]>()
 
   add(tree: TreeInstance) {
-    const key = this.key(tree.x, tree.z)
+    const key = this.key(Math.floor(tree.x / this.cell), Math.floor(tree.z / this.cell))
     const list = this.buckets.get(key)
     if (list) list.push(tree)
     else this.buckets.set(key, [tree])
@@ -128,7 +142,7 @@ class Near {
     const r2 = radius * radius
     for (let ix = cx - reach; ix <= cx + reach; ix++) {
       for (let iz = cz - reach; iz <= cz + reach; iz++) {
-        const list = this.buckets.get(`${ix},${iz}`)
+        const list = this.buckets.get(this.key(ix, iz))
         if (!list) continue
         for (const tree of list) {
           const dx = tree.x - x
@@ -140,8 +154,8 @@ class Near {
     return false
   }
 
-  private key(x: number, z: number): string {
-    return `${Math.floor(x / this.cell)},${Math.floor(z / this.cell)}`
+  private key(ix: number, iz: number): number {
+    return (ix + 32768) * 65536 + iz + 32768
   }
 }
 
@@ -154,7 +168,6 @@ class Near {
 export function placeCampusTrees(
   zones: ZoneCollection,
   mapped: MappedTreeCollection,
-  seed = DEFAULT_SEED,
 ): TreeInstance[] {
   const polys = explode(zones)
   const trees: TreeInstance[] = []
